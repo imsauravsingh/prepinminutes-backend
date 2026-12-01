@@ -51,35 +51,35 @@ enum SubscriptionStatus {
 }
 
 model User {
-  id                  String               @id @default(cuid())
-  clerkId             String?              @unique(map: "uq_users_clerk_id") @map("clerk_id")
-  googleId            String?              @unique(map: "uq_users_google_id") @map("google_id")
-  username            String?              @unique(map: "uq_users_username") @map("username")
-  passwordHash        String?              @map("password_hash")
-  email               String               @unique(map: "uq_users_email")
-  emailVerified       Boolean              @default(false) @map("is_email_verified")
-  fullName            String?              @map("full_name")
-  avatarUrl           String?              @map("avatar_url")
-  gender              String?              @map("gender") // "male" | "female" | "prefer_not_to_say"; set from Edit Profile
-  authProvider        String               @default("google") @map("auth_provider") // "google" | "credentials" | "clerk"
-  role                AdminRole            @default(CANDIDATE) @map("role")
-  adminApprovalStatus AdminApprovalStatus  @default(NONE) @map("admin_approval_status")
+  id                  String              @id @default(cuid())
+  clerkId             String?             @unique(map: "uq_users_clerk_id") @map("clerk_id")
+  googleId            String?             @unique(map: "uq_users_google_id") @map("google_id")
+  username            String?             @unique(map: "uq_users_username") @map("username")
+  passwordHash        String?             @map("password_hash")
+  email               String              @unique(map: "uq_users_email")
+  emailVerified       Boolean             @default(false) @map("is_email_verified")
+  fullName            String?             @map("full_name")
+  avatarUrl           String?             @map("avatar_url")
+  gender              String?             @map("gender") // "male" | "female" | "prefer_not_to_say"; set from Edit Profile
+  authProvider        String              @default("google") @map("auth_provider") // "google" | "credentials" | "clerk"
+  role                AdminRole           @default(CANDIDATE) @map("role")
+  adminApprovalStatus AdminApprovalStatus @default(NONE) @map("admin_approval_status")
 
   // Account Status & Universal Blocking (Applies to Candidates & Staff)
-  isBlocked           Boolean              @default(false) @map("is_blocked")
-  blockedReason       String?              @map("blocked_reason")
-  blockedAt           DateTime?            @map("blocked_at") @db.Timestamptz(6)
-  blockedBy           String?              @map("blocked_by")
+  isBlocked     Boolean   @default(false) @map("is_blocked")
+  blockedReason String?   @map("blocked_reason")
+  blockedAt     DateTime? @map("blocked_at") @db.Timestamptz(6)
+  blockedBy     String?   @map("blocked_by")
 
   // Access Request Details (for Internal Staff Role Escalation)
-  requestedRole       String?              @map("requested_role") // "CURRICULUM_MANAGER" | "STAFF_ENGINEER" | "CONTENT_REVIEWER"
-  requestReason       String?              @db.Text @map("request_reason") // Justification for HOD review
-  requestedAt         DateTime?            @map("requested_at") @db.Timestamptz(6)
-  approvedBy          String?              @map("approved_by") // e.g. imsauravsingh@gmail.com
-  approvedAt          DateTime?            @map("approved_at") @db.Timestamptz(6)
+  requestedRole String?   @map("requested_role") // "CURRICULUM_MANAGER" | "STAFF_ENGINEER" | "CONTENT_REVIEWER"
+  requestReason String?   @map("request_reason") @db.Text // Justification for HOD review
+  requestedAt   DateTime? @map("requested_at") @db.Timestamptz(6)
+  approvedBy    String?   @map("approved_by") // e.g. imsauravsingh@gmail.com
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
 
-  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   profile             CandidateProfile?
   subscription        Subscription?
@@ -120,11 +120,11 @@ model EmailVerificationToken {
 model SubscriptionPlan {
   id                  String           @id @default(cuid())
   tier                SubscriptionTier @unique
-  name                String           // e.g. "Pro Monthly", "Lifetime Pass"
+  name                String // e.g. "Pro Monthly", "Lifetime Pass"
   description         String
-  price               Float            // e.g. 29.00
+  price               Float // e.g. 29.00
   currency            String           @default("USD")
-  billingInterval     String           // "month" | "quarter" | "lifetime"
+  billingInterval     String // "month" | "quarter" | "lifetime"
   voiceMinutesLimit   Float            @default(180.0) @map("voice_minutes_limit")
   mockInterviewsLimit Int              @default(5) @map("mock_interviews_limit")
   features            String[]         @default([])
@@ -136,28 +136,28 @@ model SubscriptionPlan {
 }
 
 model Subscription {
-  id                  String             @id @default(cuid())
-  userId              String             @unique(map: "uq_subscriptions_user_id") @map("user_id")
-  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tier                SubscriptionTier   @default(FREE) @map("tier")
-  status              SubscriptionStatus @default(INACTIVE) @map("status")
-  planName            String             @default("Free Plan") @map("plan_name")
-  isPlanOpted         Boolean            @default(false) @map("is_plan_opted")
-  pricePaid           Float              @default(0.0) @map("price_paid")
-  currency            String             @default("USD") @map("currency")
-  currentPeriodStart  DateTime           @default(now()) @map("current_period_start") @db.Timestamptz(6)
-  currentPeriodEnd    DateTime?          @map("current_period_end") @db.Timestamptz(6)
-  cancelAtPeriodEnd   Boolean            @default(false) @map("cancel_at_period_end")
-  paymentProvider     String?            @map("payment_provider") // "stripe" | "razorpay" | "manual_admin"
-  
+  id                 String             @id @default(cuid())
+  userId             String             @unique(map: "uq_subscriptions_user_id") @map("user_id")
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tier               SubscriptionTier   @default(FREE) @map("tier")
+  status             SubscriptionStatus @default(INACTIVE) @map("status")
+  planName           String             @default("Free Plan") @map("plan_name")
+  isPlanOpted        Boolean            @default(false) @map("is_plan_opted")
+  pricePaid          Float              @default(0.0) @map("price_paid")
+  currency           String             @default("USD") @map("currency")
+  currentPeriodStart DateTime           @default(now()) @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  paymentProvider    String?            @map("payment_provider") // "stripe" | "razorpay" | "manual_admin"
+
   // Real-Time Quota Metering
-  voiceMinutesUsed    Float              @default(0.0) @map("voice_minutes_used")
-  voiceMinutesLimit   Float              @default(30.0) @map("voice_minutes_limit")
-  mockInterviewsUsed  Int                @default(0) @map("mock_interviews_used")
-  mockInterviewsLimit Int                @default(1) @map("mock_interviews_limit")
-  
-  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  voiceMinutesUsed    Float @default(0.0) @map("voice_minutes_used")
+  voiceMinutesLimit   Float @default(30.0) @map("voice_minutes_limit")
+  mockInterviewsUsed  Int   @default(0) @map("mock_interviews_used")
+  mockInterviewsLimit Int   @default(1) @map("mock_interviews_limit")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([tier, status], map: "idx_subscriptions_tier_status")
   @@index([isPlanOpted], map: "idx_subscriptions_is_plan_opted")
@@ -165,15 +165,15 @@ model Subscription {
 }
 
 model AdminAuditLog {
-  id          String    @id @default(cuid())
-  userId      String    @map("user_id")
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  action      String    @map("action") // "APPROVE_STAFF" | "ASSIGN_ROLE" | "BLOCK_USER" | "UPDATE_TOPIC" | "TRIGGER_REFRESH"
-  targetType  String    @map("target_type") // "User" | "CurriculumTopic" | "CompanyIntelligence" | "Subscription"
-  targetId    String    @map("target_id")
-  changeDiff  Json?     @map("change_diff")
-  ipAddress   String?   @map("ip_address")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action     String   @map("action") // "APPROVE_STAFF" | "ASSIGN_ROLE" | "BLOCK_USER" | "UPDATE_TOPIC" | "TRIGGER_REFRESH"
+  targetType String   @map("target_type") // "User" | "CurriculumTopic" | "CompanyIntelligence" | "Subscription"
+  targetId   String   @map("target_id")
+  changeDiff Json?    @map("change_diff")
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([userId, createdAt], map: "idx_admin_audit_logs_user_created")
   @@map("admin_audit_logs")
@@ -184,39 +184,39 @@ model AdminAuditLog {
 // -------------------------------------------------------------
 
 model CandidateProfile {
-  id                 String   @id @default(cuid())
-  userId             String   @unique(map: "uq_candidate_profiles_user_id") @map("user_id")
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_candidate_profiles_user_id")
-  targetRole         String   @map("target_role") // e.g. "Senior Backend Engineer"
-  experienceLevel    String   @map("experience_level") // "STUDENT_FRESHER", "0-2", "3-5", "6-9", "10+"
-  targetCompanies    String[] @map("target_companies") // ["Google", "Meta", "Stripe"]
-  timelineWeeks      Int      @default(8) @map("timeline_weeks")
-  timelineLabel      String   @default("1 month") @map("timeline_label")
-  onboardingStep     Int      @default(1) @map("onboarding_step")
-  isOnboardingDone   Boolean  @default(false) @map("is_onboarding_done")
-  readinessScore     Int      @default(45) @map("readiness_score") // 0 - 100%
-  weeklyGoalHours    Float    @default(6.0) @map("weekly_goal_hours")
-  languages          String[] @default([]) @map("languages") // technologies the candidate works with, e.g. ["Spring Boot", "React"]
-  codingLanguage     String?  @map("coding_language") // the one language for coding / DSA rounds, e.g. "Java"
-  completedHours     Float    @default(0.0) @map("completed_hours")
-  streakDays         Int      @default(1) @map("streak_days")
+  id               String   @id @default(cuid())
+  userId           String   @unique(map: "uq_candidate_profiles_user_id") @map("user_id")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_candidate_profiles_user_id")
+  targetRole       String   @map("target_role") // e.g. "Senior Backend Engineer"
+  experienceLevel  String   @map("experience_level") // "STUDENT_FRESHER", "0-2", "3-5", "6-9", "10+"
+  targetCompanies  String[] @map("target_companies") // ["Google", "Meta", "Stripe"]
+  timelineWeeks    Int      @default(8) @map("timeline_weeks")
+  timelineLabel    String   @default("1 month") @map("timeline_label")
+  onboardingStep   Int      @default(1) @map("onboarding_step")
+  isOnboardingDone Boolean  @default(false) @map("is_onboarding_done")
+  readinessScore   Int      @default(45) @map("readiness_score") // 0 - 100%
+  weeklyGoalHours  Float    @default(6.0) @map("weekly_goal_hours")
+  languages        String[] @default([]) @map("languages") // technologies the candidate works with, e.g. ["Spring Boot", "React"]
+  codingLanguage   String?  @map("coding_language") // the one language for coding / DSA rounds, e.g. "Java"
+  completedHours   Float    @default(0.0) @map("completed_hours")
+  streakDays       Int      @default(1) @map("streak_days")
 
-  activePlanId       String?  @map("active_plan_id")
-  resumeFileName     String?  @map("resume_file_name")
-  resumeFileUrl      String?  @map("resume_file_url")
-  jobDescriptionText String?  @db.Text @map("job_description_text")
+  activePlanId       String? @map("active_plan_id")
+  resumeFileName     String? @map("resume_file_name")
+  resumeFileUrl      String? @map("resume_file_url")
+  jobDescriptionText String? @map("job_description_text") @db.Text
 
-  plans              PreparationPlan[]
-  practiceSessions   PracticeSession[]
-  mockSessions       MockInterviewSession[]
-  revisionItems      RevisionItem[]
-  embeddings         DocumentEmbedding[]
-  topicMasteries     CandidateTopicMastery[]
-  proficiencies      CandidateTopicProficiency[]
-  weeklySnapshots    WeeklyAreaSnapshot[]
+  plans            PreparationPlan[]
+  practiceSessions PracticeSession[]
+  mockSessions     MockInterviewSession[]
+  revisionItems    RevisionItem[]
+  embeddings       DocumentEmbedding[]
+  topicMasteries   CandidateTopicMastery[]
+  proficiencies    CandidateTopicProficiency[]
+  weeklySnapshots  WeeklyAreaSnapshot[]
 
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("candidate_profiles")
 }
@@ -233,16 +233,16 @@ model PreparationPlan {
   targetCompanies    String[]         @default([]) @map("target_companies")
   timelineWeeks      Int              @default(4) @map("timeline_weeks")
   timelineLabel      String           @default("1 month") @map("timeline_label")
-  jobDescriptionText String?          @db.Text @map("job_description_text")
+  jobDescriptionText String?          @map("job_description_text") @db.Text
   readinessScore     Int              @default(45) @map("readiness_score")
   activePhaseId      String           @default("phase-1") @map("active_phase_id")
   weeklyMilestones   Json?            @map("weekly_milestones") // Ordered weekly breakdown of topics
   domainWeights      Json?            @map("domain_weights") // e.g. {"system-design": 0.40, "dsa": 0.35, "behavioral": 0.15, "cloud-devops": 0.10}
 
-  dailyTasks         DailyPlanTask[]
+  dailyTasks DailyPlanTask[]
 
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([candidateId], map: "idx_preparation_plans_candidate_id")
   @@index([candidateId, isActive], map: "idx_preparation_plans_candidate_active")
@@ -280,20 +280,42 @@ model CurriculumDomain {
   name        String
   description String
   categories  CurriculumCategory[]
+  sections    CurriculumSection[]
   topics      CurriculumTopic[]
   createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("curriculum_domains")
 }
 
+/// Learning level shown in the area's left menu (Fundamentals → Intermediate → Advanced → Practice).
+/// Domains without sections keep the plain category menu.
+model CurriculumSection {
+  id          String               @id @default(cuid())
+  domainId    String               @map("domain_id")
+  domain      CurriculumDomain     @relation(fields: [domainId], references: [id], onDelete: Cascade, map: "fk_curriculum_sections_domain_id")
+  slug        String
+  name        String
+  description String               @default("")
+  order       Int                  @default(0)
+  categories  CurriculumCategory[]
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([domainId, slug], map: "uq_curriculum_sections_domain_id_slug")
+  @@map("curriculum_sections")
+}
+
 model CurriculumCategory {
-  id          String           @id @default(cuid())
-  domainId    String           @map("domain_id")
-  domain      CurriculumDomain @relation(fields: [domainId], references: [id], onDelete: Cascade, map: "fk_curriculum_categories_domain_id")
+  id          String             @id @default(cuid())
+  domainId    String             @map("domain_id")
+  domain      CurriculumDomain   @relation(fields: [domainId], references: [id], onDelete: Cascade, map: "fk_curriculum_categories_domain_id")
+  sectionId   String?            @map("section_id")
+  section     CurriculumSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull, map: "fk_curriculum_categories_section_id")
+  /// Show the category name as a plain label inside its section (e.g. Practice: Warm-up / Interview Practice / Advanced Challenges).
+  showLabel   Boolean            @default(false) @map("show_label")
   slug        String
   name        String
   description String
-  order       Int              @default(0)
+  order       Int                @default(0)
   topics      CurriculumTopic[]
 
   @@unique([domainId, slug], map: "uq_curriculum_categories_domain_id_slug")
@@ -311,15 +333,18 @@ model CurriculumTopic {
   title        String
   description  String
   durationMin  Int                @default(15) @map("duration_min")
-  difficulty   String             // "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT"
+  difficulty   String // "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT"
   priority     String             @default("P0")
   rubricAtoms  String[]           @map("rubric_atoms")
   practiceHref String             @map("practice_href")
   iconName     String?            @map("icon_name")
+  /// Learning order inside its category (menu order).
+  sortOrder    Int                @default(0) @map("sort_order")
 
   masteries        CandidateTopicMastery[]
   proficiencies    CandidateTopicProficiency[]
   questions        CurriculumQuestion[]
+  problems         CurriculumProblem[]
   embeddings       TopicEmbedding[]
   revisionItems    RevisionItem[]
   practiceSessions PracticeSession[]
@@ -332,6 +357,25 @@ model CurriculumTopic {
   @@map("curriculum_topics")
 }
 
+/// A coding problem to solve under a topic (DSA first). Shown in the left menu, in learning order.
+model CurriculumProblem {
+  id         String          @id @default(cuid())
+  topicId    String          @map("topic_id")
+  topic      CurriculumTopic @relation(fields: [topicId], references: [id], onDelete: Cascade, map: "fk_curriculum_problems_topic_id")
+  slug       String
+  title      String
+  difficulty String // "EASY" | "MEDIUM" | "HARD"
+  mustSolve  Boolean         @default(false) @map("must_solve")
+  companies  String[]        @default([])
+  /// Learning order inside the topic: easy before hard.
+  sortOrder  Int             @default(0) @map("sort_order")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([topicId, slug], map: "uq_curriculum_problems_topic_id_slug")
+  @@index([topicId, sortOrder], map: "idx_curriculum_problems_topic_id_sort_order")
+  @@map("curriculum_problems")
+}
+
 model CurriculumQuestion {
   id          String          @id @default(cuid())
   topicId     String          @map("topic_id")
@@ -340,7 +384,7 @@ model CurriculumQuestion {
   prompt      String          @db.Text
   targetLevel String          @map("target_level") // "senior" | "staff"
   hints       String[]
-  rubricGuide String          @db.Text @map("rubric_guide")
+  rubricGuide String          @map("rubric_guide") @db.Text
   starterCode Json?           @map("starter_code")
   testCases   Json?           @map("test_cases")
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -366,31 +410,31 @@ model TopicEmbedding {
 // -------------------------------------------------------------
 
 model CandidateTopicMastery {
-  id              String           @id @default(cuid())
-  candidateId     String           @map("candidate_id")
-  candidate       CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade, map: "fk_candidate_topic_masteries_candidate_id")
-  topicId         String           @map("topic_id")
-  topic           CurriculumTopic  @relation(fields: [topicId], references: [id], onDelete: Cascade, map: "fk_candidate_topic_masteries_topic_id")
+  id          String           @id @default(cuid())
+  candidateId String           @map("candidate_id")
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade, map: "fk_candidate_topic_masteries_candidate_id")
+  topicId     String           @map("topic_id")
+  topic       CurriculumTopic  @relation(fields: [topicId], references: [id], onDelete: Cascade, map: "fk_candidate_topic_masteries_topic_id")
 
-  masteryScore    Float            @default(0.0) @map("mastery_score") // 0.0 - 100.0%
-  status          String           @default("NOT_STARTED") // "NOT_STARTED" | "NEEDS_PRACTICE" | "PRACTICED" | "MASTERED"
-  cognitiveStage  String           @default("RECALL") @map("cognitive_stage") // "RECALL" | "APPLICATION" | "TRADE_OFFS" | "EXPERT"
-  totalAttempts   Int              @default(0) @map("total_attempts")
-  lastPracticedAt DateTime?        @map("last_practiced_at") @db.Timestamptz(6)
+  masteryScore    Float     @default(0.0) @map("mastery_score") // 0.0 - 100.0%
+  status          String    @default("NOT_STARTED") // "NOT_STARTED" | "NEEDS_PRACTICE" | "PRACTICED" | "MASTERED"
+  cognitiveStage  String    @default("RECALL") @map("cognitive_stage") // "RECALL" | "APPLICATION" | "TRADE_OFFS" | "EXPERT"
+  totalAttempts   Int       @default(0) @map("total_attempts")
+  lastPracticedAt DateTime? @map("last_practiced_at") @db.Timestamptz(6)
 
   // Spaced Repetition (SuperMemo SM-2)
-  intervalDays    Float            @default(1.0) @map("interval_days")
-  easeFactor      Float            @default(2.5) @map("ease_factor")
-  nextReviewDate  DateTime?        @map("next_review_date") @db.Timestamptz(6)
+  intervalDays   Float     @default(1.0) @map("interval_days")
+  easeFactor     Float     @default(2.5) @map("ease_factor")
+  nextReviewDate DateTime? @map("next_review_date") @db.Timestamptz(6)
 
   // 4-Dimension Running Averages
-  avgTechnicalDepth Float          @default(0.0) @map("avg_technical_depth")
-  avgTradeoffs      Float          @default(0.0) @map("avg_tradeoffs")
-  avgDataModeling   Float          @default(0.0) @map("avg_data_modeling")
-  avgScalability    Float          @default(0.0) @map("avg_scalability")
+  avgTechnicalDepth Float @default(0.0) @map("avg_technical_depth")
+  avgTradeoffs      Float @default(0.0) @map("avg_tradeoffs")
+  avgDataModeling   Float @default(0.0) @map("avg_data_modeling")
+  avgScalability    Float @default(0.0) @map("avg_scalability")
 
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([candidateId, topicId], map: "uq_candidate_topic_masteries_candidate_id_topic_id")
   @@index([candidateId, status], map: "idx_candidate_topic_masteries_candidate_id_status")
@@ -441,86 +485,86 @@ model WeeklyAreaSnapshot {
 // -------------------------------------------------------------
 
 model PracticeSession {
-  id                String           @id @default(cuid())
-  candidateId       String           @map("candidate_id")
-  candidate         CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade, map: "fk_practice_sessions_candidate_id")
-  topicId           String?          @map("topic_id")
-  topic             CurriculumTopic? @relation(fields: [topicId], references: [id], map: "fk_practice_sessions_topic_id")
+  id                String            @id @default(cuid())
+  candidateId       String            @map("candidate_id")
+  candidate         CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade, map: "fk_practice_sessions_candidate_id")
+  topicId           String?           @map("topic_id")
+  topic             CurriculumTopic?  @relation(fields: [topicId], references: [id], map: "fk_practice_sessions_topic_id")
   domain            String
-  topicSlug         String           @map("topic_slug")
+  topicSlug         String            @map("topic_slug")
   title             String
-  durationSeconds   Int              @default(0) @map("duration_seconds")
-  status            String           // "ACTIVE" | "COMPLETED" | "ABANDONED"
-  whiteboardUrl     String?          @map("whiteboard_url")
-  diagramJson       Json?            @map("diagram_json")
-  architectureNotes String?          @db.Text @map("architecture_notes")
-  codeLanguage      String?          @map("code_language")
-  codeSubmission    String?          @db.Text @map("code_submission")
-  testCasesPassed   Int?             @map("test_cases_passed")
-  totalTestCases    Int?             @map("total_test_cases")
-  isArModeUsed      Boolean          @default(false) @map("is_ar_mode_used")
-  starResponseJson  Json?            @map("star_response_json")
-  chatHistory       Json?            @map("chat_history")
+  durationSeconds   Int               @default(0) @map("duration_seconds")
+  status            String // "ACTIVE" | "COMPLETED" | "ABANDONED"
+  whiteboardUrl     String?           @map("whiteboard_url")
+  diagramJson       Json?             @map("diagram_json")
+  architectureNotes String?           @map("architecture_notes") @db.Text
+  codeLanguage      String?           @map("code_language")
+  codeSubmission    String?           @map("code_submission") @db.Text
+  testCasesPassed   Int?              @map("test_cases_passed")
+  totalTestCases    Int?              @map("total_test_cases")
+  isArModeUsed      Boolean           @default(false) @map("is_ar_mode_used")
+  starResponseJson  Json?             @map("star_response_json")
+  chatHistory       Json?             @map("chat_history")
   evaluation        EvaluationReport?
-  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([candidateId, createdAt], map: "idx_practice_sessions_candidate_id_created_at")
   @@map("practice_sessions")
 }
 
 model MockInterviewSession {
-  id                  String           @id @default(cuid())
-  candidateId         String           @map("candidate_id")
-  candidate           CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade, map: "fk_mock_interview_sessions_candidate_id")
-  interviewType       String           @map("interview_type")
-  targetRole          String           @map("target_role")
+  id                  String            @id @default(cuid())
+  candidateId         String            @map("candidate_id")
+  candidate           CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade, map: "fk_mock_interview_sessions_candidate_id")
+  interviewType       String            @map("interview_type")
+  targetRole          String            @map("target_role")
   difficulty          String
-  durationMinutes     Int              @map("duration_minutes")
-  focusAreas          String[]         @default([]) @map("focus_areas")
-  status              String           // "CONFIGURING" | "ACTIVE" | "EVALUATING" | "COMPLETED"
-  recordingUrl        String?          @map("recording_url")
+  durationMinutes     Int               @map("duration_minutes")
+  focusAreas          String[]          @default([]) @map("focus_areas")
+  status              String // "CONFIGURING" | "ACTIVE" | "EVALUATING" | "COMPLETED"
+  recordingUrl        String?           @map("recording_url")
   transcript          Json?
-  whiteboardUrl       String?          @map("whiteboard_url")
-  diagramJson         Json?            @map("diagram_json")
-  codeSubmission      String?          @db.Text @map("code_submission")
-  candidateNotes      String?          @db.Text @map("candidate_notes")
-  clarificationsAsked Int              @default(0) @map("clarifications_asked")
-  toolsUsed           String[]         @default([]) @map("tools_used")
+  whiteboardUrl       String?           @map("whiteboard_url")
+  diagramJson         Json?             @map("diagram_json")
+  codeSubmission      String?           @map("code_submission") @db.Text
+  candidateNotes      String?           @map("candidate_notes") @db.Text
+  clarificationsAsked Int               @default(0) @map("clarifications_asked")
+  toolsUsed           String[]          @default([]) @map("tools_used")
   evaluation          EvaluationReport?
-  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([candidateId, createdAt], map: "idx_mock_interview_sessions_candidate_id_created_at")
   @@map("mock_interview_sessions")
 }
 
 model EvaluationReport {
-  id                   String                @id @default(cuid())
-  candidateId          String?               @map("candidate_id")
-  practiceId           String?               @unique(map: "uq_evaluation_reports_practice_id") @map("practice_id")
-  practiceSession      PracticeSession?      @relation(fields: [practiceId], references: [id], onDelete: Cascade, map: "fk_evaluation_reports_practice_id")
-  mockId               String?               @unique(map: "uq_evaluation_reports_mock_id") @map("mock_id")
-  mockSession          MockInterviewSession? @relation(fields: [mockId], references: [id], onDelete: Cascade, map: "fk_evaluation_reports_mock_id")
+  id              String                @id @default(cuid())
+  candidateId     String?               @map("candidate_id")
+  practiceId      String?               @unique(map: "uq_evaluation_reports_practice_id") @map("practice_id")
+  practiceSession PracticeSession?      @relation(fields: [practiceId], references: [id], onDelete: Cascade, map: "fk_evaluation_reports_practice_id")
+  mockId          String?               @unique(map: "uq_evaluation_reports_mock_id") @map("mock_id")
+  mockSession     MockInterviewSession? @relation(fields: [mockId], references: [id], onDelete: Cascade, map: "fk_evaluation_reports_mock_id")
 
   title                String?
-  evaluatorName        String                @default("Sarah") @map("evaluator_name")
-  evaluatorRole        String                @default("AI Staff Infrastructure Engineer") @map("evaluator_role")
-  overallScore         Float                 @map("overall_score") // 0.0 - 100.0
-  verdict              String                // "Strong Hire" | "Hire" | "Leaning Hire" | "Needs Practice"
-  percentileRank       Int?                  @map("percentile_rank")
-  priorReadinessScore  Int?                  @map("prior_readiness_score")
-  newReadinessScore    Int?                  @map("new_readiness_score")
-  readinessDelta       Int                   @map("readiness_delta") // e.g. +6%
-  onsiteRecommendation String?              @map("onsite_recommendation")
-  targetCompanyTier    String?               @map("target_company_tier")
-  evaluatorNotes       String                @db.Text @map("evaluator_notes")
+  evaluatorName        String        @default("Sarah") @map("evaluator_name")
+  evaluatorRole        String        @default("AI Staff Infrastructure Engineer") @map("evaluator_role")
+  overallScore         Float         @map("overall_score") // 0.0 - 100.0
+  verdict              String // "Strong Hire" | "Hire" | "Leaning Hire" | "Needs Practice"
+  percentileRank       Int?          @map("percentile_rank")
+  priorReadinessScore  Int?          @map("prior_readiness_score")
+  newReadinessScore    Int?          @map("new_readiness_score")
+  readinessDelta       Int           @map("readiness_delta") // e.g. +6%
+  onsiteRecommendation String?       @map("onsite_recommendation")
+  targetCompanyTier    String?       @map("target_company_tier")
+  evaluatorNotes       String        @map("evaluator_notes") @db.Text
   strengths            String[]
   improvements         String[]
-  stageMilestones      Json?                 @map("stage_milestones")
-  recommendedDrills    Json?                 @map("recommended_drills")
+  stageMilestones      Json?         @map("stage_milestones")
+  recommendedDrills    Json?         @map("recommended_drills")
   rubricScores         RubricScore[]
-  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([candidateId, createdAt], map: "idx_evaluation_reports_candidate_id_created_at")
   @@map("evaluation_reports")
@@ -530,9 +574,9 @@ model RubricScore {
   id           String           @id @default(cuid())
   reportId     String           @map("report_id")
   report       EvaluationReport @relation(fields: [reportId], references: [id], onDelete: Cascade, map: "fk_rubric_scores_report_id")
-  dimension    String           // "technical_depth", "reasoning_tradeoffs", "scalability", etc.
+  dimension    String // "technical_depth", "reasoning_tradeoffs", "scalability", etc.
   ratingLabel  String?          @map("rating_label")
-  score        Float            // 1.0 - 10.0
+  score        Float // 1.0 - 10.0
   assessment   String           @db.Text
   missingAtoms String[]         @map("missing_atoms")
 
@@ -582,38 +626,38 @@ model DocumentEmbedding {
 // -------------------------------------------------------------
 
 model IntelligenceRefreshConfig {
-  id                  String                      @id @default(cuid())
-  jobName             String                      @unique @map("job_name") // "COMPANY_INTELLIGENCE_REFRESH"
-  enabled             Boolean                     @default(true)
-  cronExpression      String                      @default("0 2 1,15 * *") @map("cron_expression") // Twice monthly
-  timezone            String                      @default("Asia/Kolkata")
-  batchSize           Int                         @default(50) @map("batch_size")
-  maxRetries          Int                         @default(3) @map("max_retries")
-  refreshIntervalDays Int                         @default(30) @map("refresh_interval_days")
-  strategy            String                      @default("RESUME_PENDING")
-  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String   @id @default(cuid())
+  jobName             String   @unique @map("job_name") // "COMPANY_INTELLIGENCE_REFRESH"
+  enabled             Boolean  @default(true)
+  cronExpression      String   @default("0 2 1,15 * *") @map("cron_expression") // Twice monthly
+  timezone            String   @default("Asia/Kolkata")
+  batchSize           Int      @default(50) @map("batch_size")
+  maxRetries          Int      @default(3) @map("max_retries")
+  refreshIntervalDays Int      @default(30) @map("refresh_interval_days")
+  strategy            String   @default("RESUME_PENDING")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  executions          IntelligenceRefreshExecution[]
+  executions IntelligenceRefreshExecution[]
 
   @@map("intelligence_refresh_configs")
 }
 
 model IntelligenceRefreshExecution {
-  id             String                      @id @default(cuid())
-  configId       String                      @map("config_id")
-  config         IntelligenceRefreshConfig   @relation(fields: [configId], references: [id], onDelete: Cascade)
-  status         String                      @default("PENDING") // "PENDING" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED"
-  totalEligible  Int                         @default(0) @map("total_eligible")
-  totalProcessed Int                         @default(0) @map("total_processed")
-  totalFailed    Int                         @default(0) @map("total_failed")
-  totalRemaining Int                         @default(0) @map("total_remaining")
-  nextCursor     String?                     @map("next_cursor")
-  triggeredAt    DateTime                    @default(now()) @map("triggered_at") @db.Timestamptz(6)
-  startedAt      DateTime?                   @map("started_at") @db.Timestamptz(6)
-  completedAt    DateTime?                   @map("completed_at") @db.Timestamptz(6)
+  id             String                    @id @default(cuid())
+  configId       String                    @map("config_id")
+  config         IntelligenceRefreshConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  status         String                    @default("PENDING") // "PENDING" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED"
+  totalEligible  Int                       @default(0) @map("total_eligible")
+  totalProcessed Int                       @default(0) @map("total_processed")
+  totalFailed    Int                       @default(0) @map("total_failed")
+  totalRemaining Int                       @default(0) @map("total_remaining")
+  nextCursor     String?                   @map("next_cursor")
+  triggeredAt    DateTime                  @default(now()) @map("triggered_at") @db.Timestamptz(6)
+  startedAt      DateTime?                 @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?                 @map("completed_at") @db.Timestamptz(6)
 
-  logs           CompanyIntelligenceRefreshLog[]
+  logs CompanyIntelligenceRefreshLog[]
 
   @@index([configId, triggeredAt])
   @@map("intelligence_refresh_executions")
@@ -624,13 +668,13 @@ model CompanyIntelligenceRefreshLog {
   executionId            String                       @map("execution_id")
   execution              IntelligenceRefreshExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
   companyId              String                       @map("company_id")
-  status                 String                       // "PENDING" | "RUNNING" | "SUCCESS" | "FAILED"
-  previousFrequencyScore Decimal?                     @db.Decimal(5, 2) @map("previous_frequency_score")
-  newFrequencyScore      Decimal?                     @db.Decimal(5, 2) @map("new_frequency_score")
+  status                 String // "PENDING" | "RUNNING" | "SUCCESS" | "FAILED"
+  previousFrequencyScore Decimal?                     @map("previous_frequency_score") @db.Decimal(5, 2)
+  newFrequencyScore      Decimal?                     @map("new_frequency_score") @db.Decimal(5, 2)
   previousSampleSize     Int?                         @map("previous_sample_size")
   newSampleSize          Int?                         @map("new_sample_size")
   changedAttributes      Json?                        @map("changed_attributes") // Captures hiringBar, interviewStages, formats, etc.
-  errorMessage           String?                      @db.Text @map("error_message")
+  errorMessage           String?                      @map("error_message") @db.Text
   retryCount             Int                          @default(0) @map("retry_count")
   processedAt            DateTime?                    @map("processed_at") @db.Timestamptz(6)
 
@@ -646,7 +690,7 @@ model CompanyIntelligenceRefreshLog {
 model PlatformConfig {
   id          String   @id @default(cuid())
   key         String   @unique
-  value       String   // Stringified value or JSON
+  value       String // Stringified value or JSON
   description String?
   isPublic    Boolean  @default(false) @map("is_public")
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)

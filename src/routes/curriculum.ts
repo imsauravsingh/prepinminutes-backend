@@ -217,7 +217,7 @@ export async function handleGetCurriculumHierarchy(
 ): Promise<Response> {
   const cleanSlug = (domainSlug || "").trim().toLowerCase();
   const curriculumVersion = await CurriculumCacheManager.getCurriculumVersion();
-  const cacheKey = `curriculum:hierarchy:${cleanSlug}:${curriculumVersion}`;
+  const cacheKey = `curriculum:hierarchy-pg:${cleanSlug}:${curriculumVersion}`;
   const now = Date.now();
   const ifNoneMatch =
     req.headers.get("if-none-match") || req.headers.get("If-None-Match");

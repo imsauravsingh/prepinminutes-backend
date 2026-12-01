@@ -216,12 +216,21 @@ async function syncCurriculum() {
       },
     });
 
+    // Categories that belong to a learning section (Fundamentals / Intermediate / Advanced / Practice)
+    // are managed by scripts/apply-curriculum-sections.ts, so never prune them here: deleting a
+    // category cascades to its topics.
     await prisma.curriculumCategory.deleteMany({
       where: {
         domainId: domain.id,
         slug: { notIn: canonicalCatSlugs },
+        sectionId: null,
       },
     });
+    const sectioned = await prisma.curriculumTopic.findMany({
+      where: { domainId: domain.id, category: { sectionId: { not: null } } },
+      select: { slug: true },
+    });
+    const keepCategory = new Set(sectioned.map((t) => t.slug));
 
     // 2. Map & Upsert Categories
     const categoryMap = new Map<string, string>(); // categorySlug -> categoryId
@@ -283,7 +292,8 @@ async function syncCurriculum() {
         where: { slug: t.slug },
         update: {
           domainId: domain.id,
-          categoryId: categoryId,
+          // Keep the section layout's category for topics placed by apply-curriculum-sections.ts.
+          ...(keepCategory.has(t.slug) ? {} : { categoryId }),
           topicId: topicId,
           title: t.title,
           description: t.description || t.title,

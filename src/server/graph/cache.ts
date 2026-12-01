@@ -24,7 +24,7 @@ export const CurriculumCacheKeys = {
   version: () => CURRICULUM_VERSION_KEY,
   domains: (v: string) => `cache:curriculum:${v}:domains`,
   hierarchy: (v: string, domainSlug: string) =>
-    `cache:curriculum:${v}:hierarchy:${domainSlug.toLowerCase()}`,
+    `cache:curriculum:${v}:hierarchy-pg:${domainSlug.toLowerCase()}`,
   topicDetail: (v: string, topicSlug: string) =>
     `cache:curriculum:${v}:topic:${topicSlug.toLowerCase()}`,
   topicQuestions: (v: string, topicSlug: string, queryHash: string) =>

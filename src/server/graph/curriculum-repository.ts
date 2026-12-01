@@ -640,13 +640,20 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
     const domain = await db.curriculumDomain.findUnique({
       where: { slug: domainSlug },
       include: {
+        sections: { orderBy: { order: "asc" } },
         categories: {
           orderBy: { order: "asc" },
           include: {
+            section: true,
             topics: {
-              orderBy: [{ priority: "asc" }, { title: "asc" }],
+              // sortOrder is the learning order set by the section layout (0 for domains without one).
+              orderBy: [{ sortOrder: "asc" }, { priority: "asc" }, { title: "asc" }],
               include: {
                 _count: { select: { questions: true } },
+                problems: {
+                  orderBy: { sortOrder: "asc" },
+                  select: { slug: true, title: true, difficulty: true, mustSolve: true, companies: true },
+                },
               },
             },
           },
@@ -656,11 +663,18 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
 
     if (!domain) return null;
 
+    // Categories emptied by the section layout are left in the table; don't list them.
+    // With sections, categories follow section order first, then their own order.
+    const sectionOrder = (c: { section: { order: number } | null }) => c.section?.order ?? 0;
+    const shownCategories = domain.categories
+      .filter((c) => c.topics.length > 0)
+      .sort((a, b) => sectionOrder(a) - sectionOrder(b) || a.order - b.order);
+
     const meta = CANONICAL_DOMAIN_METADATA[domainSlug];
     let totalTopics = 0;
     let totalQuestions = 0;
 
-    const categories: CurriculumCategoryHierarchy[] = domain.categories.map((c) => {
+    const categories: CurriculumCategoryHierarchy[] = shownCategories.map((c) => {
       totalTopics += c.topics.length;
       const catQuestions = c.topics.reduce((sum, t) => sum + t._count.questions, 0);
       totalQuestions += catQuestions;
@@ -668,9 +682,11 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
       return {
         slug: c.slug,
         name: c.name,
-        pillar: c.description || "Core Curriculum",
+        pillar: c.section?.name || c.description || "Core Curriculum",
         sortOrder: c.order,
         topicsCount: c.topics.length,
+        section: c.section ? { slug: c.section.slug, name: c.section.name, order: c.section.order } : null,
+        showLabel: c.showLabel,
         topics: c.topics.map(
           (t): CurriculumTopicSummary => ({
             slug: t.slug,
@@ -679,12 +695,21 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
             priority: normalizePriority(t.priority),
             difficulty: normalizeDifficulty(t.difficulty),
             durationMin: t.durationMin || 15,
-            frequency: 85,
-            trend: "HOT",
+            // Not stored in Postgres yet: neutral values (no trend badge) rather than a made-up "HOT".
+            frequency: 0,
+            trend: "STABLE",
             rubricAtomsCount: t.rubricAtoms ? t.rubricAtoms.length : 0,
             questionsCount: t._count.questions,
             practiceHref:
               t.practiceHref || `/practice/session/${domain.slug}?topic=${t.slug}`,
+            ...(t.problems.length
+              ? {
+                  problems: t.problems.map((p) => ({
+                    ...p,
+                    difficulty: p.difficulty as "EASY" | "MEDIUM" | "HARD",
+                  })),
+                }
+              : {}),
           })
         ),
       };
@@ -699,6 +724,15 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
       totalTopics,
       totalQuestions,
       categories,
+      sections: domain.sections.map((s) => ({
+        slug: s.slug,
+        name: s.name,
+        description: s.description,
+        order: s.order,
+        topicsCount: categories
+          .filter((c) => c.section?.slug === s.slug)
+          .reduce((sum, c) => sum + c.topicsCount, 0),
+      })),
     };
   }
 
@@ -892,7 +926,7 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
 // ============================================================
 export interface CurriculumQueryResult<T> {
   data: T;
-  dataSource: "NEO4J" | "POSTGRES_FALLBACK";
+  dataSource: "NEO4J" | "POSTGRES_FALLBACK" | "POSTGRES";
   latencyMs: number;
 }
 
@@ -968,37 +1002,19 @@ export class CurriculumRepositoryService {
     };
   }
 
+  /**
+   * Domain → section → category → topic structure for menus. Postgres owns this structure;
+   * Neo4j is kept for the live interview graph, so there is no Neo4j read or fallback here.
+   */
   public async getDomainHierarchy(
     domainSlug: string
   ): Promise<CurriculumQueryResult<CurriculumHierarchyResponse | null>> {
     const startTime = Date.now();
-
-    if (this.shouldAttemptNeo4j()) {
-      try {
-        const data = await this.executeWithTimeout(
-          this.neo4jRepo.getDomainHierarchy(domainSlug),
-          this.TIMEOUT_MS,
-          `Neo4j getDomainHierarchy timed out after ${this.TIMEOUT_MS}ms`
-        );
-        if (data) {
-          return {
-            data,
-            dataSource: "NEO4J",
-            latencyMs: Date.now() - startTime,
-          };
-        }
-      } catch (err: any) {
-        this.tripCircuit(err?.message || `Neo4j hierarchy failed for ${domainSlug}`);
-      }
-    }
-
-    // Postgres Fallback
-    const fallbackStart = Date.now();
     const data = await this.pgRepo.getDomainHierarchy(domainSlug);
     return {
       data,
-      dataSource: "POSTGRES_FALLBACK",
-      latencyMs: Date.now() - fallbackStart,
+      dataSource: "POSTGRES",
+      latencyMs: Date.now() - startTime,
     };
   }
 
