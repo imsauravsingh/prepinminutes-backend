@@ -18,6 +18,7 @@ import { getDb } from "../src/server/db/client";
 import { SYSTEM_DESIGN_SECTIONS, type SectionLayout, type TopicDef } from "./seed-data/system-design/sections";
 import { AI_SYSTEM_DESIGN_SECTIONS, AI_SYSTEM_DESIGN_TOPICS } from "./seed-data/ai-system-design/sections";
 import { DSA_PROBLEMS, DSA_SECTIONS, DSA_TOPICS, type ProblemDef } from "./seed-data/dsa/sections";
+import { LOW_LEVEL_DESIGN_SECTIONS, LOW_LEVEL_DESIGN_TOPICS } from "./seed-data/low-level-design/sections";
 
 const LAYOUTS: Record<
   string,
@@ -26,6 +27,7 @@ const LAYOUTS: Record<
   "system-design": { sections: SYSTEM_DESIGN_SECTIONS },
   "ai-system-design": { sections: AI_SYSTEM_DESIGN_SECTIONS, topics: AI_SYSTEM_DESIGN_TOPICS },
   dsa: { sections: DSA_SECTIONS, topics: DSA_TOPICS, problems: DSA_PROBLEMS },
+  "low-level-design": { sections: LOW_LEVEL_DESIGN_SECTIONS, topics: LOW_LEVEL_DESIGN_TOPICS },
 };
 
 const slugify = (title: string) =>
