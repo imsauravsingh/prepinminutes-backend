@@ -20,6 +20,11 @@ import { AI_SYSTEM_DESIGN_SECTIONS, AI_SYSTEM_DESIGN_TOPICS } from "./seed-data/
 import { DSA_PROBLEMS, DSA_SECTIONS, DSA_TOPICS, type ProblemDef } from "./seed-data/dsa/sections";
 import { LOW_LEVEL_DESIGN_SECTIONS, LOW_LEVEL_DESIGN_TOPICS } from "./seed-data/low-level-design/sections";
 import {
+  FRONTEND_ENGINEERING_SECTIONS,
+  FRONTEND_ENGINEERING_TOPICS,
+  FRONTEND_KEEP_IN_PLACE,
+} from "./seed-data/frontend-engineering/sections";
+import {
   BACKEND_ENGINEERING_SECTIONS,
   BACKEND_ENGINEERING_TOPICS,
   BACKEND_KEEP_IN_PLACE,
@@ -42,6 +47,11 @@ const LAYOUTS: Record<
     sections: BACKEND_ENGINEERING_SECTIONS,
     topics: BACKEND_ENGINEERING_TOPICS,
     keepInPlace: BACKEND_KEEP_IN_PLACE,
+  },
+  "frontend-engineering": {
+    sections: FRONTEND_ENGINEERING_SECTIONS,
+    topics: FRONTEND_ENGINEERING_TOPICS,
+    keepInPlace: FRONTEND_KEEP_IN_PLACE,
   },
 };
 
