@@ -29,6 +29,7 @@ import {
   BACKEND_ENGINEERING_TOPICS,
   BACKEND_KEEP_IN_PLACE,
 } from "./seed-data/backend-engineering/sections";
+import { CLOUD_DEVOPS_KEEP_IN_PLACE, CLOUD_DEVOPS_SECTIONS, CLOUD_DEVOPS_TOPICS } from "./seed-data/cloud-devops/sections";
 
 const LAYOUTS: Record<
   string,
@@ -53,6 +54,7 @@ const LAYOUTS: Record<
     topics: FRONTEND_ENGINEERING_TOPICS,
     keepInPlace: FRONTEND_KEEP_IN_PLACE,
   },
+  "cloud-devops": { sections: CLOUD_DEVOPS_SECTIONS, topics: CLOUD_DEVOPS_TOPICS, keepInPlace: CLOUD_DEVOPS_KEEP_IN_PLACE },
 };
 
 const slugify = (title: string) =>
