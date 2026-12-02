@@ -19,15 +19,30 @@ import { SYSTEM_DESIGN_SECTIONS, type SectionLayout, type TopicDef } from "./see
 import { AI_SYSTEM_DESIGN_SECTIONS, AI_SYSTEM_DESIGN_TOPICS } from "./seed-data/ai-system-design/sections";
 import { DSA_PROBLEMS, DSA_SECTIONS, DSA_TOPICS, type ProblemDef } from "./seed-data/dsa/sections";
 import { LOW_LEVEL_DESIGN_SECTIONS, LOW_LEVEL_DESIGN_TOPICS } from "./seed-data/low-level-design/sections";
+import {
+  BACKEND_ENGINEERING_SECTIONS,
+  BACKEND_ENGINEERING_TOPICS,
+  BACKEND_KEEP_IN_PLACE,
+} from "./seed-data/backend-engineering/sections";
 
 const LAYOUTS: Record<
   string,
-  { sections: SectionLayout[]; topics?: Record<string, TopicDef>; problems?: Record<string, ProblemDef[]> }
+  {
+    sections: SectionLayout[];
+    topics?: Record<string, TopicDef>;
+    problems?: Record<string, ProblemDef[]>;
+    keepInPlace?: string[];
+  }
 > = {
   "system-design": { sections: SYSTEM_DESIGN_SECTIONS },
   "ai-system-design": { sections: AI_SYSTEM_DESIGN_SECTIONS, topics: AI_SYSTEM_DESIGN_TOPICS },
   dsa: { sections: DSA_SECTIONS, topics: DSA_TOPICS, problems: DSA_PROBLEMS },
   "low-level-design": { sections: LOW_LEVEL_DESIGN_SECTIONS, topics: LOW_LEVEL_DESIGN_TOPICS },
+  "backend-engineering": {
+    sections: BACKEND_ENGINEERING_SECTIONS,
+    topics: BACKEND_ENGINEERING_TOPICS,
+    keepInPlace: BACKEND_KEEP_IN_PLACE,
+  },
 };
 
 const slugify = (title: string) =>
@@ -45,6 +60,8 @@ async function main() {
   const LAYOUT = LAYOUTS[DOMAIN_SLUG]?.sections;
   const DEFS = LAYOUTS[DOMAIN_SLUG]?.topics ?? {};
   const PROBLEMS = LAYOUTS[DOMAIN_SLUG]?.problems;
+  // Existing topics deliberately left in their current category (e.g. waiting for another domain).
+  const KEEP = new Set(LAYOUTS[DOMAIN_SLUG]?.keepInPlace ?? []);
   if (!LAYOUT) throw new Error(`No layout for "${DOMAIN_SLUG}". Known: ${Object.keys(LAYOUTS).join(", ")}`);
   const db = getDb();
 
@@ -62,7 +79,7 @@ async function main() {
   const dupes = listed.filter((id, i) => listed.indexOf(id) !== i);
   const toCreate = listed.filter((id) => !byTopicId.has(id) && DEFS[id]);
   const unknown = listed.filter((id) => !byTopicId.has(id) && !DEFS[id]);
-  const unplaced = topics.filter((t) => !listed.includes(t.topicId)).map((t) => t.topicId);
+  const unplaced = topics.filter((t) => !listed.includes(t.topicId) && !KEEP.has(t.topicId)).map((t) => t.topicId);
   if (dupes.length || unknown.length || unplaced.length) {
     throw new Error(`Layout mismatch. duplicates=${dupes} unknown=${unknown} unplaced=${unplaced}`);
   }
