@@ -106,7 +106,7 @@ async function main() {
   if (clashes.length) throw new Error(`New category slugs clash with old categories: ${clashes.map((c) => c.slug)}`);
 
   // New topics need a slug that is unique across all domains.
-  const newTopicSlugs = new Map(toCreate.map((id) => [id, slugify(DEFS[id].title)]));
+  const newTopicSlugs = new Map(toCreate.map((id) => [id, DEFS[id].slug ?? slugify(DEFS[id].title)]));
   const takenSlugs = await db.curriculumTopic.findMany({
     where: { slug: { in: [...newTopicSlugs.values()] } },
     select: { slug: true },

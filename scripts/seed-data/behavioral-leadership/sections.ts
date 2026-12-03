@@ -3,12 +3,21 @@
  * Postgres owns this structure (the area's left menu reads it). Neo4j is not involved.
  * Applied with: npx tsx scripts/apply-curriculum-sections.ts --domain behavioral-leadership [--apply]
  *
+ * Practice topics created from now on get a `practice-` slug, so a practice name can match a concept name.
  * Existing topics keep their id (BEH01-BEH28), so candidate progress and questions stay. Ids starting BEHN are new.
  */
 import type { SectionLayout, TopicDef } from "../system-design/sections";
 
 type Cat = { slug: string; name: string; topics: [id: string, title: string][] };
 type Sec = { slug: string; name: string; description: string; level: TopicDef["difficulty"]; minutes: number; categories: Cat[] };
+
+/** Same rule as the apply script, so practice slugs read `practice-<title>`. */
+const slugify = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 const SECTIONS: Sec[] = [
   {
@@ -23,7 +32,8 @@ const SECTIONS: Sec[] = [
         name: "How Behavioral Interviews Work",
         topics: [
           ["BEHN001", "What Interviewers Evaluate in Behavioral Rounds"],
-          ["BEHN002", "Tailoring Stories to Your Level: Junior to Staff & EM"],
+          ["BEHN074", "Behavioral vs Situational Interview Questions"],
+          ["BEHN002", "Tailoring Stories Across Experience Levels & Roles"],
           ["BEHN003", "Handling Follow-Up & Probing Questions"],
           ["BEHN004", "Common Behavioral Interview Mistakes"],
         ],
@@ -35,6 +45,18 @@ const SECTIONS: Sec[] = [
           ["BEH01", "STAR, CAR & SOAR Frameworks"],
           ["BEH02", "Quantifying Engineering & Business Impact"],
           ["BEHN005", "Building Your Story Bank"],
+          ["BEHN075", "Structuring Clear & Concise Answers"],
+          ["BEHN076", "Demonstrating Individual Contribution in Team Projects"],
+        ],
+      },
+      {
+        slug: "stories-without-work-experience",
+        name: "Stories Without Work Experience",
+        topics: [
+          ["BEHN077", "Using College Projects & Internships as Stories"],
+          ["BEHN078", "Hackathons, Open Source & Clubs as Evidence"],
+          ["BEHN079", "Showing Ownership & Teamwork as a Fresher"],
+          ["BEHN080", "Answering Challenge Questions with Academic Examples"],
         ],
       },
       {
@@ -42,8 +64,47 @@ const SECTIONS: Sec[] = [
         name: "Common Openers",
         topics: [
           ["BEHN006", "Tell Me About Yourself"],
-          ["BEHN007", "Why This Company & Why Are You Leaving"],
+          ["BEHN007", "Why This Company & Why This Role"],
           ["BEHN008", "Questions to Ask the Interviewer"],
+        ],
+      },
+    ],
+  },
+  {
+    slug: "hr-hiring-manager-career",
+    name: "HR, Hiring Manager & Career Discussions",
+    description: "HR round, hiring manager round, offers and career questions.",
+    level: "BEGINNER",
+    minutes: 20,
+    categories: [
+      {
+        slug: "hr-round-essentials",
+        name: "HR Round Essentials",
+        topics: [
+          ["BEHN081", "What the HR Round Evaluates"],
+          ["BEHN082", "Strengths & Weaknesses"],
+          ["BEHN083", "Why Should We Hire You"],
+          ["BEHN084", "Career Goals: Where Do You See Yourself"],
+          ["BEHN085", "Explaining Career Gaps, Job Changes & Reasons for Leaving"],
+        ],
+      },
+      {
+        slug: "manager-round",
+        name: "Manager Round",
+        topics: [
+          ["BEHN086", "What the Hiring Manager Round Evaluates"],
+          ["BEHN087", "Working Style, Management Expectations & Team Alignment"],
+          ["BEHN088", "Culture Alignment, Values & Culture Contribution"],
+        ],
+      },
+      {
+        slug: "offer-logistics",
+        name: "Offer & Logistics",
+        topics: [
+          ["BEHN089", "Compensation Expectations & Negotiation"],
+          ["BEHN090", "Notice Period, Joining Date & Relocation"],
+          ["BEHN091", "Handling Multiple Offers"],
+          ["BEHN092", "Counter Offers & Resigning Professionally"],
         ],
       },
     ],
@@ -63,6 +124,7 @@ const SECTIONS: Sec[] = [
           ["BEH04", "Bias for Action vs Calculated Risk"],
           ["BEHN009", "Going Beyond Your Scope"],
           ["BEHN010", "Delivering Under Ambiguity"],
+          ["BEHN093", "Accountability & Taking Responsibility for Outcomes"],
         ],
       },
       {
@@ -73,14 +135,15 @@ const SECTIONS: Sec[] = [
           ["BEHN011", "Handling Missed Deadlines"],
           ["BEHN012", "Quality vs Speed Trade-offs"],
           ["BEHN013", "Driving a Project from Zero to Launch"],
+          ["BEHN094", "Managing Risks, Expectations & Delivery Commitments"],
         ],
       },
     ],
   },
   {
     slug: "collaboration-conflict",
-    name: "Collaboration & Conflict",
-    description: "Teamwork, disagreements and feedback.",
+    name: "Collaboration, Communication & Conflict",
+    description: "Teamwork, communication, disagreements and feedback.",
     level: "INTERMEDIATE",
     minutes: 20,
     categories: [
@@ -92,6 +155,17 @@ const SECTIONS: Sec[] = [
           ["BEHN014", "Working with Difficult Teammates"],
           ["BEHN015", "Helping & Unblocking Teammates"],
           ["BEHN016", "Collaborating Across Time Zones"],
+        ],
+      },
+      {
+        slug: "communication-alignment",
+        name: "Communication & Alignment",
+        topics: [
+          ["BEHN095", "Communicating Complex Technical Concepts"],
+          ["BEHN096", "Communicating with Non-Technical Stakeholders"],
+          ["BEHN097", "Active Listening & Asking Clarifying Questions"],
+          ["BEHN098", "Communicating Risks, Blockers & Bad News"],
+          ["BEHN099", "Managing Stakeholder Expectations"],
         ],
       },
       {
@@ -122,6 +196,7 @@ const SECTIONS: Sec[] = [
           ["BEH10", "Production Outages & Post-Mortem Leadership"],
           ["BEHN020", "Your Biggest Mistake"],
           ["BEHN021", "Rebuilding Lost Trust"],
+          ["BEHN100", "Taking Corrective Action & Preventing Recurrence"],
         ],
       },
       {
@@ -132,6 +207,7 @@ const SECTIONS: Sec[] = [
           ["BEHN023", "Adapting to Change & Reorgs"],
           ["BEHN024", "Growth Mindset & Self-Improvement"],
           ["BEHN025", "Working Under Pressure"],
+          ["BEHN101", "Recognizing Knowledge Gaps & Seeking Help"],
         ],
       },
     ],
@@ -150,6 +226,7 @@ const SECTIONS: Sec[] = [
           ["BEH11", "Customer Obsession & Working Backwards"],
           ["BEHN026", "Product Thinking for Engineers"],
           ["BEHN027", "Tech Debt vs Feature Delivery"],
+          ["BEHN102", "Translating Customer Needs into Engineering Outcomes"],
         ],
       },
       {
@@ -159,6 +236,8 @@ const SECTIONS: Sec[] = [
           ["BEH12", "Frugality & Cost-Conscious Engineering"],
           ["BEHN028", "Data-Driven Decision Making"],
           ["BEHN029", "Decisions with Incomplete Information"],
+          ["BEHN103", "Aligning Engineering Decisions with Business Goals"],
+          ["BEHN104", "Measuring Business Outcomes & Return on Investment"],
         ],
       },
     ],
@@ -166,7 +245,7 @@ const SECTIONS: Sec[] = [
   {
     slug: "technical-leadership",
     name: "Technical Leadership & Influence",
-    description: "For senior and staff engineers: influence, strategy and mentorship.",
+    description: "For senior and staff engineers: influence, strategy, organizational impact and mentorship.",
     level: "ADVANCED",
     minutes: 25,
     categories: [
@@ -188,6 +267,16 @@ const SECTIONS: Sec[] = [
           ["BEH17", "Architectural Governance & Legacy Migration"],
           ["BEH28", "Organizational Change & Transformation"],
           ["BEHN032", "Raising Engineering Standards"],
+        ],
+      },
+      {
+        slug: "organizational-impact",
+        name: "Organizational Impact",
+        topics: [
+          ["BEHN105", "Driving Cross-Organization Technical Initiatives"],
+          ["BEHN106", "Establishing Technical Direction Across Multiple Teams"],
+          ["BEHN107", "Balancing Team Needs with Organization-Wide Goals"],
+          ["BEHN108", "Developing Technical Leaders & Successors"],
         ],
       },
       {
@@ -216,6 +305,7 @@ const SECTIONS: Sec[] = [
           ["BEHN034", "Delegation & Empowering the Team"],
           ["BEHN035", "Handling Attrition & Retention"],
           ["BEHN036", "Building a New Team from Scratch"],
+          ["BEHN109", "Building Inclusive & High-Performing Teams"],
         ],
       },
       {
@@ -225,6 +315,7 @@ const SECTIONS: Sec[] = [
           ["BEH21", "Hiring Bar & Interview Loops"],
           ["BEH22", "Team Topologies & Reorganizations"],
           ["BEH26", "Leading Remote & Distributed Teams"],
+          ["BEHN110", "Workforce Planning & Hiring Prioritization"],
         ],
       },
       {
@@ -234,6 +325,8 @@ const SECTIONS: Sec[] = [
           ["BEH23", "Performance Management & PIPs"],
           ["BEH24", "Engineering Metrics: DORA & SPACE"],
           ["BEHN037", "Handling Layoffs & Difficult Announcements"],
+          ["BEHN111", "Setting Goals, OKRs & Measuring Team Outcomes"],
+          ["BEHN112", "Performance Reviews, Promotions & Calibration"],
         ],
       },
       {
@@ -243,6 +336,7 @@ const SECTIONS: Sec[] = [
           ["BEH25", "Executive Communication & Buy-In"],
           ["BEHN038", "Managing Managers"],
           ["BEHN039", "Balancing Team, Product & Business Priorities"],
+          ["BEHN113", "Budget, Headcount & Resource Negotiation"],
         ],
       },
     ],
@@ -289,6 +383,11 @@ const SECTIONS: Sec[] = [
           ["BEHN051", "A Time You Went Beyond Your Role"],
           ["BEHN052", "A Small Mistake You Made"],
           ["BEHN053", "Explaining Something Complex Simply"],
+          ["BEHN114", "Your Strengths & Weaknesses"],
+          ["BEHN115", "Why We Should Hire You"],
+          ["BEHN116", "A College or Internship Project"],
+          ["BEHN117", "Why You Are Leaving Your Current Job"],
+          ["BEHN118", "Stating Your Salary Expectations"],
         ],
       },
       {
@@ -305,6 +404,11 @@ const SECTIONS: Sec[] = [
           ["BEHN061", "Leading a Production Incident"],
           ["BEHN062", "Changing Someone's Mind with Data"],
           ["BEHN063", "Saying No to a Stakeholder"],
+          ["BEHN119", "Responding to a Counter Offer"],
+          ["BEHN120", "Justifying a Senior-Level Compensation Ask"],
+          ["BEHN121", "Explaining a Gap in Your Career"],
+          ["BEHN122", "Delivering Under Ambiguous Requirements"],
+          ["BEHN123", "Recognizing When to Seek Help & Escalate a Critical Blocker"],
         ],
       },
       {
@@ -321,6 +425,11 @@ const SECTIONS: Sec[] = [
           ["BEHN071", "Rebuilding Trust After a Major Outage"],
           ["BEHN072", "Disagreeing with Senior Leadership"],
           ["BEHN073", "Growing an Engineer into a Senior Role"],
+          ["BEHN124", "Driving an Organization-Wide Transformation"],
+          ["BEHN125", "Evaluating the IC vs Management Career Path"],
+          ["BEHN126", "A Time You Had to Let Someone Go"],
+          ["BEHN127", "Resolving Conflict Between Two Teams"],
+          ["BEHN128", "Delivering Bad News to Senior Leadership"],
         ],
       },
     ],
@@ -344,7 +453,18 @@ export const BEHAVIORAL_LEADERSHIP_SECTIONS: SectionLayout[] = SECTIONS.map((s) 
 export const BEHAVIORAL_LEADERSHIP_TOPICS: Record<string, TopicDef> = Object.fromEntries(
   SECTIONS.flatMap((s) =>
     s.categories.flatMap((c) =>
-      c.topics.map(([id, title]) => [id, { title, difficulty: s.level, durationMin: s.minutes }] as const),
+      c.topics.map(
+        ([id, title]) =>
+          [
+            id,
+            {
+              title,
+              difficulty: s.level,
+              durationMin: s.minutes,
+              ...(s.slug === "practice" ? { slug: `practice-${slugify(title)}` } : {}),
+            },
+          ] as const,
+      ),
     ),
   ),
 );

@@ -25,6 +25,8 @@ export type TopicDef = {
   title: string;
   difficulty: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
   durationMin: number;
+  /** Slug for a new topic; defaults to the slugified title. Existing topics keep their slug. */
+  slug?: string;
 };
 
 export const SYSTEM_DESIGN_SECTIONS: SectionLayout[] = [
