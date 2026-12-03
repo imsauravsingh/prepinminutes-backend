@@ -30,6 +30,7 @@ import {
   BACKEND_KEEP_IN_PLACE,
 } from "./seed-data/backend-engineering/sections";
 import { CLOUD_DEVOPS_KEEP_IN_PLACE, CLOUD_DEVOPS_SECTIONS, CLOUD_DEVOPS_TOPICS } from "./seed-data/cloud-devops/sections";
+import { BEHAVIORAL_LEADERSHIP_SECTIONS, BEHAVIORAL_LEADERSHIP_TOPICS } from "./seed-data/behavioral-leadership/sections";
 
 const LAYOUTS: Record<
   string,
@@ -55,6 +56,7 @@ const LAYOUTS: Record<
     keepInPlace: FRONTEND_KEEP_IN_PLACE,
   },
   "cloud-devops": { sections: CLOUD_DEVOPS_SECTIONS, topics: CLOUD_DEVOPS_TOPICS, keepInPlace: CLOUD_DEVOPS_KEEP_IN_PLACE },
+  "behavioral-leadership": { sections: BEHAVIORAL_LEADERSHIP_SECTIONS, topics: BEHAVIORAL_LEADERSHIP_TOPICS },
 };
 
 const slugify = (title: string) =>
