@@ -387,6 +387,7 @@ model CurriculumQuestion {
   rubricGuide String          @map("rubric_guide") @db.Text
   starterCode Json?           @map("starter_code")
   testCases   Json?           @map("test_cases")
+  metadata    Json?           @db.JsonB // questionKey, questionType, difficulty, importance, prep/answer minutes
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([topicId], map: "idx_curriculum_questions_topic_id")
