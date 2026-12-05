@@ -165,6 +165,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Core Python, typing, CPython internals, asyncio and concurrency, Django and FastAPI, data access, architecture, security, performance and running Python in production.",
   },
+  go: {
+    name: "Go",
+    shortName: "Go",
+    sortOrder: 15,
+    icon: "Gauge",
+    colorTheme: "blue",
+    defaultVersion: "1.0.0",
+    description:
+      "Core Go, generics, runtime internals, goroutines and channels, net/http and gRPC, data access, architecture, security, performance and running Go in production.",
+  },
 };
 
 /**
