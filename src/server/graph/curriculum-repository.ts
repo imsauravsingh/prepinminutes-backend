@@ -242,6 +242,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Angular components and templates, dependency injection, signals and change detection, RxJS, routing, forms, HTTP and state, SSR, performance, testing, security and architecture.",
   },
+  vue: {
+    name: "Vue",
+    shortName: "Vue",
+    sortOrder: 23,
+    icon: "Leaf",
+    colorTheme: "green",
+    defaultVersion: "1.0.0",
+    description:
+      "Vue fundamentals, reactivity, components, composables, rendering internals, routing, Pinia, forms and data, Nuxt, styling, performance, testing and architecture.",
+  },
 };
 
 /**

@@ -43,6 +43,7 @@ import { TYPESCRIPT_SECTIONS, TYPESCRIPT_TOPICS } from "./seed-data/typescript/s
 import { REACT_SECTIONS, REACT_TOPICS } from "./seed-data/react/sections";
 import { NEXTJS_SECTIONS, NEXTJS_TOPICS } from "./seed-data/nextjs/sections";
 import { ANGULAR_SECTIONS, ANGULAR_TOPICS } from "./seed-data/angular/sections";
+import { VUE_SECTIONS, VUE_TOPICS } from "./seed-data/vue/sections";
 
 const LAYOUTS: Record<
   string,
@@ -177,6 +178,15 @@ const LAYOUTS: Record<
       name: "Angular",
       description:
         "Angular components and templates, dependency injection, signals and change detection, RxJS, routing, forms, HTTP and state, SSR, performance, testing, security and architecture.",
+    },
+  },
+  vue: {
+    sections: VUE_SECTIONS,
+    topics: VUE_TOPICS,
+    newDomain: {
+      name: "Vue",
+      description:
+        "Vue fundamentals, reactivity, components, composables, rendering internals, routing, Pinia, forms and data, Nuxt, styling, performance, testing and architecture.",
     },
   },
 };
