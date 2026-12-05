@@ -222,6 +222,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "React fundamentals, hooks, rendering internals, component patterns, state management, data and forms, Server Components, styling, performance, testing, security and architecture.",
   },
+  nextjs: {
+    name: "Next.js",
+    shortName: "Next.js",
+    sortOrder: 21,
+    icon: "Triangle",
+    colorTheme: "slate",
+    defaultVersion: "1.0.0",
+    description:
+      "Next.js App Router, Server and Client Components, data fetching and caching, Server Actions, APIs, auth and security, SEO, performance, deployment and architecture.",
+  },
 };
 
 /**

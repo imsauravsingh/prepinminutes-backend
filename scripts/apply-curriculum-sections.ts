@@ -41,6 +41,7 @@ import { CSHARP_SECTIONS, CSHARP_TOPICS } from "./seed-data/csharp/sections";
 import { JAVASCRIPT_SECTIONS, JAVASCRIPT_TOPICS } from "./seed-data/javascript/sections";
 import { TYPESCRIPT_SECTIONS, TYPESCRIPT_TOPICS } from "./seed-data/typescript/sections";
 import { REACT_SECTIONS, REACT_TOPICS } from "./seed-data/react/sections";
+import { NEXTJS_SECTIONS, NEXTJS_TOPICS } from "./seed-data/nextjs/sections";
 
 const LAYOUTS: Record<
   string,
@@ -157,6 +158,15 @@ const LAYOUTS: Record<
       name: "React",
       description:
         "React fundamentals, hooks, rendering internals, component patterns, state management, data and forms, Server Components, styling, performance, testing, security and architecture.",
+    },
+  },
+  nextjs: {
+    sections: NEXTJS_SECTIONS,
+    topics: NEXTJS_TOPICS,
+    newDomain: {
+      name: "Next.js",
+      description:
+        "Next.js App Router, Server and Client Components, data fetching and caching, Server Actions, APIs, auth and security, SEO, performance, deployment and architecture.",
     },
   },
 };
