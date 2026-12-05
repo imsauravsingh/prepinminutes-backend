@@ -36,6 +36,7 @@ import { NODEJS_SECTIONS, NODEJS_TOPICS } from "./seed-data/nodejs/sections";
 import { JAVA_SECTIONS, JAVA_TOPICS } from "./seed-data/java/sections";
 import { PYTHON_SECTIONS, PYTHON_TOPICS } from "./seed-data/python/sections";
 import { GO_SECTIONS, GO_TOPICS } from "./seed-data/go/sections";
+import { PHP_SECTIONS, PHP_TOPICS } from "./seed-data/php/sections";
 
 const LAYOUTS: Record<
   string,
@@ -107,6 +108,15 @@ const LAYOUTS: Record<
       name: "Go",
       description:
         "Core Go, generics, runtime internals, goroutines and channels, net/http and gRPC, data access, architecture, security, performance and running Go in production.",
+    },
+  },
+  php: {
+    sections: PHP_SECTIONS,
+    topics: PHP_TOPICS,
+    newDomain: {
+      name: "PHP",
+      description:
+        "Core PHP and OOP, engine internals, PHP-FPM and OPcache, Laravel and Symfony, queues, data access, architecture, security, performance and running PHP in production.",
     },
   },
 };

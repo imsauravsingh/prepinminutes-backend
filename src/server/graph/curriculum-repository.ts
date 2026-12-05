@@ -42,8 +42,7 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     icon: "Cpu",
     colorTheme: "purple",
     defaultVersion: "2.0.0",
-    description:
-      "Production LLM inference, embedding pipelines, vector databases, RAG, and AI agent architectures.",
+    description: "Production LLM inference, embedding pipelines, vector databases, RAG, and AI agent architectures.",
   },
   "low-level-design": {
     name: "Low-Level Design & Machine Coding",
@@ -52,8 +51,7 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     icon: "Boxes",
     colorTheme: "emerald",
     defaultVersion: "1.0.0",
-    description:
-      "Object-oriented design patterns, SOLID principles, concurrency, UML modeling, and clean code refactoring.",
+    description: "Object-oriented design patterns, SOLID principles, concurrency, UML modeling, and clean code refactoring.",
   },
   dsa: {
     name: "Data Structures & Algorithms",
@@ -62,8 +60,7 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     icon: "Binary",
     colorTheme: "amber",
     defaultVersion: "1.0.0",
-    description:
-      "Algorithmic problem solving, Big-O analysis, dynamic programming, graphs, trees, and advanced data structures.",
+    description: "Algorithmic problem solving, Big-O analysis, dynamic programming, graphs, trees, and advanced data structures.",
   },
   "backend-engineering": {
     name: "Backend & Runtime Engineering",
@@ -175,6 +172,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Core Go, generics, runtime internals, goroutines and channels, net/http and gRPC, data access, architecture, security, performance and running Go in production.",
   },
+  php: {
+    name: "PHP",
+    shortName: "PHP",
+    sortOrder: 16,
+    icon: "Braces",
+    colorTheme: "indigo",
+    defaultVersion: "1.0.0",
+    description:
+      "Core PHP and OOP, engine internals, PHP-FPM and OPcache, Laravel and Symfony, queues, data access, architecture, security, performance and running PHP in production.",
+  },
 };
 
 /**
@@ -222,9 +229,7 @@ function normalizePriority(priority?: string): "P0" | "P1" {
 /**
  * Normalizes difficulty string to contract union
  */
-function normalizeDifficulty(
-  diff?: string
-): "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT" {
+function normalizeDifficulty(diff?: string): "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT" {
   if (!diff) return "INTERMEDIATE";
   const upper = diff.toUpperCase();
   if (upper === "BEGINNER") return "BEGINNER";
@@ -300,9 +305,7 @@ export class Neo4jCurriculumRepository implements ICurriculumRepository {
     }
   }
 
-  public async getDomainHierarchy(
-    domainSlug: string
-  ): Promise<CurriculumHierarchyResponse | null> {
+  public async getDomainHierarchy(domainSlug: string): Promise<CurriculumHierarchyResponse | null> {
     const driver = getNeo4jDriver();
     const session = driver.session();
 
@@ -365,29 +368,26 @@ export class Neo4jCurriculumRepository implements ICurriculumRepository {
       const sanitized = sanitizeNeo4jValue(raw);
 
       const meta = CANONICAL_DOMAIN_METADATA[domainSlug];
-      const categories: CurriculumCategoryHierarchy[] = (sanitized.categories || []).map(
-        (cat: any) => ({
-          slug: cat.slug,
-          name: cat.name,
-          pillar: cat.pillar || "Core Curriculum",
-          sortOrder: Number(cat.sortOrder) || 1,
-          topicsCount: Number(cat.topicsCount) || (cat.topics ? cat.topics.length : 0),
-          topics: (cat.topics || []).map((top: any): CurriculumTopicSummary => ({
-            slug: top.slug,
-            topicId: top.topicId || top.slug,
-            title: top.title,
-            priority: normalizePriority(top.priority),
-            difficulty: normalizeDifficulty(top.difficulty),
-            durationMin: Number(top.durationMin) || 15,
-            frequency: typeof top.frequency === "number" ? top.frequency : 80,
-            trend: normalizeTrend(top.trend),
-            rubricAtomsCount: Number(top.rubricAtomsCount) || 0,
-            questionsCount: Number(top.questionsCount) || 0,
-            practiceHref:
-              top.practiceHref || `/practice/session/${domainSlug}?topic=${top.slug}`,
-          })),
-        })
-      );
+      const categories: CurriculumCategoryHierarchy[] = (sanitized.categories || []).map((cat: any) => ({
+        slug: cat.slug,
+        name: cat.name,
+        pillar: cat.pillar || "Core Curriculum",
+        sortOrder: Number(cat.sortOrder) || 1,
+        topicsCount: Number(cat.topicsCount) || (cat.topics ? cat.topics.length : 0),
+        topics: (cat.topics || []).map((top: any): CurriculumTopicSummary => ({
+          slug: top.slug,
+          topicId: top.topicId || top.slug,
+          title: top.title,
+          priority: normalizePriority(top.priority),
+          difficulty: normalizeDifficulty(top.difficulty),
+          durationMin: Number(top.durationMin) || 15,
+          frequency: typeof top.frequency === "number" ? top.frequency : 80,
+          trend: normalizeTrend(top.trend),
+          rubricAtomsCount: Number(top.rubricAtomsCount) || 0,
+          questionsCount: Number(top.questionsCount) || 0,
+          practiceHref: top.practiceHref || `/practice/session/${domainSlug}?topic=${top.slug}`,
+        })),
+      }));
 
       return {
         domainSlug: sanitized.domainSlug,
@@ -395,16 +395,10 @@ export class Neo4jCurriculumRepository implements ICurriculumRepository {
         description: sanitized.description || meta?.description || "",
         version: sanitized.version || meta?.defaultVersion || "1.0.0",
         totalCategories: Number(sanitized.totalCategories) || categories.length,
-        totalTopics:
-          Number(sanitized.totalTopics) ||
-          categories.reduce((acc, c) => acc + c.topicsCount, 0),
+        totalTopics: Number(sanitized.totalTopics) || categories.reduce((acc, c) => acc + c.topicsCount, 0),
         totalQuestions:
           Number(sanitized.totalQuestions) ||
-          categories.reduce(
-            (acc, c) =>
-              acc + c.topics.reduce((qAcc, t) => qAcc + t.questionsCount, 0),
-            0
-          ),
+          categories.reduce((acc, c) => acc + c.topics.reduce((qAcc, t) => qAcc + t.questionsCount, 0), 0),
         categories,
       };
     } finally {
@@ -412,9 +406,7 @@ export class Neo4jCurriculumRepository implements ICurriculumRepository {
     }
   }
 
-  public async getTopicDetail(
-    topicSlug: string
-  ): Promise<TopicDetailResponse | null> {
+  public async getTopicDetail(topicSlug: string): Promise<TopicDetailResponse | null> {
     const driver = getNeo4jDriver();
     const session = driver.session();
 
@@ -544,7 +536,7 @@ export class Neo4jCurriculumRepository implements ICurriculumRepository {
 
   public async getTopicQuestions(
     topicSlug: string,
-    options: TopicQuestionsQueryOptions = {}
+    options: TopicQuestionsQueryOptions = {},
   ): Promise<TopicQuestionsResponse | null> {
     const driver = getNeo4jDriver();
     const session = driver.session();
@@ -687,9 +679,7 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
     return items.sort((a, b) => a.sortOrder - b.sortOrder);
   }
 
-  public async getDomainHierarchy(
-    domainSlug: string
-  ): Promise<CurriculumHierarchyResponse | null> {
+  public async getDomainHierarchy(domainSlug: string): Promise<CurriculumHierarchyResponse | null> {
     const domain = await db.curriculumDomain.findUnique({
       where: { slug: domainSlug },
       include: {
@@ -740,31 +730,28 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
         topicsCount: c.topics.length,
         section: c.section ? { slug: c.section.slug, name: c.section.name, order: c.section.order } : null,
         showLabel: c.showLabel,
-        topics: c.topics.map(
-          (t): CurriculumTopicSummary => ({
-            slug: t.slug,
-            topicId: t.topicId || t.slug,
-            title: t.title,
-            priority: normalizePriority(t.priority),
-            difficulty: normalizeDifficulty(t.difficulty),
-            durationMin: t.durationMin || 15,
-            // Not stored in Postgres yet: neutral values (no trend badge) rather than a made-up "HOT".
-            frequency: 0,
-            trend: "STABLE",
-            rubricAtomsCount: t.rubricAtoms ? t.rubricAtoms.length : 0,
-            questionsCount: t._count.questions,
-            practiceHref:
-              t.practiceHref || `/practice/session/${domain.slug}?topic=${t.slug}`,
-            ...(t.problems.length
-              ? {
-                  problems: t.problems.map((p) => ({
-                    ...p,
-                    difficulty: p.difficulty as "EASY" | "MEDIUM" | "HARD",
-                  })),
-                }
-              : {}),
-          })
-        ),
+        topics: c.topics.map((t): CurriculumTopicSummary => ({
+          slug: t.slug,
+          topicId: t.topicId || t.slug,
+          title: t.title,
+          priority: normalizePriority(t.priority),
+          difficulty: normalizeDifficulty(t.difficulty),
+          durationMin: t.durationMin || 15,
+          // Not stored in Postgres yet: neutral values (no trend badge) rather than a made-up "HOT".
+          frequency: 0,
+          trend: "STABLE",
+          rubricAtomsCount: t.rubricAtoms ? t.rubricAtoms.length : 0,
+          questionsCount: t._count.questions,
+          practiceHref: t.practiceHref || `/practice/session/${domain.slug}?topic=${t.slug}`,
+          ...(t.problems.length
+            ? {
+                problems: t.problems.map((p) => ({
+                  ...p,
+                  difficulty: p.difficulty as "EASY" | "MEDIUM" | "HARD",
+                })),
+              }
+            : {}),
+        })),
       };
     });
 
@@ -782,9 +769,7 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
         name: s.name,
         description: s.description,
         order: s.order,
-        topicsCount: categories
-          .filter((c) => c.section?.slug === s.slug)
-          .reduce((sum, c) => sum + c.topicsCount, 0),
+        topicsCount: categories.filter((c) => c.section?.slug === s.slug).reduce((sum, c) => sum + c.topicsCount, 0),
       })),
     };
   }
@@ -826,19 +811,14 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
       .replace(/[^a-z0-9\s]/g, " ")
       .split(/\s+/)
       .filter(
-        (w) =>
-          w.length >= 3 &&
-          !["and", "the", "for", "with", "strategies", "system", "overview", "deep", "dive"].includes(w)
+        (w) => w.length >= 3 && !["and", "the", "for", "with", "strategies", "system", "overview", "deep", "dive"].includes(w),
       );
 
     if (words.length > 1) {
       topic = await db.curriculumTopic.findFirst({
         where: {
           AND: words.map((word) => ({
-            OR: [
-              { slug: { contains: word, mode: "insensitive" } },
-              { title: { contains: word, mode: "insensitive" } },
-            ],
+            OR: [{ slug: { contains: word, mode: "insensitive" } }, { title: { contains: word, mode: "insensitive" } }],
           })),
         },
         include: { domain: true, category: true, questions: true },
@@ -862,10 +842,7 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
     // Stage 5: Broad partial title/slug match
     topic = await db.curriculumTopic.findFirst({
       where: {
-        OR: [
-          { title: { contains: decoded, mode: "insensitive" } },
-          { slug: { contains: kebab, mode: "insensitive" } },
-        ],
+        OR: [{ title: { contains: decoded, mode: "insensitive" } }, { slug: { contains: kebab, mode: "insensitive" } }],
       },
       include: { domain: true, category: true, questions: true },
     });
@@ -873,9 +850,7 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
     return topic;
   }
 
-  public async getTopicDetail(
-    topicSlug: string
-  ): Promise<TopicDetailResponse | null> {
+  public async getTopicDetail(topicSlug: string): Promise<TopicDetailResponse | null> {
     const t = await this.findTopicBySlugOrFuzzy(topicSlug);
 
     if (!t) return null;
@@ -934,7 +909,7 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
 
   public async getTopicQuestions(
     topicSlug: string,
-    options: TopicQuestionsQueryOptions = {}
+    options: TopicQuestionsQueryOptions = {},
   ): Promise<TopicQuestionsResponse | null> {
     const t = await this.findTopicBySlugOrFuzzy(topicSlug);
 
@@ -942,9 +917,7 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
 
     let filtered = t.questions;
     if (options.targetLevel) {
-      filtered = filtered.filter(
-        (q) => q.targetLevel?.toLowerCase() === options.targetLevel!.toLowerCase()
-      );
+      filtered = filtered.filter((q) => q.targetLevel?.toLowerCase() === options.targetLevel!.toLowerCase());
     }
 
     const limit = options.limit || 50;
@@ -1008,11 +981,7 @@ export class CurriculumRepositoryService {
     console.warn(`⚡ [CurriculumRepositoryService] Tripping circuit to Postgres fallback: ${reason}`);
   }
 
-  private async executeWithTimeout<T>(
-    promise: Promise<T>,
-    timeoutMs: number,
-    timeoutMsg: string
-  ): Promise<T> {
+  private async executeWithTimeout<T>(promise: Promise<T>, timeoutMs: number, timeoutMsg: string): Promise<T> {
     let timer: any;
     const timeoutPromise = new Promise<T>((_, reject) => {
       timer = setTimeout(() => reject(new Error(timeoutMsg)), timeoutMs);
@@ -1043,9 +1012,7 @@ export class CurriculumRepositoryService {
    * Domain → section → category → topic structure for menus. Postgres owns this structure;
    * Neo4j is kept for the live interview graph, so there is no Neo4j read or fallback here.
    */
-  public async getDomainHierarchy(
-    domainSlug: string
-  ): Promise<CurriculumQueryResult<CurriculumHierarchyResponse | null>> {
+  public async getDomainHierarchy(domainSlug: string): Promise<CurriculumQueryResult<CurriculumHierarchyResponse | null>> {
     const startTime = Date.now();
     const data = await this.pgRepo.getDomainHierarchy(domainSlug);
     return {
@@ -1055,9 +1022,7 @@ export class CurriculumRepositoryService {
     };
   }
 
-  public async getTopicDetail(
-    topicSlug: string
-  ): Promise<CurriculumQueryResult<TopicDetailResponse | null>> {
+  public async getTopicDetail(topicSlug: string): Promise<CurriculumQueryResult<TopicDetailResponse | null>> {
     const startTime = Date.now();
 
     if (this.shouldAttemptNeo4j()) {
@@ -1065,7 +1030,7 @@ export class CurriculumRepositoryService {
         const data = await this.executeWithTimeout(
           this.neo4jRepo.getTopicDetail(topicSlug),
           this.TIMEOUT_MS,
-          `Neo4j getTopicDetail timed out after ${this.TIMEOUT_MS}ms`
+          `Neo4j getTopicDetail timed out after ${this.TIMEOUT_MS}ms`,
         );
         if (data) {
           return {
@@ -1091,7 +1056,7 @@ export class CurriculumRepositoryService {
 
   public async getTopicQuestions(
     topicSlug: string,
-    options?: TopicQuestionsQueryOptions
+    options?: TopicQuestionsQueryOptions,
   ): Promise<CurriculumQueryResult<TopicQuestionsResponse | null>> {
     const startTime = Date.now();
 
@@ -1100,7 +1065,7 @@ export class CurriculumRepositoryService {
         const data = await this.executeWithTimeout(
           this.neo4jRepo.getTopicQuestions(topicSlug, options),
           this.TIMEOUT_MS,
-          `Neo4j getTopicQuestions timed out after ${this.TIMEOUT_MS}ms`
+          `Neo4j getTopicQuestions timed out after ${this.TIMEOUT_MS}ms`,
         );
         if (data) {
           return {
