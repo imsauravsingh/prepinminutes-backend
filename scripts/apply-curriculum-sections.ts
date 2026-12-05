@@ -40,6 +40,7 @@ import { PHP_SECTIONS, PHP_TOPICS } from "./seed-data/php/sections";
 import { CSHARP_SECTIONS, CSHARP_TOPICS } from "./seed-data/csharp/sections";
 import { JAVASCRIPT_SECTIONS, JAVASCRIPT_TOPICS } from "./seed-data/javascript/sections";
 import { TYPESCRIPT_SECTIONS, TYPESCRIPT_TOPICS } from "./seed-data/typescript/sections";
+import { REACT_SECTIONS, REACT_TOPICS } from "./seed-data/react/sections";
 
 const LAYOUTS: Record<
   string,
@@ -147,6 +148,15 @@ const LAYOUTS: Record<
       name: "TypeScript",
       description:
         "TypeScript's type system, generics, advanced and type-level types, declaration files, runtime validation, typing frontend and server code, architecture, compiler performance and debugging.",
+    },
+  },
+  react: {
+    sections: REACT_SECTIONS,
+    topics: REACT_TOPICS,
+    newDomain: {
+      name: "React",
+      description:
+        "React fundamentals, hooks, rendering internals, component patterns, state management, data and forms, Server Components, styling, performance, testing, security and architecture.",
     },
   },
 };

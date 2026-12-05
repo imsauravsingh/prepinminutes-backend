@@ -212,6 +212,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "TypeScript's type system, generics, advanced and type-level types, declaration files, runtime validation, typing frontend and server code, architecture, compiler performance and debugging.",
   },
+  react: {
+    name: "React",
+    shortName: "React",
+    sortOrder: 20,
+    icon: "Atom",
+    colorTheme: "cyan",
+    defaultVersion: "1.0.0",
+    description:
+      "React fundamentals, hooks, rendering internals, component patterns, state management, data and forms, Server Components, styling, performance, testing, security and architecture.",
+  },
 };
 
 /**
