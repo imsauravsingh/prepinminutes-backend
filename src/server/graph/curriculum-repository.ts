@@ -135,6 +135,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "SQL, schema design, transactions, indexing, NoSQL, caching, replication, sharding and running databases in production.",
   },
+  nodejs: {
+    name: "Node.js",
+    shortName: "Node.js",
+    sortOrder: 12,
+    icon: "Hexagon",
+    colorTheme: "lime",
+    defaultVersion: "1.0.0",
+    description:
+      "Node.js runtime, async programming, streams, frameworks, architecture, security, performance and running Node.js in production.",
+  },
 };
 
 /**
