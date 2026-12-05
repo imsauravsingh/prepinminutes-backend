@@ -31,6 +31,7 @@ import {
 } from "./seed-data/backend-engineering/sections";
 import { CLOUD_DEVOPS_KEEP_IN_PLACE, CLOUD_DEVOPS_SECTIONS, CLOUD_DEVOPS_TOPICS } from "./seed-data/cloud-devops/sections";
 import { BEHAVIORAL_LEADERSHIP_SECTIONS, BEHAVIORAL_LEADERSHIP_TOPICS } from "./seed-data/behavioral-leadership/sections";
+import { DATABASES_SECTIONS, DATABASES_TOPICS } from "./seed-data/databases/sections";
 
 const LAYOUTS: Record<
   string,
@@ -39,6 +40,8 @@ const LAYOUTS: Record<
     topics?: Record<string, TopicDef>;
     problems?: Record<string, ProblemDef[]>;
     keepInPlace?: string[];
+    /** Name and description used to create the domain when it does not exist yet. */
+    newDomain?: { name: string; description: string };
   }
 > = {
   "system-design": { sections: SYSTEM_DESIGN_SECTIONS },
@@ -57,6 +60,15 @@ const LAYOUTS: Record<
   },
   "cloud-devops": { sections: CLOUD_DEVOPS_SECTIONS, topics: CLOUD_DEVOPS_TOPICS, keepInPlace: CLOUD_DEVOPS_KEEP_IN_PLACE },
   "behavioral-leadership": { sections: BEHAVIORAL_LEADERSHIP_SECTIONS, topics: BEHAVIORAL_LEADERSHIP_TOPICS },
+  databases: {
+    sections: DATABASES_SECTIONS,
+    topics: DATABASES_TOPICS,
+    newDomain: {
+      name: "Databases",
+      description:
+        "SQL, schema design, transactions, indexing, NoSQL, caching, replication, sharding and running databases in production.",
+    },
+  },
 };
 
 const slugify = (title: string) =>
@@ -79,8 +91,15 @@ async function main() {
   if (!LAYOUT) throw new Error(`No layout for "${DOMAIN_SLUG}". Known: ${Object.keys(LAYOUTS).join(", ")}`);
   const db = getDb();
 
-  const domain = await db.curriculumDomain.findUnique({ where: { slug: DOMAIN_SLUG } });
-  if (!domain) throw new Error(`Domain ${DOMAIN_SLUG} not found`);
+  let domain = await db.curriculumDomain.findUnique({ where: { slug: DOMAIN_SLUG } });
+  const NEW_DOMAIN = LAYOUTS[DOMAIN_SLUG]?.newDomain;
+  if (!domain && !NEW_DOMAIN) throw new Error(`Domain ${DOMAIN_SLUG} not found`);
+  if (!domain) {
+    console.log(`Domain ${DOMAIN_SLUG} does not exist yet: ${apply ? "creating" : "would create"} "${NEW_DOMAIN!.name}"`);
+    domain = apply
+      ? await db.curriculumDomain.create({ data: { slug: DOMAIN_SLUG, ...NEW_DOMAIN! } })
+      : { id: "(new)", slug: DOMAIN_SLUG, ...NEW_DOMAIN!, createdAt: new Date() };
+  }
 
   const topics = await db.curriculumTopic.findMany({
     where: { domainId: domain.id },

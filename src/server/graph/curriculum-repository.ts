@@ -125,6 +125,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Native iOS (Swift/SwiftUI), Native Android (Kotlin/Compose), cross-platform architectures (React Native/Flutter), and offline-first mobile sync.",
   },
+  databases: {
+    name: "Databases",
+    shortName: "Databases",
+    sortOrder: 11,
+    icon: "HardDrive",
+    colorTheme: "emerald",
+    defaultVersion: "1.0.0",
+    description:
+      "SQL, schema design, transactions, indexing, NoSQL, caching, replication, sharding and running databases in production.",
+  },
 };
 
 /**
@@ -605,11 +615,14 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
         description: d.description,
       };
 
-      const categoriesCount = d.categories.length;
+      // A domain with sections only shows categories placed in a section; the rest are hidden.
+      const hasSections = d.categories.some((c) => c.sectionId);
+      const visible = hasSections ? d.categories.filter((c) => c.sectionId) : d.categories;
+      const categoriesCount = visible.length;
       let topicsCount = 0;
       let questionsCount = 0;
 
-      for (const cat of d.categories) {
+      for (const cat of visible) {
         topicsCount += cat.topics.length;
         for (const top of cat.topics) {
           questionsCount += top._count.questions;
@@ -972,33 +985,17 @@ export class CurriculumRepositoryService {
     }
   }
 
+  /**
+   * Domain list for the catalog. Postgres owns domains and menus; Neo4j is kept for the live
+   * interview graph, so there is no Neo4j read or fallback here.
+   */
   public async getDomains(): Promise<CurriculumQueryResult<DomainCatalogItem[]>> {
     const startTime = Date.now();
-
-    if (this.shouldAttemptNeo4j()) {
-      try {
-        const data = await this.executeWithTimeout(
-          this.neo4jRepo.getDomains(),
-          this.TIMEOUT_MS,
-          `Neo4j getDomains timed out after ${this.TIMEOUT_MS}ms`
-        );
-        return {
-          data,
-          dataSource: "NEO4J",
-          latencyMs: Date.now() - startTime,
-        };
-      } catch (err: any) {
-        this.tripCircuit(err?.message || "Neo4j getDomains failure");
-      }
-    }
-
-    // Postgres Fallback
-    const fallbackStart = Date.now();
     const data = await this.pgRepo.getDomains();
     return {
       data,
-      dataSource: "POSTGRES_FALLBACK",
-      latencyMs: Date.now() - fallbackStart,
+      dataSource: "POSTGRES",
+      latencyMs: Date.now() - startTime,
     };
   }
 
