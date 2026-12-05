@@ -39,6 +39,7 @@ import { GO_SECTIONS, GO_TOPICS } from "./seed-data/go/sections";
 import { PHP_SECTIONS, PHP_TOPICS } from "./seed-data/php/sections";
 import { CSHARP_SECTIONS, CSHARP_TOPICS } from "./seed-data/csharp/sections";
 import { JAVASCRIPT_SECTIONS, JAVASCRIPT_TOPICS } from "./seed-data/javascript/sections";
+import { TYPESCRIPT_SECTIONS, TYPESCRIPT_TOPICS } from "./seed-data/typescript/sections";
 
 const LAYOUTS: Record<
   string,
@@ -137,6 +138,15 @@ const LAYOUTS: Record<
       name: "JavaScript",
       description:
         "Core JavaScript, the event loop and async, engine internals, the DOM and browser APIs, rendering, frameworks, Node.js, tooling, security, testing, performance and production.",
+    },
+  },
+  typescript: {
+    sections: TYPESCRIPT_SECTIONS,
+    topics: TYPESCRIPT_TOPICS,
+    newDomain: {
+      name: "TypeScript",
+      description:
+        "TypeScript's type system, generics, advanced and type-level types, declaration files, runtime validation, typing frontend and server code, architecture, compiler performance and debugging.",
     },
   },
 };

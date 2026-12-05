@@ -202,6 +202,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Core JavaScript, the event loop and async, engine internals, the DOM and browser APIs, rendering, frameworks, Node.js, tooling, security, testing, performance and running JavaScript in production.",
   },
+  typescript: {
+    name: "TypeScript",
+    shortName: "TypeScript",
+    sortOrder: 19,
+    icon: "FileType",
+    colorTheme: "blue",
+    defaultVersion: "1.0.0",
+    description:
+      "TypeScript's type system, generics, advanced and type-level types, declaration files, runtime validation, typing frontend and server code, architecture, compiler performance and debugging.",
+  },
 };
 
 /**
