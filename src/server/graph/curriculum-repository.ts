@@ -145,6 +145,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Node.js runtime, async programming, streams, frameworks, architecture, security, performance and running Node.js in production.",
   },
+  java: {
+    name: "Java",
+    shortName: "Java",
+    sortOrder: 13,
+    icon: "Coffee",
+    colorTheme: "red",
+    defaultVersion: "1.0.0",
+    description:
+      "Core Java, collections, JVM internals, concurrency, Spring Boot, persistence, architecture, security, performance and running Java in production.",
+  },
 };
 
 /**

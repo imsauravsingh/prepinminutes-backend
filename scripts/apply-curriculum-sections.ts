@@ -33,6 +33,7 @@ import { CLOUD_DEVOPS_KEEP_IN_PLACE, CLOUD_DEVOPS_SECTIONS, CLOUD_DEVOPS_TOPICS 
 import { BEHAVIORAL_LEADERSHIP_SECTIONS, BEHAVIORAL_LEADERSHIP_TOPICS } from "./seed-data/behavioral-leadership/sections";
 import { DATABASES_SECTIONS, DATABASES_TOPICS } from "./seed-data/databases/sections";
 import { NODEJS_SECTIONS, NODEJS_TOPICS } from "./seed-data/nodejs/sections";
+import { JAVA_SECTIONS, JAVA_TOPICS } from "./seed-data/java/sections";
 
 const LAYOUTS: Record<
   string,
@@ -77,6 +78,15 @@ const LAYOUTS: Record<
       name: "Node.js",
       description:
         "Node.js runtime, async programming, streams, frameworks, architecture, security, performance and running Node.js in production.",
+    },
+  },
+  java: {
+    sections: JAVA_SECTIONS,
+    topics: JAVA_TOPICS,
+    newDomain: {
+      name: "Java",
+      description:
+        "Core Java, collections, JVM internals, concurrency, Spring Boot, persistence, architecture, security, performance and running Java in production.",
     },
   },
 };
