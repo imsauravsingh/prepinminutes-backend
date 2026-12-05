@@ -37,6 +37,7 @@ import { JAVA_SECTIONS, JAVA_TOPICS } from "./seed-data/java/sections";
 import { PYTHON_SECTIONS, PYTHON_TOPICS } from "./seed-data/python/sections";
 import { GO_SECTIONS, GO_TOPICS } from "./seed-data/go/sections";
 import { PHP_SECTIONS, PHP_TOPICS } from "./seed-data/php/sections";
+import { CSHARP_SECTIONS, CSHARP_TOPICS } from "./seed-data/csharp/sections";
 
 const LAYOUTS: Record<
   string,
@@ -117,6 +118,15 @@ const LAYOUTS: Record<
       name: "PHP",
       description:
         "Core PHP and OOP, engine internals, PHP-FPM and OPcache, Laravel and Symfony, queues, data access, architecture, security, performance and running PHP in production.",
+    },
+  },
+  csharp: {
+    sections: CSHARP_SECTIONS,
+    topics: CSHARP_TOPICS,
+    newDomain: {
+      name: "C# & .NET",
+      description:
+        "Core C#, generics and LINQ, CLR and GC internals, async/await, ASP.NET Core, EF Core, architecture, security, performance and running .NET in production.",
     },
   },
 };

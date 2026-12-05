@@ -182,6 +182,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Core PHP and OOP, engine internals, PHP-FPM and OPcache, Laravel and Symfony, queues, data access, architecture, security, performance and running PHP in production.",
   },
+  csharp: {
+    name: "C# & .NET",
+    shortName: "C#",
+    sortOrder: 17,
+    icon: "Hash",
+    colorTheme: "purple",
+    defaultVersion: "1.0.0",
+    description:
+      "Core C#, generics and LINQ, CLR and GC internals, async/await, ASP.NET Core, EF Core, architecture, security, performance and running .NET in production.",
+  },
 };
 
 /**
