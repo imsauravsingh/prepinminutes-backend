@@ -38,6 +38,7 @@ import { PYTHON_SECTIONS, PYTHON_TOPICS } from "./seed-data/python/sections";
 import { GO_SECTIONS, GO_TOPICS } from "./seed-data/go/sections";
 import { PHP_SECTIONS, PHP_TOPICS } from "./seed-data/php/sections";
 import { CSHARP_SECTIONS, CSHARP_TOPICS } from "./seed-data/csharp/sections";
+import { JAVASCRIPT_SECTIONS, JAVASCRIPT_TOPICS } from "./seed-data/javascript/sections";
 
 const LAYOUTS: Record<
   string,
@@ -127,6 +128,15 @@ const LAYOUTS: Record<
       name: "C# & .NET",
       description:
         "Core C#, generics and LINQ, CLR and GC internals, async/await, ASP.NET Core, EF Core, architecture, security, performance and running .NET in production.",
+    },
+  },
+  javascript: {
+    sections: JAVASCRIPT_SECTIONS,
+    topics: JAVASCRIPT_TOPICS,
+    newDomain: {
+      name: "JavaScript",
+      description:
+        "Core JavaScript, the event loop and async, engine internals, the DOM and browser APIs, rendering, frameworks, Node.js, tooling, security, testing, performance and production.",
     },
   },
 };

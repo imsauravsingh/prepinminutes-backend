@@ -192,6 +192,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Core C#, generics and LINQ, CLR and GC internals, async/await, ASP.NET Core, EF Core, architecture, security, performance and running .NET in production.",
   },
+  javascript: {
+    name: "JavaScript",
+    shortName: "JavaScript",
+    sortOrder: 18,
+    icon: "Code",
+    colorTheme: "yellow",
+    defaultVersion: "1.0.0",
+    description:
+      "Core JavaScript, the event loop and async, engine internals, the DOM and browser APIs, rendering, frameworks, Node.js, tooling, security, testing, performance and running JavaScript in production.",
+  },
 };
 
 /**
