@@ -232,6 +232,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Next.js App Router, Server and Client Components, data fetching and caching, Server Actions, APIs, auth and security, SEO, performance, deployment and architecture.",
   },
+  angular: {
+    name: "Angular",
+    shortName: "Angular",
+    sortOrder: 22,
+    icon: "ShieldHalf",
+    colorTheme: "rose",
+    defaultVersion: "1.0.0",
+    description:
+      "Angular components and templates, dependency injection, signals and change detection, RxJS, routing, forms, HTTP and state, SSR, performance, testing, security and architecture.",
+  },
 };
 
 /**

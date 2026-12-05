@@ -42,6 +42,7 @@ import { JAVASCRIPT_SECTIONS, JAVASCRIPT_TOPICS } from "./seed-data/javascript/s
 import { TYPESCRIPT_SECTIONS, TYPESCRIPT_TOPICS } from "./seed-data/typescript/sections";
 import { REACT_SECTIONS, REACT_TOPICS } from "./seed-data/react/sections";
 import { NEXTJS_SECTIONS, NEXTJS_TOPICS } from "./seed-data/nextjs/sections";
+import { ANGULAR_SECTIONS, ANGULAR_TOPICS } from "./seed-data/angular/sections";
 
 const LAYOUTS: Record<
   string,
@@ -167,6 +168,15 @@ const LAYOUTS: Record<
       name: "Next.js",
       description:
         "Next.js App Router, Server and Client Components, data fetching and caching, Server Actions, APIs, auth and security, SEO, performance, deployment and architecture.",
+    },
+  },
+  angular: {
+    sections: ANGULAR_SECTIONS,
+    topics: ANGULAR_TOPICS,
+    newDomain: {
+      name: "Angular",
+      description:
+        "Angular components and templates, dependency injection, signals and change detection, RxJS, routing, forms, HTTP and state, SSR, performance, testing, security and architecture.",
     },
   },
 };
