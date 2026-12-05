@@ -155,6 +155,16 @@ export const CANONICAL_DOMAIN_METADATA: Record<
     description:
       "Core Java, collections, JVM internals, concurrency, Spring Boot, persistence, architecture, security, performance and running Java in production.",
   },
+  python: {
+    name: "Python",
+    shortName: "Python",
+    sortOrder: 14,
+    icon: "FileCode",
+    colorTheme: "sky",
+    defaultVersion: "1.0.0",
+    description:
+      "Core Python, typing, CPython internals, asyncio and concurrency, Django and FastAPI, data access, architecture, security, performance and running Python in production.",
+  },
 };
 
 /**

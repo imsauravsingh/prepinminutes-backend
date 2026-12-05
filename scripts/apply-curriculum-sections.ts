@@ -34,6 +34,7 @@ import { BEHAVIORAL_LEADERSHIP_SECTIONS, BEHAVIORAL_LEADERSHIP_TOPICS } from "./
 import { DATABASES_SECTIONS, DATABASES_TOPICS } from "./seed-data/databases/sections";
 import { NODEJS_SECTIONS, NODEJS_TOPICS } from "./seed-data/nodejs/sections";
 import { JAVA_SECTIONS, JAVA_TOPICS } from "./seed-data/java/sections";
+import { PYTHON_SECTIONS, PYTHON_TOPICS } from "./seed-data/python/sections";
 
 const LAYOUTS: Record<
   string,
@@ -87,6 +88,15 @@ const LAYOUTS: Record<
       name: "Java",
       description:
         "Core Java, collections, JVM internals, concurrency, Spring Boot, persistence, architecture, security, performance and running Java in production.",
+    },
+  },
+  python: {
+    sections: PYTHON_SECTIONS,
+    topics: PYTHON_TOPICS,
+    newDomain: {
+      name: "Python",
+      description:
+        "Core Python, typing, CPython internals, asyncio and concurrency, Django and FastAPI, data access, architecture, security, performance and running Python in production.",
     },
   },
 };
