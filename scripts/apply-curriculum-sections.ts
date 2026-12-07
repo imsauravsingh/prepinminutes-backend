@@ -15,7 +15,13 @@
  */
 import "dotenv/config";
 import { getDb } from "../src/server/db/client";
-import { SYSTEM_DESIGN_SECTIONS, type SectionLayout, type TopicDef } from "./seed-data/system-design/sections";
+import {
+  SYSTEM_DESIGN_HIDDEN,
+  SYSTEM_DESIGN_SECTIONS,
+  SYSTEM_DESIGN_TOPICS,
+  type SectionLayout,
+  type TopicDef,
+} from "./seed-data/system-design/sections";
 import { AI_SYSTEM_DESIGN_SECTIONS, AI_SYSTEM_DESIGN_TOPICS } from "./seed-data/ai-system-design/sections";
 import { DSA_PROBLEMS, DSA_SECTIONS, DSA_TOPICS, type ProblemDef } from "./seed-data/dsa/sections";
 import { LOW_LEVEL_DESIGN_SECTIONS, LOW_LEVEL_DESIGN_TOPICS } from "./seed-data/low-level-design/sections";
@@ -52,11 +58,13 @@ const LAYOUTS: Record<
     topics?: Record<string, TopicDef>;
     problems?: Record<string, ProblemDef[]>;
     keepInPlace?: string[];
+    /** Existing topics taken out of the menu: moved to a category outside every section. Nothing is deleted. */
+    hidden?: string[];
     /** Name and description used to create the domain when it does not exist yet. */
     newDomain?: { name: string; description: string };
   }
 > = {
-  "system-design": { sections: SYSTEM_DESIGN_SECTIONS },
+  "system-design": { sections: SYSTEM_DESIGN_SECTIONS, topics: SYSTEM_DESIGN_TOPICS, hidden: SYSTEM_DESIGN_HIDDEN },
   "ai-system-design": { sections: AI_SYSTEM_DESIGN_SECTIONS, topics: AI_SYSTEM_DESIGN_TOPICS },
   dsa: { sections: DSA_SECTIONS, topics: DSA_TOPICS, problems: DSA_PROBLEMS },
   "low-level-design": { sections: LOW_LEVEL_DESIGN_SECTIONS, topics: LOW_LEVEL_DESIGN_TOPICS },
@@ -199,6 +207,7 @@ const slugify = (title: string) =>
     .replace(/^-|-$/g, "");
 const domainArg = process.argv.indexOf("--domain");
 const DOMAIN_SLUG = domainArg > -1 ? process.argv[domainArg + 1] : "system-design";
+const HIDDEN_CATEGORY = "hidden-topics";
 const STEP = 10; // gaps so later topics can slot in between
 
 async function main() {
@@ -208,6 +217,7 @@ async function main() {
   const PROBLEMS = LAYOUTS[DOMAIN_SLUG]?.problems;
   // Existing topics deliberately left in their current category (e.g. waiting for another domain).
   const KEEP = new Set(LAYOUTS[DOMAIN_SLUG]?.keepInPlace ?? []);
+  const HIDDEN = LAYOUTS[DOMAIN_SLUG]?.hidden ?? [];
   if (!LAYOUT) throw new Error(`No layout for "${DOMAIN_SLUG}". Known: ${Object.keys(LAYOUTS).join(", ")}`);
   const db = getDb();
 
@@ -232,9 +242,12 @@ async function main() {
   const dupes = listed.filter((id, i) => listed.indexOf(id) !== i);
   const toCreate = listed.filter((id) => !byTopicId.has(id) && DEFS[id]);
   const unknown = listed.filter((id) => !byTopicId.has(id) && !DEFS[id]);
-  const unplaced = topics.filter((t) => !listed.includes(t.topicId) && !KEEP.has(t.topicId)).map((t) => t.topicId);
-  if (dupes.length || unknown.length || unplaced.length) {
-    throw new Error(`Layout mismatch. duplicates=${dupes} unknown=${unknown} unplaced=${unplaced}`);
+  const unplaced = topics
+    .filter((t) => !listed.includes(t.topicId) && !KEEP.has(t.topicId) && !HIDDEN.includes(t.topicId))
+    .map((t) => t.topicId);
+  const badHidden = HIDDEN.filter((id) => !byTopicId.has(id) || listed.includes(id));
+  if (dupes.length || unknown.length || unplaced.length || badHidden.length) {
+    throw new Error(`Layout mismatch. duplicates=${dupes} unknown=${unknown} unplaced=${unplaced} hidden=${badHidden}`);
   }
 
   const newSlugs = new Set(LAYOUT.flatMap((s) => s.categories.map((c) => c.slug)));
@@ -260,6 +273,7 @@ async function main() {
     console.log(`   problems: ${all.length} (${all.filter((p) => p.mustSolve).length} must solve)`);
   }
   for (const t of renames) console.log(`   rename ${t.topicId}: "${t.title}" -> "${DEFS[t.topicId].title}"`);
+  for (const id of HIDDEN) console.log(`   hide ${id}: "${byTopicId.get(id)!.title}" (kept, out of the menu)`);
   for (const [si, s] of LAYOUT.entries()) {
     const n = s.categories.reduce((a, c) => a + c.topicIds.length, 0);
     console.log(`\n${si + 1}. ${s.name} (${n} topics)`);
@@ -327,6 +341,22 @@ async function main() {
             if (PROBLEMS?.[topicId]) await syncProblems(tx, topicDbId!, PROBLEMS[topicId]);
           }
         }
+      }
+      if (HIDDEN.length) {
+        const fields = {
+          name: "Hidden topics",
+          description: "Not shown in the menu; kept so candidate progress and questions stay linked.",
+          order: 999,
+          sectionId: null,
+          showLabel: false,
+        };
+        const hiddenCat = await tx.curriculumCategory.upsert({
+          where: { domainId_slug: { domainId: domain.id, slug: HIDDEN_CATEGORY } },
+          create: { domainId: domain.id, slug: HIDDEN_CATEGORY, ...fields },
+          update: fields,
+        });
+        for (const id of HIDDEN)
+          await tx.curriculumTopic.update({ where: { id: byTopicId.get(id)!.id }, data: { categoryId: hiddenCat.id } });
       }
     },
     { timeout: 120_000, maxWait: 20_000 },
