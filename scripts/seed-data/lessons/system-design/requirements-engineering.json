@@ -1,0 +1,1193 @@
+{
+  "slug": "requirements-engineering",
+  "title": "Functional & Non-Functional Requirements",
+  "subtitle": "Turn “design a URL shortener” into a short list of features and a few numbers that decide the design.",
+  "level": "Beginner",
+  "minutes": 9,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Visitors",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "lb",
+      "shape": "hex",
+      "label": "Load\nBalancer",
+      "color": "lb",
+      "icon": "split",
+      "u": 6,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "app",
+      "label": "App",
+      "sub": "redirect",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "cache",
+      "label": "Cache",
+      "sub": "Redis",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 18,
+      "v": -2,
+      "size": 0.9
+    },
+    {
+      "id": "db",
+      "label": "Database",
+      "caption": "short → long",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 19,
+      "v": 6,
+      "size": 1
+    },
+    {
+      "id": "replica",
+      "label": "Replica",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 19,
+      "v": 13,
+      "size": 0.85
+    }
+  ],
+  "links": [
+    {
+      "a": "users",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "app"
+    },
+    {
+      "a": "app",
+      "b": "cache"
+    },
+    {
+      "a": "app",
+      "b": "db"
+    },
+    {
+      "a": "db",
+      "b": "replica",
+      "dash": true
+    }
+  ],
+  "metricsSpec": [
+    {
+      "id": "fr",
+      "label": "Features in scope",
+      "icon": "server"
+    },
+    {
+      "id": "nfr",
+      "label": "Targets with numbers",
+      "icon": "gauge"
+    },
+    {
+      "id": "avail",
+      "label": "Availability",
+      "icon": "heart"
+    },
+    {
+      "id": "ratio",
+      "label": "Reads : writes",
+      "icon": "activity"
+    }
+  ],
+  "learn": [
+    "Tell a functional requirement from a non-functional one",
+    "Name who uses the system and what each needs",
+    "Say what's in, what's later and what's out",
+    "Turn “fast” and “always up” into numbers",
+    "Use read/write ratio and trade-offs to pick a direction",
+    "Run the first 5 minutes of an interview"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "?",
+          "warn"
+        ],
+        "nfr": [
+          "0",
+          "bad"
+        ],
+        "avail": [
+          "?",
+          "warn"
+        ],
+        "ratio": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "Vague ask",
+      "tag": "PROBLEM",
+      "title": "“Design a URL shortener.” Now what?",
+      "text": [
+        "The interviewer gives one line and waits. Candidates who start drawing boxes now design the wrong thing.",
+        "On the board is everything people <b>might</b> mean by “URL shortener”. Some are features, some are qualities, and some don't belong in this interview at all."
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Ten things someone could mean. Which ones matter?",
+        "columns": [
+          {
+            "id": "all",
+            "label": "Everything on the table"
+          }
+        ],
+        "cards": [
+          {
+            "id": "create",
+            "text": "Turn a long URL into a short link",
+            "col": "all"
+          },
+          {
+            "id": "redirect",
+            "text": "Opening the short link goes to the long URL",
+            "col": "all"
+          },
+          {
+            "id": "fast",
+            "text": "The redirect feels instant",
+            "col": "all"
+          },
+          {
+            "id": "expire",
+            "text": "Links can expire after a date",
+            "col": "all"
+          },
+          {
+            "id": "lose",
+            "text": "A link, once made, is never lost",
+            "col": "all"
+          },
+          {
+            "id": "analytics",
+            "text": "Click analytics dashboard",
+            "col": "all"
+          },
+          {
+            "id": "down",
+            "text": "Keeps working when a server dies",
+            "col": "all"
+          },
+          {
+            "id": "guess",
+            "text": "Short links can't be guessed",
+            "col": "all"
+          },
+          {
+            "id": "domains",
+            "text": "Custom branded domains",
+            "col": "all"
+          },
+          {
+            "id": "scale",
+            "text": "Handles 100M new links a month",
+            "col": "all"
+          }
+        ]
+      },
+      "note": {
+        "type": "warn",
+        "title": "Common mistake",
+        "text": "Drawing a load balancer in minute one. You can't size anything until you know what it must do and how well."
+      },
+      "learned": 0
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "3"
+        ],
+        "nfr": [
+          "0",
+          "bad"
+        ],
+        "avail": [
+          "?",
+          "warn"
+        ],
+        "ratio": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "Sort them",
+      "tag": "TECHNIQUE",
+      "title": "What it does vs how well it does it",
+      "text": [
+        "<b>Functional</b> = what the system does: features, actions, inputs and outputs. “Open the short link, land on the long URL.”",
+        "<b>Non-functional</b> = how well it does them: speed, uptime, safety, size. “The redirect feels instant.”",
+        "<b>Out of scope</b> = real wants you choose not to design today. Saying this out loud is a skill, not a gap.",
+        "Sort the cards: tap a card, then a column."
+      ],
+      "board": {
+        "mode": "sort",
+        "prompt": "Tap a card, then tap the column it belongs in.",
+        "columns": [
+          {
+            "id": "fr",
+            "label": "Functional",
+            "help": "What it does",
+            "tone": "good"
+          },
+          {
+            "id": "nfr",
+            "label": "Non-functional",
+            "help": "How well it does it",
+            "tone": "warn"
+          },
+          {
+            "id": "out",
+            "label": "Out of scope",
+            "help": "Not today",
+            "tone": "bad"
+          }
+        ],
+        "cards": [
+          {
+            "id": "create",
+            "text": "Turn a long URL into a short link",
+            "col": "fr",
+            "why": "It's something a user does: a feature. Functional."
+          },
+          {
+            "id": "redirect",
+            "text": "Opening the short link goes to the long URL",
+            "col": "fr",
+            "why": "A behaviour the system must have. Functional."
+          },
+          {
+            "id": "fast",
+            "text": "The redirect feels instant",
+            "col": "nfr",
+            "why": "It says how well, not what. Non-functional: latency."
+          },
+          {
+            "id": "expire",
+            "text": "Links can expire after a date",
+            "col": "fr",
+            "why": "A feature with a clear input and result. Functional (a small one)."
+          },
+          {
+            "id": "lose",
+            "text": "A link, once made, is never lost",
+            "col": "nfr",
+            "why": "A quality of the system. Non-functional: durability."
+          },
+          {
+            "id": "analytics",
+            "text": "Click analytics dashboard",
+            "col": "out",
+            "why": "A whole second product. Say it's out of scope and move on."
+          },
+          {
+            "id": "down",
+            "text": "Keeps working when a server dies",
+            "col": "nfr",
+            "why": "A quality, not a feature. Non-functional: availability."
+          },
+          {
+            "id": "guess",
+            "text": "Short links can't be guessed",
+            "col": "nfr",
+            "why": "A quality the design must keep. Non-functional: security."
+          },
+          {
+            "id": "domains",
+            "text": "Custom branded domains",
+            "col": "out",
+            "why": "Nice, but not core. Out of scope for a 45-minute round."
+          },
+          {
+            "id": "scale",
+            "text": "Handles 100M new links a month",
+            "col": "nfr",
+            "why": "A size target, not a feature. Non-functional: scale."
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Quick test",
+        "text": "If you can write it as “the user can …”, it's functional. If it ends in a number or “-ility”, it's non-functional."
+      },
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "6"
+        ],
+        "nfr": [
+          "0",
+          "bad"
+        ],
+        "avail": [
+          "?",
+          "warn"
+        ],
+        "ratio": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "Who uses it",
+      "tag": "TECHNIQUE",
+      "title": "Name the users, then their features",
+      "text": [
+        "Features come from people. A URL shortener has three kinds of users, and they want different things.",
+        "Visitors are by far the biggest group, and they only ever do one thing: open a link. Remember that; it decides the design later."
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Three kinds of users, and what each one needs",
+        "columns": [
+          {
+            "id": "creator",
+            "label": "Creator",
+            "help": "Makes links"
+          },
+          {
+            "id": "visitor",
+            "label": "Visitor",
+            "help": "Clicks links: millions of them",
+            "tone": "good"
+          },
+          {
+            "id": "admin",
+            "label": "Admin",
+            "help": "Keeps it safe"
+          }
+        ],
+        "cards": [
+          {
+            "id": "c1",
+            "text": "Make a short link",
+            "col": "creator"
+          },
+          {
+            "id": "c2",
+            "text": "Set an expiry date",
+            "col": "creator"
+          },
+          {
+            "id": "c3",
+            "text": "Delete my link",
+            "col": "creator"
+          },
+          {
+            "id": "v1",
+            "text": "Open a short link → long URL",
+            "col": "visitor",
+            "tone": "good"
+          },
+          {
+            "id": "v2",
+            "text": "See a clear page if it expired",
+            "col": "visitor"
+          },
+          {
+            "id": "a1",
+            "text": "Block a link that spreads malware",
+            "col": "admin"
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "Why ask “who”",
+        "text": "It finds features nobody said out loud, like the admin's block button, and shows which user dominates the traffic."
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "2 core",
+          "good"
+        ],
+        "nfr": [
+          "0",
+          "bad"
+        ],
+        "avail": [
+          "?",
+          "warn"
+        ],
+        "ratio": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "Must / later",
+      "tag": "TECHNIQUE",
+      "title": "Cut it down to what you'll actually design",
+      "text": [
+        "You have about 35 minutes of design time. Pick 2–3 core features and design them well.",
+        "Say the cut out loud: “I'll focus on create and redirect. Expiry and delete are small; I'll mention them. Analytics and custom domains are out.”"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "What you'll design now, mention, or skip",
+        "columns": [
+          {
+            "id": "must",
+            "label": "Must: design these",
+            "tone": "good"
+          },
+          {
+            "id": "later",
+            "label": "Later: mention only",
+            "tone": "warn"
+          },
+          {
+            "id": "out",
+            "label": "Out of scope",
+            "tone": "bad"
+          }
+        ],
+        "cards": [
+          {
+            "id": "m1",
+            "text": "Create a short link",
+            "col": "must"
+          },
+          {
+            "id": "m2",
+            "text": "Redirect to the long URL",
+            "col": "must"
+          },
+          {
+            "id": "l1",
+            "text": "Expiry date",
+            "col": "later"
+          },
+          {
+            "id": "l2",
+            "text": "Delete a link",
+            "col": "later"
+          },
+          {
+            "id": "l3",
+            "text": "Block malware links",
+            "col": "later"
+          },
+          {
+            "id": "o1",
+            "text": "Click analytics",
+            "col": "out"
+          },
+          {
+            "id": "o2",
+            "text": "Custom domains",
+            "col": "out"
+          },
+          {
+            "id": "o3",
+            "text": "QR codes",
+            "col": "out"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Say it, then check",
+        "text": "End with “Does that match what you had in mind?” The interviewer may add one thing back; that's fine."
+      },
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "2 core",
+          "good"
+        ],
+        "nfr": [
+          "7",
+          "good"
+        ],
+        "avail": [
+          "99.99%"
+        ],
+        "ratio": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "NFR checklist",
+      "tag": "TECHNIQUE",
+      "title": "Seven qualities, each with a number",
+      "text": [
+        "Go through the same checklist every time so you never forget one. Tap each card to see the target for a URL shortener.",
+        "A non-functional requirement without a number can't be checked. “Fast” is a wish; “p99 under 50 ms” is a requirement."
+      ],
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each quality to turn it into a number",
+        "cards": [
+          {
+            "id": "scale",
+            "text": "Scale",
+            "sub": "How much?",
+            "back": "100M new links a month; 10B redirects a month"
+          },
+          {
+            "id": "lat",
+            "text": "Latency",
+            "sub": "How fast?",
+            "back": "Redirect p99 < 50 ms. Create < 500 ms is fine."
+          },
+          {
+            "id": "avail",
+            "text": "Availability",
+            "sub": "How often up?",
+            "back": "99.99% for redirects (≈ 53 min down a year)"
+          },
+          {
+            "id": "dur",
+            "text": "Durability",
+            "sub": "Can data be lost?",
+            "back": "A created link is never lost: at least 2 copies"
+          },
+          {
+            "id": "cons",
+            "text": "Consistency",
+            "sub": "How fresh?",
+            "back": "A new link works everywhere within 1 s; eventual is fine"
+          },
+          {
+            "id": "sec",
+            "text": "Security",
+            "sub": "What must be safe?",
+            "back": "Codes can't be guessed in order; rate-limit creation"
+          },
+          {
+            "id": "cost",
+            "text": "Cost",
+            "sub": "What can we spend?",
+            "back": "Store 6B links for 5 years: ~3 TB, so cheap storage"
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "p99, not average",
+        "text": "An average of 20 ms can hide 1 in 100 users waiting 2 s. Targets are written as p95 or p99."
+      },
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "2 core",
+          "good"
+        ],
+        "nfr": [
+          "7",
+          "good"
+        ],
+        "avail": [
+          "99.99%",
+          "good"
+        ],
+        "ratio": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "Nines",
+      "tag": "TECHNIQUE",
+      "title": "What “always up” costs",
+      "text": [
+        "Availability is written as a percentage, and each extra 9 cuts downtime by 10×, while cost and work climb fast.",
+        "Pick each option to see the downtime it allows and what you'd have to build."
+      ],
+      "board": {
+        "mode": "pick",
+        "prompt": "Pick an availability target",
+        "options": [
+          {
+            "id": "99",
+            "label": "99%",
+            "rows": [
+              [
+                "Down per year",
+                "3.65 days",
+                "bad"
+              ],
+              [
+                "Down per month",
+                "7.3 h"
+              ],
+              [
+                "What it takes",
+                "One server, nightly backup"
+              ],
+              [
+                "Cost",
+                "$"
+              ]
+            ],
+            "verdict": "Fine for an internal tool. For a public link service, users notice 3.65 days down a year."
+          },
+          {
+            "id": "99.9",
+            "label": "99.9%",
+            "rows": [
+              [
+                "Down per year",
+                "8.8 h",
+                "warn"
+              ],
+              [
+                "Down per month",
+                "43.8 min"
+              ],
+              [
+                "What it takes",
+                "Two servers + load balancer"
+              ],
+              [
+                "Cost",
+                "$$"
+              ]
+            ],
+            "verdict": "A common default. Most SaaS products promise this."
+          },
+          {
+            "id": "99.99",
+            "label": "99.99%",
+            "rows": [
+              [
+                "Down per year",
+                "52.6 min",
+                "good"
+              ],
+              [
+                "Down per month",
+                "4.4 min"
+              ],
+              [
+                "What it takes",
+                "Replicas, auto failover, no single point of failure"
+              ],
+              [
+                "Cost",
+                "$$$"
+              ]
+            ],
+            "verdict": "The right ask for redirects: every broken link is someone else's broken page."
+          },
+          {
+            "id": "99.999",
+            "label": "99.999%",
+            "rows": [
+              [
+                "Down per year",
+                "5.3 min",
+                "warn"
+              ],
+              [
+                "Down per month",
+                "26 s"
+              ],
+              [
+                "What it takes",
+                "Several regions, tested failover, on-call"
+              ],
+              [
+                "Cost",
+                "$$$$$"
+              ]
+            ],
+            "verdict": "5 minutes a year. Even one deploy can use it up. Ask whether the business needs it before promising it."
+          }
+        ],
+        "start": "99.99"
+      },
+      "note": {
+        "type": "tip",
+        "title": "Different parts, different targets",
+        "text": "Redirects need 99.99%. The create page can live with 99.9%: a creator can retry, a visitor just sees a broken link."
+      },
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "2 core",
+          "good"
+        ],
+        "nfr": [
+          "7",
+          "good"
+        ],
+        "avail": [
+          "99.99%",
+          "good"
+        ],
+        "ratio": [
+          "100 : 1",
+          "good"
+        ]
+      },
+      "short": "Reads vs writes",
+      "tag": "TECHNIQUE",
+      "title": "One number that points the design",
+      "text": [
+        "Ask how often data is read compared with written. Links are made once and opened again and again.",
+        "Pick a ratio and see what it tells you to build. For a URL shortener, about 100 reads per write is a fair guess."
+      ],
+      "board": {
+        "mode": "pick",
+        "prompt": "How many reads for each write?",
+        "start": "100",
+        "options": [
+          {
+            "id": "1",
+            "label": "1 : 1",
+            "rows": [
+              [
+                "Like",
+                "Chat messages, logs"
+              ],
+              [
+                "Pressure on",
+                "Writes",
+                "warn"
+              ],
+              [
+                "Build first",
+                "Fast write path, partitioning"
+              ]
+            ],
+            "verdict": "Caching helps little: most data is read once."
+          },
+          {
+            "id": "10",
+            "label": "10 : 1",
+            "rows": [
+              [
+                "Like",
+                "Social posts, orders"
+              ],
+              [
+                "Pressure on",
+                "Both"
+              ],
+              [
+                "Build first",
+                "Read replicas"
+              ]
+            ],
+            "verdict": "Read replicas take most reads; writes stay on one primary."
+          },
+          {
+            "id": "100",
+            "label": "100 : 1",
+            "rows": [
+              [
+                "Like",
+                "URL shortener, product pages"
+              ],
+              [
+                "Pressure on",
+                "Reads",
+                "good"
+              ],
+              [
+                "Build first",
+                "Cache in front of the database"
+              ]
+            ],
+            "verdict": "A cache with a high hit rate serves almost every redirect without touching the database."
+          }
+        ]
+      },
+      "note": {
+        "type": "next",
+        "title": "Next topic",
+        "text": "Back-of-the-Envelope turns these numbers into requests per second and storage."
+      },
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "2 core",
+          "good"
+        ],
+        "nfr": [
+          "7",
+          "good"
+        ],
+        "avail": [
+          "99.99%",
+          "good"
+        ],
+        "ratio": [
+          "100 : 1",
+          "good"
+        ]
+      },
+      "short": "Trade-offs",
+      "tag": "TECHNIQUE",
+      "title": "Qualities pull against each other",
+      "text": [
+        "You can't max out every quality. Strong interviews name the conflict and pick a side for <b>this</b> product.",
+        "Tap each pair to see the choice a URL shortener makes, and why."
+      ],
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each pair to see which side wins here",
+        "cards": [
+          {
+            "id": "ca",
+            "text": "Consistency vs availability",
+            "sub": "during a network split",
+            "back": "Availability. A link that takes 1 s to appear everywhere is fine; a redirect that fails is not."
+          },
+          {
+            "id": "lc",
+            "text": "Latency vs cost",
+            "sub": "more cache = more money",
+            "back": "Latency. Cache only the hot links (~20% get most clicks) to keep the bill small."
+          },
+          {
+            "id": "ds",
+            "text": "Durability vs write speed",
+            "sub": "wait for copies or not",
+            "back": "Durability. Wait for 2 copies before saying “created”; creates are rare, so 50 ms more is fine."
+          },
+          {
+            "id": "sl",
+            "text": "Short codes vs safety",
+            "sub": "7 chars or 10?",
+            "back": "7 random characters: 3.5 trillion codes, too many to guess, still short.",
+            "tone": "good"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Say it like this",
+        "text": "“I'll favour availability over strict consistency for redirects, because a slightly late new link hurts nobody.”"
+      },
+      "learned": 5
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "app",
+        "cache",
+        "db",
+        "replica"
+      ],
+      "metrics": {
+        "fr": [
+          "2 core",
+          "good"
+        ],
+        "nfr": [
+          "7",
+          "good"
+        ],
+        "avail": [
+          "99.99%",
+          "good"
+        ],
+        "ratio": [
+          "100 : 1",
+          "good"
+        ]
+      },
+      "short": "Shape design",
+      "tag": "SOLUTION",
+      "title": "Each number becomes a part of the design",
+      "text": [
+        "Now the boxes make sense: every part is there because a requirement asked for it.",
+        "Tap a requirement above the diagram to see which part it puts there."
+      ],
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 3
+        },
+        {
+          "from": "lb",
+          "to": "app",
+          "kind": "request",
+          "count": 3
+        },
+        {
+          "from": "app",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 2
+        }
+      ],
+      "focus": [
+        {
+          "id": "lat",
+          "label": "Redirect < 50 ms",
+          "text": "100 reads per write, so a cache answers most redirects from memory in about 1 ms.",
+          "view": {
+            "state": {
+              "cache": "ok"
+            },
+            "badges": {
+              "cache": {
+                "text": "≈ 95% of redirects",
+                "tone": "good",
+                "icon": "gauge"
+              }
+            }
+          }
+        },
+        {
+          "id": "avail",
+          "label": "99.99% up",
+          "text": "No single point of failure: a load balancer over several app servers, and a replica ready to take over.",
+          "view": {
+            "state": {
+              "lb": "ok",
+              "replica": "ok"
+            },
+            "badges": {
+              "lb": {
+                "text": "server dies → route around",
+                "tone": "good",
+                "icon": "heart"
+              },
+              "replica": {
+                "text": "takes over in seconds",
+                "tone": "good"
+              }
+            }
+          }
+        },
+        {
+          "id": "dur",
+          "label": "Never lose a link",
+          "text": "Every new link is written to the database and copied to the replica before the creator sees “done”.",
+          "view": {
+            "state": {
+              "db": "ok",
+              "replica": "ok"
+            },
+            "badges": {
+              "db": {
+                "text": "write → 2 copies",
+                "tone": "good",
+                "icon": "db"
+              }
+            },
+            "flows": [
+              {
+                "from": "app",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "label": "new link"
+              },
+              {
+                "from": "db",
+                "to": "replica",
+                "kind": "response",
+                "count": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "scale",
+          "label": "10B redirects / month",
+          "text": "App servers keep no state, so you add more behind the load balancer as traffic grows.",
+          "view": {
+            "state": {
+              "app": "ok"
+            },
+            "badges": {
+              "app": {
+                "text": "stateless: add more",
+                "tone": "good",
+                "icon": "server"
+              }
+            }
+          }
+        },
+        {
+          "id": "cons",
+          "label": "Fresh within 1 s",
+          "text": "Eventual consistency is allowed, so the cache and replica can lag a moment behind the database.",
+          "view": {
+            "badges": {
+              "cache": {
+                "text": "may lag ≤ 1 s",
+                "tone": "warn"
+              },
+              "replica": {
+                "text": "may lag ≤ 1 s",
+                "tone": "warn"
+              }
+            }
+          }
+        }
+      ],
+      "note": {
+        "type": "insight",
+        "title": "Requirements → design",
+        "text": "If you can't say which requirement a box serves, you probably don't need that box."
+      },
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {
+        "fr": [
+          "2 core",
+          "good"
+        ],
+        "nfr": [
+          "7",
+          "good"
+        ],
+        "avail": [
+          "99.99%",
+          "good"
+        ],
+        "ratio": [
+          "100 : 1",
+          "good"
+        ]
+      },
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Your requirements sheet, and the 5-minute script",
+      "text": [
+        "<b>Minute 1:</b> who uses it and the core features. <b>Minute 2:</b> say what's out. <b>Minutes 3–4:</b> the NFR checklist, each with a number. <b>Minute 5:</b> read/write ratio and the one trade-off that matters, then check with the interviewer.",
+        "Mistakes to avoid: drawing before scoping, NFRs without numbers, designing every feature, and promising 99.999% without asking."
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "URL shortener: the sheet you'd write on the whiteboard",
+        "columns": [
+          {
+            "id": "fr",
+            "label": "Functional",
+            "tone": "good"
+          },
+          {
+            "id": "nfr",
+            "label": "Non-functional",
+            "tone": "warn"
+          },
+          {
+            "id": "out",
+            "label": "Out of scope",
+            "tone": "bad"
+          }
+        ],
+        "cards": [
+          {
+            "id": "f1",
+            "text": "Create a short link",
+            "col": "fr"
+          },
+          {
+            "id": "f2",
+            "text": "Redirect to the long URL",
+            "col": "fr"
+          },
+          {
+            "id": "f3",
+            "text": "Expiry, delete (mention)",
+            "col": "fr"
+          },
+          {
+            "id": "n1",
+            "text": "Redirect p99 < 50 ms",
+            "col": "nfr"
+          },
+          {
+            "id": "n2",
+            "text": "99.99% for redirects",
+            "col": "nfr"
+          },
+          {
+            "id": "n3",
+            "text": "No link ever lost",
+            "col": "nfr"
+          },
+          {
+            "id": "n4",
+            "text": "100M links / month, 100:1 reads",
+            "col": "nfr"
+          },
+          {
+            "id": "n5",
+            "text": "New links live within 1 s",
+            "col": "nfr"
+          },
+          {
+            "id": "o1",
+            "text": "Analytics",
+            "col": "out"
+          },
+          {
+            "id": "o2",
+            "text": "Custom domains",
+            "col": "out"
+          },
+          {
+            "id": "o3",
+            "text": "QR codes",
+            "col": "out"
+          }
+        ]
+      },
+      "note": {
+        "type": "next",
+        "title": "Up next",
+        "text": "Back-of-the-Envelope: turn 100M links a month into requests per second, storage and servers."
+      },
+      "learned": 6
+    }
+  ]
+}
