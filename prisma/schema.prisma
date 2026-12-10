@@ -349,12 +349,32 @@ model CurriculumTopic {
   revisionItems    RevisionItem[]
   practiceSessions PracticeSession[]
   dailyTasks       DailyPlanTask[]
+  lesson           TopicLesson?
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([domainId, difficulty], map: "idx_curriculum_topics_domain_id_difficulty")
   @@index([topicId], map: "idx_curriculum_topics_topic_id")
   @@map("curriculum_topics")
+}
+
+/// The Learn-tab lesson for a topic: every step, which engine shows it (diagram, Try It, Board) and all its data.
+/// The engines live in the frontend code; this row is only the content. Loaded by scripts/seed-lessons.ts.
+model TopicLesson {
+  id            String          @id @default(cuid())
+  topicId       String          @unique(map: "uq_topic_lessons_topic_id") @map("topic_id")
+  topic         CurriculumTopic @relation(fields: [topicId], references: [id], onDelete: Cascade, map: "fk_topic_lessons_topic_id")
+  /// Shape version of `content` (bump when the lesson format changes).
+  formatVersion Int             @default(1) @map("format_version")
+  /// Content version: +1 every time the seed changes this lesson.
+  version       Int             @default(1)
+  /// "draft" | "published". Only published lessons are served.
+  status        String          @default("published")
+  content       Json            @db.JsonB
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("topic_lessons")
 }
 
 /// A coding problem to solve under a topic (DSA first). Shown in the left menu, in learning order.
