@@ -1,5 +1,6 @@
 import { ApiRequest, ApiResponse } from "../lib/http";
 import { db } from "../server/db/client";
+import { allFeaturesShown } from "../server/config/features";
 import { checkRateLimit } from "../server/edge/rate-limiter";
 import { resolveCandidateClerkId } from "../server/edge/cors";
 import { z } from "zod";
@@ -33,6 +34,8 @@ export async function handleGetPlatformConfig(req: ApiRequest): Promise<Response
         configMap[c.key] = c.value;
       }
     }
+
+    if (allFeaturesShown()) configMap.enableNextStepFlow = true;
 
     return ApiResponse.json({
       success: true,

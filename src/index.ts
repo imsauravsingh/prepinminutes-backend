@@ -1,5 +1,6 @@
 import "./server/edge/polyfills";
 import { ApiRequest, ApiResponse } from "./lib/http";
+import { aiEnabled, needsAi } from "./server/config/features";
 import { getCorsHeaders, withCors } from "./server/edge/cors";
 import {
   handleGetProfile,
@@ -18,6 +19,7 @@ import {
   handleGetDashboardProgress,
   handlePostDashboardToday,
   handlePostDashboardTaskToggle,
+  handlePostDashboardTopicDone,
 } from "./routes/dashboard-progress";
 import { handleGetCompanyFocus } from "./routes/company-focus";
 import { handlePostPlanGenerate } from "./routes/plan-generate";
@@ -148,6 +150,13 @@ const worker = {
           runtime: "cloudflare-workers",
           timestamp: new Date().toISOString(),
         });
+      }
+      // AI is switched off (ENABLE_AI): refuse what cannot work without it.
+      else if (needsAi(pathname) && !aiEnabled()) {
+        response = ApiResponse.json(
+          { error: "AI_DISABLED", message: "This feature is not available yet." },
+          { status: 503 }
+        );
       }
       // Authentication & Google Single Sign-On (OAuth 2.0 Redirect + Google ID Token Verification)
       else if (pathname === "/api/auth/config" && method === "GET") {
@@ -328,6 +337,13 @@ const worker = {
       ) {
         const taskId = pathname.replace("/api/dashboard/tasks/", "").replace("/toggle", "");
         response = await handlePostDashboardTaskToggle(req, taskId);
+      } else if (
+        pathname.startsWith("/api/dashboard/topics/") &&
+        pathname.endsWith("/done") &&
+        method === "POST"
+      ) {
+        const slug = decodeURIComponent(pathname.slice("/api/dashboard/topics/".length, -"/done".length));
+        response = await handlePostDashboardTopicDone(req, slug);
       }
       // Preparation Plan Synthesis
       else if (pathname === "/api/plan/generate" && method === "POST") {
