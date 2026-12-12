@@ -18,6 +18,7 @@ import {
   handleGetDashboardProgress,
   handlePostDashboardToday,
   handlePostDashboardTaskToggle,
+  handlePostDashboardTopicDone,
 } from "./routes/dashboard-progress";
 import { handleGetCompanyFocus } from "./routes/company-focus";
 import { handlePostPlanGenerate } from "./routes/plan-generate";
@@ -328,6 +329,13 @@ const worker = {
       ) {
         const taskId = pathname.replace("/api/dashboard/tasks/", "").replace("/toggle", "");
         response = await handlePostDashboardTaskToggle(req, taskId);
+      } else if (
+        pathname.startsWith("/api/dashboard/topics/") &&
+        pathname.endsWith("/done") &&
+        method === "POST"
+      ) {
+        const slug = decodeURIComponent(pathname.slice("/api/dashboard/topics/".length, -"/done".length));
+        response = await handlePostDashboardTopicDone(req, slug);
       }
       // Preparation Plan Synthesis
       else if (pathname === "/api/plan/generate" && method === "POST") {

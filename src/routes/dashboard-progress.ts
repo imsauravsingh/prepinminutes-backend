@@ -7,6 +7,7 @@ import { resolveCandidateClerkId } from "../server/edge/cors";
  *
  * - GET  /api/dashboard/progress        practiced topics, this week's task totals, streak, hours
  * - POST /api/dashboard/today           save today's task list (first call wins; later calls return it)
+ * - POST /api/dashboard/topics/:slug/done a finished lesson: marks the topic practiced and ticks it in today's list
  * - POST /api/dashboard/tasks/:id/toggle tick / untick a task (updates topic mastery and profile totals)
  *
  * Writes only the signed-in candidate's rows:
@@ -294,6 +295,66 @@ export async function handlePostDashboardTaskToggle(req: ApiRequest, taskId: str
     return ApiResponse.json({ success: true, isCompleted: done, streakDays, completedHours: Math.round(hours * 100) / 100 });
   } catch (err) {
     console.error("POST /api/dashboard/tasks/:id/toggle failed:", err);
+    return ApiResponse.json({ error: "INTERNAL_ERROR" }, { status: 500 });
+  }
+}
+
+export async function handlePostDashboardTopicDone(req: ApiRequest, slug: string): Promise<Response> {
+  try {
+    const c = await resolveCandidate(req);
+    if (c instanceof Response) return c;
+
+    const body = (await req.json().catch(() => null)) as { today?: string } | null;
+    const now = new Date();
+    const today = typeof body?.today === "string" && dayRange(body.today) ? body.today : isoDay(now);
+    const range = dayRange(today)!;
+
+    const topic = await db.curriculumTopic.findUnique({ where: { slug }, select: { id: true, durationMin: true } });
+    if (!topic) return ApiResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+
+    const [mastery, task] = await Promise.all([
+      db.candidateTopicMastery.findUnique({
+        where: { candidateId_topicId: { candidateId: c.profileId, topicId: topic.id } },
+        select: { status: true },
+      }),
+      c.planId
+        ? db.dailyPlanTask.findFirst({
+            where: {
+              planId: c.planId,
+              topicId: topic.id,
+              isCompleted: false,
+              scheduledDate: { gte: range.start, lt: range.end },
+            },
+            select: { id: true, durationMin: true },
+          })
+        : null,
+    ]);
+    const alreadyDone = mastery?.status === "PRACTICED" || mastery?.status === "MASTERED";
+    if (alreadyDone && !task) return ApiResponse.json({ success: true, unchanged: true });
+
+    if (task) {
+      await db.dailyPlanTask.update({ where: { id: task.id }, data: { isCompleted: true, completedAt: now } });
+    }
+    if (!alreadyDone) {
+      await db.candidateTopicMastery.upsert({
+        where: { candidateId_topicId: { candidateId: c.profileId, topicId: topic.id } },
+        create: { candidateId: c.profileId, topicId: topic.id, status: "PRACTICED", totalAttempts: 1, lastPracticedAt: now },
+        update: { status: "PRACTICED", totalAttempts: { increment: 1 }, lastPracticedAt: now },
+      });
+    }
+
+    const profile = await db.candidateProfile.findUnique({ where: { id: c.profileId }, select: { completedHours: true } });
+    const hours = (profile?.completedHours ?? 0) + (task?.durationMin ?? topic.durationMin) / 60;
+    await db.candidateProfile.update({
+      where: { id: c.profileId },
+      data: {
+        completedHours: Math.round(hours * 100) / 100,
+        ...(c.planId ? { streakDays: await computeStreak(c.planId, today) } : {}),
+      },
+    });
+    return ApiResponse.json({ success: true });
+  } catch (err) {
+    console.error("POST /api/dashboard/topics/:slug/done failed:", err);
     return ApiResponse.json({ error: "INTERNAL_ERROR" }, { status: 500 });
   }
 }
