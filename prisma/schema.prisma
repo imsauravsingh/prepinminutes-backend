@@ -438,7 +438,7 @@ model CandidateTopicMastery {
   topic       CurriculumTopic  @relation(fields: [topicId], references: [id], onDelete: Cascade, map: "fk_candidate_topic_masteries_topic_id")
 
   masteryScore    Float     @default(0.0) @map("mastery_score") // 0.0 - 100.0%
-  status          String    @default("NOT_STARTED") // "NOT_STARTED" | "NEEDS_PRACTICE" | "PRACTICED" | "MASTERED"
+  status          String    @default("NOT_STARTED") // "NOT_STARTED" | "IN_PROGRESS" | "NEEDS_PRACTICE" | "PRACTICED" | "MASTERED"
   cognitiveStage  String    @default("RECALL") @map("cognitive_stage") // "RECALL" | "APPLICATION" | "TRADE_OFFS" | "EXPERT"
   totalAttempts   Int       @default(0) @map("total_attempts")
   lastPracticedAt DateTime? @map("last_practiced_at") @db.Timestamptz(6)

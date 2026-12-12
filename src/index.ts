@@ -20,6 +20,7 @@ import {
   handlePostDashboardToday,
   handlePostDashboardTaskToggle,
   handlePostDashboardTopicDone,
+  handlePostDashboardTopicStart,
 } from "./routes/dashboard-progress";
 import { handleGetCompanyFocus } from "./routes/company-focus";
 import { handlePostPlanGenerate } from "./routes/plan-generate";
@@ -344,6 +345,13 @@ const worker = {
       ) {
         const slug = decodeURIComponent(pathname.slice("/api/dashboard/topics/".length, -"/done".length));
         response = await handlePostDashboardTopicDone(req, slug);
+      } else if (
+        pathname.startsWith("/api/dashboard/topics/") &&
+        pathname.endsWith("/start") &&
+        method === "POST"
+      ) {
+        const slug = decodeURIComponent(pathname.slice("/api/dashboard/topics/".length, -"/start".length));
+        response = await handlePostDashboardTopicStart(req, slug);
       }
       // Preparation Plan Synthesis
       else if (pathname === "/api/plan/generate" && method === "POST") {
