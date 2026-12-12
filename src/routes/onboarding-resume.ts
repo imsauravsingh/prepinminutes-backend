@@ -1,6 +1,7 @@
 import { ApiRequest, ApiResponse } from "../lib/http";
 import { db, withCandidateContext } from "../server/db/client";
 import { generate1536Embedding } from "../server/ai/gemini";
+import { aiEnabled } from "../server/config/features";
 import { uploadAsset } from "../server/storage/r2";
 import { checkRateLimit } from "../server/edge/rate-limiter";
 import { resolveCandidateClerkId } from "../server/edge/cors";
@@ -25,7 +26,7 @@ export async function handlePostResume(req: ApiRequest): Promise<Response> {
       return ApiResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
 
-    const rl = await checkRateLimit(clerkId, "ai_eval");
+    const rl = await checkRateLimit(clerkId, aiEnabled() ? "ai_eval" : "general");
     if (!rl.allowed) {
       return ApiResponse.json(
         { error: "RATE_LIMIT_EXCEEDED", retryAfter: rl.resetSeconds },
@@ -77,7 +78,16 @@ export async function handlePostResume(req: ApiRequest): Promise<Response> {
       );
     }
 
-    const chunks = chunkText(cleanText, 1200, 200);
+    // Without AI there are no embeddings, so the stored file is the only copy. AI can read it later.
+    const useAi = aiEnabled();
+    if (!useAi && !r2AssetUrl) {
+      return ApiResponse.json(
+        { error: "RESUME_NOT_SAVED", message: "Could not save your resume. Please try again." },
+        { status: 502 }
+      );
+    }
+
+    const chunks = useAi ? chunkText(cleanText, 1200, 200) : [];
 
     const candidateId = context.profile.id;
 

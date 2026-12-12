@@ -5,6 +5,7 @@
   "description": "PrepInMinutes Edge Backend API Services (Cloudflare Workers, Neon PostgreSQL + pgvector, Upstash Redis, R2, Gemini AI, Deepgram, Cartesia)",
   "scripts": {
     "dev": "tsx scripts/dev-server.ts",
+    "dev:full": "SHOW_ALL_FEATURES=true tsx scripts/dev-server.ts",
     "dev:wrangler": "wrangler dev --port 8787",
     "build": "tsc --noEmit",
     "deploy": "wrangler deploy",

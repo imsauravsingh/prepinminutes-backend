@@ -1,15 +1,20 @@
 import "dotenv/config";
 import { GoogleGenAI } from "@google/genai";
+import { aiEnabled } from "../config/features";
 
-if (!process.env.GEMINI_API_KEY) {
-  throw new Error(
-    "MISSING_CONFIG: GEMINI_API_KEY is not defined in environment."
-  );
-}
+let client: GoogleGenAI | null = null;
 
-export const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-});
+/** The only way to reach Gemini. It refuses while ENABLE_AI is off, and needs the key only when it is on. */
+export const ai = {
+  get models(): GoogleGenAI["models"] {
+    if (!aiEnabled()) throw new Error("AI_DISABLED: set ENABLE_AI=\"true\" to allow AI calls.");
+    if (!process.env.GEMINI_API_KEY) {
+      throw new Error("MISSING_CONFIG: GEMINI_API_KEY is not defined in environment.");
+    }
+    client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    return client.models;
+  },
+};
 
 /**
  * Generates 1,536-dimensional vector embedding for pgvector storage using Matryoshka reduction.

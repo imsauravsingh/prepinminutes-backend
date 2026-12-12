@@ -1,5 +1,6 @@
 import "./server/edge/polyfills";
 import { ApiRequest, ApiResponse } from "./lib/http";
+import { aiEnabled, needsAi } from "./server/config/features";
 import { getCorsHeaders, withCors } from "./server/edge/cors";
 import {
   handleGetProfile,
@@ -149,6 +150,13 @@ const worker = {
           runtime: "cloudflare-workers",
           timestamp: new Date().toISOString(),
         });
+      }
+      // AI is switched off (ENABLE_AI): refuse what cannot work without it.
+      else if (needsAi(pathname) && !aiEnabled()) {
+        response = ApiResponse.json(
+          { error: "AI_DISABLED", message: "This feature is not available yet." },
+          { status: 503 }
+        );
       }
       // Authentication & Google Single Sign-On (OAuth 2.0 Redirect + Google ID Token Verification)
       else if (pathname === "/api/auth/config" && method === "GET") {
