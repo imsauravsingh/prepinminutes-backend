@@ -7,6 +7,7 @@ import { resolveCandidateClerkId } from "../server/edge/cors";
  *
  * - GET  /api/dashboard/progress        practiced topics, this week's task totals, streak, hours
  * - POST /api/dashboard/today           save today's task list (first call wins; later calls return it)
+ * - POST /api/dashboard/topics/:slug/start an opened lesson: marks the topic in progress, never lowering a finished one
  * - POST /api/dashboard/topics/:slug/done a finished lesson: marks the topic practiced and ticks it in today's list
  * - POST /api/dashboard/tasks/:id/toggle tick / untick a task (updates topic mastery and profile totals)
  *
@@ -295,6 +296,25 @@ export async function handlePostDashboardTaskToggle(req: ApiRequest, taskId: str
     return ApiResponse.json({ success: true, isCompleted: done, streakDays, completedHours: Math.round(hours * 100) / 100 });
   } catch (err) {
     console.error("POST /api/dashboard/tasks/:id/toggle failed:", err);
+    return ApiResponse.json({ error: "INTERNAL_ERROR" }, { status: 500 });
+  }
+}
+
+export async function handlePostDashboardTopicStart(req: ApiRequest, slug: string): Promise<Response> {
+  try {
+    const c = await resolveCandidate(req);
+    if (c instanceof Response) return c;
+
+    const topic = await db.curriculumTopic.findUnique({ where: { slug }, select: { id: true } });
+    if (!topic) return ApiResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+
+    // Both writes are safe to repeat. Any other status (practiced, mastered, needs practice) is left as it is.
+    const key = { candidateId: c.profileId, topicId: topic.id };
+    await db.candidateTopicMastery.createMany({ data: [{ ...key, status: "IN_PROGRESS" }], skipDuplicates: true });
+    await db.candidateTopicMastery.updateMany({ where: { ...key, status: "NOT_STARTED" }, data: { status: "IN_PROGRESS" } });
+    return ApiResponse.json({ success: true });
+  } catch (err) {
+    console.error("POST /api/dashboard/topics/:slug/start failed:", err);
     return ApiResponse.json({ error: "INTERNAL_ERROR" }, { status: 500 });
   }
 }
