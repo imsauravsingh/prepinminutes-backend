@@ -1,0 +1,1734 @@
+{
+  "slug": "intro-system-design",
+  "title": "Intro to System Design",
+  "subtitle": "Grow one shop from a single machine to a design you can defend: scope, estimate, build, find what breaks.",
+  "level": "Beginner",
+  "minutes": 12,
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Users",
+      "caption": "463 req/s at peak",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "mono",
+      "label": "Server",
+      "sub": "app + database",
+      "shape": "box",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 4,
+      "size": 1.05
+    },
+    {
+      "id": "lb",
+      "shape": "hex",
+      "label": "Load\nBalancer",
+      "color": "lb",
+      "icon": "split",
+      "u": 6,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "app",
+      "label": "App",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "app1",
+      "label": "App 1",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": -1,
+      "size": 1
+    },
+    {
+      "id": "app2",
+      "label": "App 2",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "app3",
+      "label": "App 3",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 9,
+      "size": 1
+    },
+    {
+      "id": "db",
+      "label": "Database",
+      "caption": "products · orders",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 19,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "replica",
+      "label": "Replica",
+      "caption": "copy of the database",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 19,
+      "v": 12,
+      "size": 0.85
+    },
+    {
+      "id": "cache",
+      "label": "Cache",
+      "sub": "Redis",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 19,
+      "v": -3,
+      "size": 0.9
+    },
+    {
+      "id": "queue",
+      "label": "Queue",
+      "shape": "queue",
+      "count": 3,
+      "u": 5,
+      "v": -6
+    },
+    {
+      "id": "worker",
+      "label": "Worker",
+      "sub": "emails",
+      "shape": "hex",
+      "color": "server",
+      "icon": "clock",
+      "u": -1,
+      "v": -6,
+      "size": 0.85
+    },
+    {
+      "id": "scope",
+      "shape": "panel",
+      "label": "SCOPE",
+      "u": 4,
+      "v": -4,
+      "panel": {
+        "rows": [
+          "IN  browse products, cart, place order",
+          "IN  2M users a day, p95 under 300 ms",
+          "OUT payments (use a provider)",
+          "OUT recommendations, search ranking"
+        ]
+      }
+    },
+    {
+      "id": "estimate",
+      "shape": "panel",
+      "label": "ESTIMATE",
+      "u": 4,
+      "v": -4,
+      "panel": {
+        "rows": [
+          "2M users × 20 requests = 40M a day",
+          "40M ÷ 86,400 s ≈ 463 req/s average",
+          "× 4 at the evening peak ≈ 1,852 req/s",
+          "1 app server ≈ 1,500 req/s → need 2+"
+        ],
+        "hot": 3
+      }
+    }
+  ],
+  "links": [
+    {
+      "a": "users",
+      "b": "mono"
+    },
+    {
+      "a": "users",
+      "b": "app"
+    },
+    {
+      "a": "users",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "app1",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          -1
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "app2"
+    },
+    {
+      "a": "lb",
+      "b": "app3",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          9
+        ]
+      ]
+    },
+    {
+      "a": "app",
+      "b": "db"
+    },
+    {
+      "a": "app1",
+      "b": "db",
+      "via": [
+        [
+          17,
+          -1
+        ],
+        [
+          17,
+          4
+        ]
+      ]
+    },
+    {
+      "a": "app2",
+      "b": "db"
+    },
+    {
+      "a": "app3",
+      "b": "db",
+      "via": [
+        [
+          17,
+          9
+        ],
+        [
+          17,
+          4
+        ]
+      ]
+    },
+    {
+      "a": "app",
+      "b": "cache",
+      "via": [
+        [
+          15,
+          4
+        ],
+        [
+          15,
+          -3
+        ]
+      ]
+    },
+    {
+      "a": "app1",
+      "b": "cache",
+      "via": [
+        [
+          15,
+          -1
+        ],
+        [
+          15,
+          -3
+        ]
+      ]
+    },
+    {
+      "a": "app",
+      "b": "queue",
+      "via": [
+        [
+          12,
+          -6
+        ]
+      ]
+    },
+    {
+      "a": "app1",
+      "b": "queue",
+      "via": [
+        [
+          12,
+          -6
+        ]
+      ]
+    },
+    {
+      "a": "queue",
+      "b": "worker"
+    },
+    {
+      "a": "db",
+      "b": "replica",
+      "dash": true
+    },
+    {
+      "a": "app",
+      "b": "replica",
+      "via": [
+        [
+          16,
+          4
+        ],
+        [
+          16,
+          12
+        ]
+      ]
+    },
+    {
+      "a": "app2",
+      "b": "replica",
+      "via": [
+        [
+          16,
+          4
+        ],
+        [
+          16,
+          12
+        ]
+      ]
+    }
+  ],
+  "config": {
+    "rules": "intro-system-design",
+    "controls": [
+      {
+        "id": "users",
+        "kind": "slider",
+        "label": "Daily users",
+        "help": "Millions of users a day; peak traffic follows.",
+        "values": [
+          0.5,
+          1,
+          2,
+          4,
+          8
+        ],
+        "unit": "M"
+      },
+      {
+        "id": "servers",
+        "kind": "stepper",
+        "label": "App servers",
+        "help": "Two or more need a load balancer in front.",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "id": "cache",
+        "kind": "toggle",
+        "label": "Cache",
+        "help": "Keep hot reads in memory."
+      },
+      {
+        "id": "queue",
+        "kind": "toggle",
+        "label": "Queue",
+        "help": "Do slow work (emails) later, in a worker."
+      },
+      {
+        "id": "replica",
+        "kind": "toggle",
+        "label": "Replica",
+        "help": "A live copy that can take over."
+      },
+      {
+        "id": "dbcrash",
+        "kind": "event",
+        "label": "Crash the database",
+        "icon": "warn"
+      },
+      {
+        "id": "spike",
+        "kind": "event",
+        "label": "Traffic spike ×5",
+        "icon": "activity"
+      }
+    ]
+  },
+  "metricsSpec": [
+    {
+      "id": "rps",
+      "label": "Peak req/s",
+      "icon": "activity"
+    },
+    {
+      "id": "p95",
+      "label": "p95 latency",
+      "icon": "timer"
+    },
+    {
+      "id": "err",
+      "label": "Errors",
+      "icon": "alert"
+    },
+    {
+      "id": "spof",
+      "label": "Single points of failure",
+      "icon": "server"
+    }
+  ],
+  "learn": [
+    "Agree the scope before drawing boxes",
+    "Follow one request end to end",
+    "Estimate the load before picking parts",
+    "Bottlenecks move: app, then database",
+    "The standard blocks: LB, cache, queue, replica",
+    "Find and remove single points of failure"
+  ],
+  "steps": [
+    {
+      "show": [
+        "users",
+        "mono"
+      ],
+      "metrics": {
+        "rps": [
+          "463"
+        ],
+        "p95": [
+          "430 ms",
+          "warn"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "the server",
+          "bad"
+        ]
+      },
+      "short": "One machine",
+      "tag": "PROBLEM",
+      "title": "Everything on one machine",
+      "flows": [
+        {
+          "from": "users",
+          "to": "mono",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.4
+        }
+      ],
+      "meters": {
+        "mono": 31
+      },
+      "badges": {
+        "mono": {
+          "text": "app + data together"
+        }
+      },
+      "text": [
+        "Snapkart is a small online shop. Today <b class='k'>one machine</b> runs the code and stores the data, and with 0.5M users a day it copes.",
+        "But the code and the data can't grow separately, and if this one machine dies, the shop is gone: everything is a <b class='k'>single point of failure</b>."
+      ],
+      "note": {
+        "type": "warn",
+        "title": "WATCH OUT",
+        "text": "Working today is not a design. The interviewer will ask: what happens at 10× users, and what happens when this box dies?"
+      },
+      "changed": [
+        "+ One server: app and database",
+        "~ 463 req/s at peak, 31% busy"
+      ],
+      "learned": 0
+    },
+    {
+      "show": [
+        "users",
+        "mono",
+        "scope"
+      ],
+      "metrics": {
+        "rps": [
+          "463"
+        ],
+        "p95": [
+          "430 ms",
+          "warn"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "the server",
+          "bad"
+        ]
+      },
+      "short": "Scope",
+      "tag": "TECHNIQUE",
+      "title": "Agree the scope first",
+      "flows": [
+        {
+          "from": "users",
+          "to": "mono",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.4
+        }
+      ],
+      "meters": {
+        "mono": 31
+      },
+      "text": [
+        "Before drawing any box, agree the <b class='k'>boundary</b>: what the system must do, for how many users, how fast, and what is out of scope.",
+        "Snapkart must let people browse, add to cart and order, for 2M users a day with p95 under 300 ms. Payments go to a provider; recommendations wait."
+      ],
+      "note": {
+        "type": "tip",
+        "title": "IN THE INTERVIEW",
+        "text": "Spend the first 3–5 minutes on scope. Say your assumptions out loud; designing the wrong system is the most common way to fail."
+      },
+      "changed": [
+        "+ Scope: 3 features in, 2 out",
+        "+ Targets: 2M users/day, p95 < 300 ms"
+      ],
+      "learned": 1
+    },
+    {
+      "show": [
+        "users",
+        "app",
+        "db"
+      ],
+      "metrics": {
+        "rps": [
+          "463"
+        ],
+        "p95": [
+          "430 ms",
+          "warn"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "app server · database",
+          "warn"
+        ]
+      },
+      "short": "Split",
+      "tag": "SOLUTION",
+      "title": "Split the app from the data",
+      "text": [
+        "First cut: the <b class='k'>app server</b> (code, no data) and the <b class='k'>database</b> (data) get their own machines.",
+        "Now each can grow on its own: more app servers for traffic, a bigger or copied database for data. Each box is one job."
+      ],
+      "note": {
+        "type": "insight",
+        "title": "KEY INSIGHT",
+        "text": "Keep app servers stateless: anything a later request needs lives in the database or a cache, so any server can answer it."
+      },
+      "changed": [
+        "+ App server: runs the code",
+        "+ Database: keeps the data",
+        "− One shared machine"
+      ],
+      "learned": 1,
+      "state": {
+        "app": "ok",
+        "db": "ok"
+      },
+      "meters": {
+        "app": 31,
+        "db": 29
+      },
+      "badges": {},
+      "queues": {},
+      "captions": {
+        "users": "463 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "app",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4
+        },
+        {
+          "from": "app",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "app",
+        "db"
+      ],
+      "metrics": {
+        "rps": [
+          "463"
+        ],
+        "p95": [
+          "430 ms",
+          "warn"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "app server · database",
+          "warn"
+        ]
+      },
+      "short": "One request",
+      "tag": "TECHNIQUE",
+      "title": "Follow one request",
+      "flows": [
+        {
+          "from": "users",
+          "to": "app",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.35,
+          "label": "GET /product/42",
+          "labelIcon": "browser",
+          "labelAt": 0.4
+        },
+        {
+          "from": "app",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.35,
+          "label": "SELECT product 42",
+          "labelIcon": "db"
+        },
+        {
+          "from": "db",
+          "to": "app",
+          "kind": "response",
+          "count": 1,
+          "speed": 0.35
+        },
+        {
+          "from": "app",
+          "to": "users",
+          "kind": "response",
+          "count": 1,
+          "speed": 0.35
+        }
+      ],
+      "meters": {
+        "app": 31,
+        "db": 29
+      },
+      "callout": {
+        "pos": "tr",
+        "title": "ONE READ, END TO END",
+        "items": [
+          "Browser looks up snapkart.com (DNS)",
+          "App checks the request and builds a query",
+          "Database finds product 42",
+          "App renders the page and responds"
+        ],
+        "hot": 2
+      },
+      "text": [
+        "Walk one request through your boxes. A <b class='k'>read</b> (view a product) asks the database and returns. A <b class='k'>write</b> (place an order) changes data, and today also sends an email before it answers.",
+        "That email is why p95 is 430 ms: one in five requests is an order, and each waits about 350 ms for the mail server."
+      ],
+      "changed": [
+        "~ Read path: app → database → app",
+        "~ Write path waits for the email"
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "users",
+        "estimate",
+        "app",
+        "db"
+      ],
+      "metrics": {
+        "rps": [
+          "1,852"
+        ],
+        "p95": [
+          "1.9 s",
+          "bad"
+        ],
+        "err": [
+          "19%",
+          "bad"
+        ],
+        "spof": [
+          "app server · database",
+          "warn"
+        ]
+      },
+      "short": "Estimate",
+      "tag": "TECHNIQUE",
+      "title": "Estimate the load",
+      "text": [
+        "Marketing works: Snapkart grows to <b class='k'>2M users a day</b>. Before adding parts, do the maths on the panel: about 1,852 requests a second at the evening peak.",
+        "One app server handles about 1,500. The estimate says one is not enough, and the picture agrees: requests are dropped and p95 is near 2 s."
+      ],
+      "note": {
+        "type": "tip",
+        "title": "RULE OF THUMB",
+        "text": "A day has ~86,400 s (call it 100k). Peak is often 2–5× the average. Round hard; the order of magnitude is what matters."
+      },
+      "changed": [
+        "~ Users: 0.5M → 2M a day",
+        "~ Peak: 463 → 1,852 req/s",
+        "~ App over capacity"
+      ],
+      "learned": 3,
+      "config": {
+        "set": {
+          "users": 2,
+          "servers": 1,
+          "cache": false,
+          "queue": false,
+          "replica": false,
+          "dbdown": false
+        },
+        "hide": [
+          "cache",
+          "queue",
+          "replica",
+          "dbcrash"
+        ],
+        "try": {
+          "control": "users",
+          "text": "Slide the users. At what size does one app server stop being enough?"
+        }
+      },
+      "state": {
+        "app": "busy",
+        "db": "ok"
+      },
+      "meters": {
+        "app": 100,
+        "db": 94
+      },
+      "badges": {
+        "app": {
+          "text": "352/s dropped",
+          "tone": "bad",
+          "icon": "warn"
+        }
+      },
+      "queues": {},
+      "captions": {
+        "users": "1,852 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "app",
+          "kind": "slow",
+          "count": 5,
+          "speed": 0.25
+        },
+        {
+          "from": "app",
+          "to": "db",
+          "kind": "lookup",
+          "count": 4,
+          "speed": 0.45
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "app1",
+        "app2",
+        "app3",
+        "db"
+      ],
+      "metrics": {
+        "rps": [
+          "1,852"
+        ],
+        "p95": [
+          "1.7 s",
+          "bad"
+        ],
+        "err": [
+          "14%",
+          "bad"
+        ],
+        "spof": [
+          "load balancer · database",
+          "warn"
+        ]
+      },
+      "short": "More apps",
+      "tag": "SOLUTION",
+      "title": "Add app servers: the bottleneck moves",
+      "text": [
+        "Three app servers behind a <b class='k'>load balancer</b> share the 1,852 req/s easily: 41% busy each.",
+        "But every request still hits the one database, which handles about 1,600 queries a second. The <b class='k'>bottleneck has moved</b>: now the database drops queries."
+      ],
+      "note": {
+        "type": "next",
+        "title": "DEEPER",
+        "text": "How the balancer picks a server and spots dead ones is the Load Balancers lesson."
+      },
+      "changed": [
+        "+ Load balancer",
+        "+ App 2 and App 3",
+        "~ Database 116% busy"
+      ],
+      "learned": 4,
+      "config": {
+        "set": {
+          "users": 2,
+          "servers": 3,
+          "cache": false,
+          "queue": false,
+          "replica": false,
+          "dbdown": false
+        },
+        "hide": [
+          "cache",
+          "queue",
+          "replica",
+          "dbcrash"
+        ],
+        "try": {
+          "control": "servers",
+          "text": "Remove servers. Does the database get any less busy?"
+        }
+      },
+      "state": {
+        "app1": "ok",
+        "app2": "ok",
+        "app3": "ok",
+        "db": "busy"
+      },
+      "meters": {
+        "app1": 41,
+        "app2": 41,
+        "app3": 41,
+        "db": 100
+      },
+      "badges": {
+        "db": {
+          "text": "252 queries/s dropped",
+          "tone": "bad",
+          "icon": "warn"
+        },
+        "lb": {
+          "text": "1 address → 3 servers",
+          "tone": "good"
+        }
+      },
+      "queues": {},
+      "captions": {
+        "users": "1,852 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "app1",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app2",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app3",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app2",
+          "to": "db",
+          "kind": "slow",
+          "count": 2,
+          "speed": 0.25
+        },
+        {
+          "from": "app3",
+          "to": "db",
+          "kind": "slow",
+          "count": 2,
+          "speed": 0.25
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "app1",
+        "app2",
+        "app3",
+        "db",
+        "cache"
+      ],
+      "metrics": {
+        "rps": [
+          "1,852"
+        ],
+        "p95": [
+          "430 ms",
+          "warn"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "load balancer · database",
+          "warn"
+        ]
+      },
+      "short": "Cache",
+      "tag": "SOLUTION",
+      "title": "Cache the hot reads",
+      "text": [
+        "Most requests are reads of the same popular products. A <b class='k'>cache</b> (Redis) keeps them in memory, and the app asks it first.",
+        "85% of reads now hit the cache, so the database load drops from 116% to 37% and errors disappear."
+      ],
+      "note": {
+        "type": "insight",
+        "title": "TRADE-OFF",
+        "text": "Cached data can be a little stale. Fine for product pages; not for a bank balance."
+      },
+      "changed": [
+        "+ Cache: 85% of reads",
+        "~ Database 116% → 37%",
+        "~ Errors 14% → 0.1%"
+      ],
+      "learned": 5,
+      "config": {
+        "set": {
+          "users": 2,
+          "servers": 3,
+          "cache": true,
+          "queue": false,
+          "replica": false,
+          "dbdown": false
+        },
+        "hide": [
+          "queue",
+          "replica",
+          "dbcrash"
+        ],
+        "try": {
+          "control": "cache",
+          "text": "Turn the cache off and watch the database."
+        }
+      },
+      "state": {
+        "app1": "ok",
+        "app2": "ok",
+        "app3": "ok",
+        "db": "ok"
+      },
+      "meters": {
+        "app1": 41,
+        "app2": 41,
+        "app3": 41,
+        "db": 37
+      },
+      "badges": {
+        "cache": {
+          "text": "85% of reads hit",
+          "tone": "good"
+        },
+        "lb": {
+          "text": "1 address → 3 servers",
+          "tone": "good"
+        }
+      },
+      "queues": {},
+      "captions": {
+        "users": "1,852 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "app1",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app2",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app3",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app2",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app3",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app1",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "read: cache first",
+          "labelIcon": "key"
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "app1",
+        "app2",
+        "app3",
+        "db",
+        "cache",
+        "queue",
+        "worker"
+      ],
+      "metrics": {
+        "rps": [
+          "1,852"
+        ],
+        "p95": [
+          "80 ms",
+          "good"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "load balancer · database",
+          "warn"
+        ]
+      },
+      "short": "Queue",
+      "tag": "SOLUTION",
+      "title": "Do slow work later",
+      "text": [
+        "Orders still wait ~350 ms for the confirmation email. Put the email job on a <b class='k'>queue</b> and answer the user right away.",
+        "A worker sends emails from the queue at its own pace. p95 drops from 430 ms to 80 ms, and a slow mail server can't slow down checkout."
+      ],
+      "note": {
+        "type": "insight",
+        "title": "TRADE-OFF",
+        "text": "The email arrives a few seconds later, and you now run a queue. Use it for work the user doesn't need to wait for."
+      },
+      "changed": [
+        "+ Queue + email worker",
+        "~ p95 430 ms → 80 ms"
+      ],
+      "learned": 5,
+      "config": {
+        "set": {
+          "users": 2,
+          "servers": 3,
+          "cache": true,
+          "queue": true,
+          "replica": false,
+          "dbdown": false
+        },
+        "hide": [
+          "replica",
+          "dbcrash"
+        ],
+        "try": {
+          "control": "queue",
+          "text": "Turn the queue off: which number jumps?"
+        }
+      },
+      "state": {
+        "app1": "ok",
+        "app2": "ok",
+        "app3": "ok",
+        "db": "ok"
+      },
+      "meters": {
+        "app1": 41,
+        "app2": 41,
+        "app3": 41,
+        "db": 37
+      },
+      "badges": {
+        "cache": {
+          "text": "85% of reads hit",
+          "tone": "good"
+        },
+        "lb": {
+          "text": "1 address → 3 servers",
+          "tone": "good"
+        }
+      },
+      "queues": {
+        "queue": 2
+      },
+      "captions": {
+        "users": "1,852 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "app1",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app2",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app3",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app2",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app3",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app1",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "read: cache first",
+          "labelIcon": "key"
+        },
+        {
+          "from": "app1",
+          "to": "queue",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.35,
+          "label": "order email",
+          "labelIcon": "clock"
+        },
+        {
+          "from": "queue",
+          "to": "worker",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.3
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "app1",
+        "app2",
+        "app3",
+        "db",
+        "cache",
+        "queue",
+        "worker"
+      ],
+      "metrics": {
+        "rps": [
+          "1,852"
+        ],
+        "p95": [
+          "80 ms",
+          "good"
+        ],
+        "err": [
+          "32%",
+          "bad"
+        ],
+        "spof": [
+          "load balancer · database",
+          "warn"
+        ]
+      },
+      "short": "Database dies",
+      "tag": "PROBLEM",
+      "title": "Find the single point of failure",
+      "text": [
+        "The database machine crashes. Cached product pages still load, but every order and every cache miss fails: about <b class='k'>1 in 3 requests</b>.",
+        "Ask of every box: if this one dies, what stops? Three app servers can lose one. There is only one database."
+      ],
+      "note": {
+        "type": "warn",
+        "title": "WATCH OUT",
+        "text": "Backups bring data back in hours. They don't keep the shop open."
+      },
+      "changed": [
+        "− Database down",
+        "~ Errors 0.1% → 32%"
+      ],
+      "learned": 6,
+      "config": {
+        "set": {
+          "users": 2,
+          "servers": 3,
+          "cache": true,
+          "queue": true,
+          "replica": false,
+          "dbdown": true
+        },
+        "hide": [
+          "spike"
+        ],
+        "try": {
+          "control": "dbcrash",
+          "text": "Restore it. Then turn on a replica before you crash it again."
+        }
+      },
+      "state": {
+        "app1": "ok",
+        "app2": "ok",
+        "app3": "ok",
+        "db": "down"
+      },
+      "meters": {
+        "app1": 41,
+        "app2": 41,
+        "app3": 41
+      },
+      "badges": {
+        "db": {
+          "text": "down",
+          "tone": "bad",
+          "icon": "warn"
+        },
+        "cache": {
+          "text": "85% of reads hit",
+          "tone": "good"
+        },
+        "lb": {
+          "text": "1 address → 3 servers",
+          "tone": "good"
+        }
+      },
+      "queues": {
+        "queue": 2
+      },
+      "captions": {
+        "users": "1,852 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "app1",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app2",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app3",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app2",
+          "to": "db",
+          "kind": "fail",
+          "count": 2,
+          "speed": 0.3,
+          "label": "no database",
+          "labelIcon": "warn"
+        },
+        {
+          "from": "app3",
+          "to": "db",
+          "kind": "fail",
+          "count": 2,
+          "speed": 0.3
+        },
+        {
+          "from": "app1",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "read: cache first",
+          "labelIcon": "key"
+        },
+        {
+          "from": "app1",
+          "to": "queue",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.35,
+          "label": "order email",
+          "labelIcon": "clock"
+        },
+        {
+          "from": "queue",
+          "to": "worker",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.3
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "app1",
+        "app2",
+        "app3",
+        "db",
+        "cache",
+        "queue",
+        "worker",
+        "replica"
+      ],
+      "metrics": {
+        "rps": [
+          "1,852"
+        ],
+        "p95": [
+          "80 ms",
+          "good"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "load balancer",
+          "warn"
+        ]
+      },
+      "short": "Replica",
+      "tag": "SOLUTION",
+      "title": "Keep a live copy",
+      "text": [
+        "A <b class='k'>replica</b> receives every change from the primary database, about a second behind. When the primary dies, it is promoted and takes over.",
+        "Detecting the crash and promoting the replica takes seconds (the recovery time). Writes from the last second may be lost if copying is asynchronous."
+      ],
+      "note": {
+        "type": "insight",
+        "title": "KEY INSIGHT",
+        "text": "Replicas can also serve reads. Later lessons cover failover, read replicas and sharding in depth."
+      },
+      "changed": [
+        "+ Replica, ~1 s behind",
+        "~ Database no longer a single point of failure"
+      ],
+      "learned": 6,
+      "config": {
+        "set": {
+          "users": 2,
+          "servers": 3,
+          "cache": true,
+          "queue": true,
+          "replica": true,
+          "dbdown": false
+        },
+        "hide": [
+          "spike"
+        ],
+        "try": {
+          "control": "dbcrash",
+          "text": "Crash the database and count the seconds until failover."
+        }
+      },
+      "state": {
+        "app1": "ok",
+        "app2": "ok",
+        "app3": "ok",
+        "db": "ok"
+      },
+      "meters": {
+        "app1": 41,
+        "app2": 41,
+        "app3": 41,
+        "db": 37
+      },
+      "badges": {
+        "cache": {
+          "text": "85% of reads hit",
+          "tone": "good"
+        },
+        "replica": {
+          "text": "copy, ~1 s behind"
+        },
+        "lb": {
+          "text": "1 address → 3 servers",
+          "tone": "good"
+        }
+      },
+      "queues": {
+        "queue": 2
+      },
+      "captions": {
+        "users": "1,852 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "app1",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app2",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app3",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app2",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app3",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app1",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "read: cache first",
+          "labelIcon": "key"
+        },
+        {
+          "from": "app1",
+          "to": "queue",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.35,
+          "label": "order email",
+          "labelIcon": "clock"
+        },
+        {
+          "from": "queue",
+          "to": "worker",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.3
+        },
+        {
+          "from": "db",
+          "to": "replica",
+          "kind": "response",
+          "count": 1,
+          "speed": 0.3
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "app1",
+        "app2",
+        "app3",
+        "db",
+        "cache",
+        "queue",
+        "worker",
+        "replica"
+      ],
+      "metrics": {
+        "rps": [
+          "1,852"
+        ],
+        "p95": [
+          "80 ms",
+          "good"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "spof": [
+          "load balancer",
+          "warn"
+        ]
+      },
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "The design you can defend",
+      "text": [
+        "From one machine to: load balancer, three stateless app servers, a cache, a queue with a worker, and a replicated database. Each box was added for a reason you measured.",
+        "The four numbers on top are the <b class='k'>golden signals</b>: traffic, latency, errors, and saturation (the CPU bars). Watch them to know when the design needs the next step."
+      ],
+      "note": {
+        "type": "next",
+        "title": "INTERVIEW FLOW",
+        "text": "Scope → estimate → API → boxes → deep dive → trade-offs. Next lessons: requirements, load balancers (its own standby), caching, replication, CAP."
+      },
+      "changed": [
+        "~ Full system: LB → 3 apps → cache · queue · DB + replica"
+      ],
+      "learned": 6,
+      "config": {
+        "set": {
+          "users": 2,
+          "servers": 3,
+          "cache": true,
+          "queue": true,
+          "replica": true,
+          "dbdown": false
+        },
+        "try": {
+          "control": "spike",
+          "text": "Free play: spike the traffic ×5 and decide which box you'd grow first."
+        }
+      },
+      "state": {
+        "app1": "ok",
+        "app2": "ok",
+        "app3": "ok",
+        "db": "ok"
+      },
+      "meters": {
+        "app1": 41,
+        "app2": 41,
+        "app3": 41,
+        "db": 37
+      },
+      "badges": {
+        "cache": {
+          "text": "85% of reads hit",
+          "tone": "good"
+        },
+        "replica": {
+          "text": "copy, ~1 s behind"
+        },
+        "lb": {
+          "text": "1 address → 3 servers",
+          "tone": "good"
+        }
+      },
+      "queues": {
+        "queue": 2
+      },
+      "captions": {
+        "users": "1,852 req/s at peak"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "app1",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app2",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "app3",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app2",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app3",
+          "to": "db",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "app1",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "read: cache first",
+          "labelIcon": "key"
+        },
+        {
+          "from": "app1",
+          "to": "queue",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.35,
+          "label": "order email",
+          "labelIcon": "clock"
+        },
+        {
+          "from": "queue",
+          "to": "worker",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.3
+        },
+        {
+          "from": "db",
+          "to": "replica",
+          "kind": "response",
+          "count": 1,
+          "speed": 0.3
+        }
+      ]
+    }
+  ]
+}

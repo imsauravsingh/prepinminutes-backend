@@ -1,0 +1,1365 @@
+{
+  "slug": "load-balancers-traffic",
+  "title": "Load Balancers",
+  "subtitle": "One server can't take the rush. Spread the traffic, survive failures, and keep users logged in.",
+  "level": "Beginner",
+  "minutes": 10,
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Users",
+      "caption": "3,600 req/s at peak",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "lb",
+      "shape": "hex",
+      "label": "Load\nBalancer",
+      "color": "lb",
+      "icon": "split",
+      "u": 7,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "lb2",
+      "shape": "hex",
+      "label": "Standby LB",
+      "caption": "takes over if needed",
+      "color": "lb",
+      "icon": "split",
+      "u": 7,
+      "v": 10.5,
+      "size": 0.9
+    },
+    {
+      "id": "s1",
+      "label": "App 1",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": -1,
+      "size": 1
+    },
+    {
+      "id": "s2",
+      "label": "App 2",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "s3",
+      "label": "App 3",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": 9,
+      "size": 1
+    },
+    {
+      "id": "s4",
+      "label": "App 4",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": 14,
+      "size": 1
+    },
+    {
+      "id": "db",
+      "label": "Database",
+      "caption": "orders · users",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 21,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "store",
+      "shape": "hex",
+      "label": "Sessions",
+      "sub": "Redis",
+      "color": "cache",
+      "icon": "key",
+      "u": 21,
+      "v": -3,
+      "size": 0.95
+    }
+  ],
+  "links": [
+    {
+      "a": "users",
+      "b": "s1",
+      "via": [
+        [
+          0,
+          -1
+        ]
+      ],
+      "until": 1
+    },
+    {
+      "a": "users",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "s1",
+      "via": [
+        [
+          10.5,
+          4
+        ],
+        [
+          10.5,
+          -1
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "s2"
+    },
+    {
+      "a": "lb",
+      "b": "s3",
+      "via": [
+        [
+          10.5,
+          4
+        ],
+        [
+          10.5,
+          9
+        ]
+      ]
+    },
+    {
+      "a": "s1",
+      "b": "db",
+      "via": [
+        [
+          17.5,
+          -1
+        ],
+        [
+          17.5,
+          4
+        ]
+      ]
+    },
+    {
+      "a": "s2",
+      "b": "db"
+    },
+    {
+      "a": "s3",
+      "b": "db",
+      "via": [
+        [
+          17.5,
+          9
+        ],
+        [
+          17.5,
+          4
+        ]
+      ]
+    },
+    {
+      "a": "s1",
+      "b": "store",
+      "via": [
+        [
+          17.5,
+          -1
+        ],
+        [
+          17.5,
+          -3
+        ]
+      ]
+    },
+    {
+      "a": "s2",
+      "b": "store",
+      "via": [
+        [
+          16,
+          4
+        ],
+        [
+          16,
+          -3
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "s4",
+      "via": [
+        [
+          10.5,
+          4
+        ],
+        [
+          10.5,
+          14
+        ]
+      ]
+    },
+    {
+      "a": "s4",
+      "b": "db",
+      "via": [
+        [
+          17.5,
+          14
+        ],
+        [
+          17.5,
+          4
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "lb2",
+      "dash": true
+    }
+  ],
+  "config": {
+    "rules": "load-balancers",
+    "controls": [
+      {
+        "id": "traffic",
+        "kind": "slider",
+        "label": "Traffic",
+        "help": "More users at once. Watch which server fills up first.",
+        "values": [
+          1200,
+          2400,
+          3600,
+          4800,
+          6000,
+          7200
+        ],
+        "unit": "req/s"
+      },
+      {
+        "id": "servers",
+        "kind": "stepper",
+        "label": "Servers",
+        "help": "More servers: more room, more cost.",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "id": "algo",
+        "kind": "choice",
+        "label": "Algorithm",
+        "help": "How the balancer picks a server.",
+        "options": [
+          {
+            "value": "rr",
+            "label": "Round robin"
+          },
+          {
+            "value": "least",
+            "label": "Least connections"
+          }
+        ]
+      },
+      {
+        "id": "hc",
+        "kind": "toggle",
+        "label": "Health checks",
+        "help": "Ping each server every 5 s; take dead ones out."
+      },
+      {
+        "id": "crash",
+        "kind": "event",
+        "label": "Crash a server",
+        "icon": "warn"
+      },
+      {
+        "id": "spike",
+        "kind": "event",
+        "label": "Traffic spike ×3",
+        "icon": "activity"
+      }
+    ]
+  },
+  "metricsSpec": [
+    {
+      "id": "rps",
+      "label": "Requests/s",
+      "icon": "activity"
+    },
+    {
+      "id": "p95",
+      "label": "p95 latency",
+      "icon": "timer"
+    },
+    {
+      "id": "err",
+      "label": "Errors",
+      "icon": "alert"
+    },
+    {
+      "id": "healthy",
+      "label": "Healthy servers",
+      "icon": "heart"
+    }
+  ],
+  "learn": [
+    "Why one server stops being enough",
+    "What a load balancer does",
+    "Round robin vs least connections",
+    "Why servers should be stateless",
+    "How health checks remove dead servers",
+    "Keeping the load balancer itself safe"
+  ],
+  "steps": [
+    {
+      "short": "Rush hour",
+      "tag": "PROBLEM",
+      "title": "One server, too many users",
+      "show": [
+        "users",
+        "s1",
+        "db"
+      ],
+      "state": {
+        "s1": "busy"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "s1",
+          "kind": "slow",
+          "count": 6,
+          "speed": 0.25,
+          "label": "3,600 req/s",
+          "labelIcon": "users",
+          "labelAt": 0.3
+        },
+        {
+          "from": "s1",
+          "to": "db",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.5
+        }
+      ],
+      "badges": {
+        "s1": {
+          "text": "1,600 queued",
+          "tone": "bad",
+          "icon": "warn"
+        }
+      },
+      "meters": {
+        "s1": 100
+      },
+      "metrics": {
+        "rps": [
+          "3,600",
+          "bad"
+        ],
+        "p95": [
+          "2.4 s",
+          "bad"
+        ],
+        "err": [
+          "6%",
+          "bad"
+        ],
+        "healthy": [
+          "1/1",
+          "warn"
+        ]
+      },
+      "text": [
+        "A sale starts and traffic jumps to <b class='k'>3,600 requests a second</b>. One app server can handle about 2,000.",
+        "Extra requests wait in a queue. Pages take seconds, some time out, and if this one machine crashes the whole shop is gone."
+      ],
+      "note": {
+        "type": "warn",
+        "title": "WATCH OUT",
+        "text": "A bigger machine (vertical scaling) helps for a while, but it has a ceiling and it is still one machine."
+      },
+      "changed": [
+        "~ Traffic spike: 3,600 req/s",
+        "~ App 1 overloaded"
+      ],
+      "learned": 1
+    },
+    {
+      "short": "More servers",
+      "tag": "TECHNIQUE",
+      "title": "Add two more servers",
+      "show": [
+        "users",
+        "s1",
+        "s2",
+        "s3",
+        "db"
+      ],
+      "state": {
+        "s1": "busy"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "s1",
+          "kind": "slow",
+          "count": 6,
+          "speed": 0.25
+        }
+      ],
+      "badges": {
+        "s1": {
+          "text": "still queuing",
+          "tone": "bad",
+          "icon": "warn"
+        },
+        "s2": {
+          "text": "idle"
+        },
+        "s3": {
+          "text": "idle"
+        }
+      },
+      "meters": {
+        "s1": 100,
+        "s2": 0,
+        "s3": 0
+      },
+      "metrics": {
+        "rps": [
+          "3,600",
+          "bad"
+        ],
+        "p95": [
+          "2.4 s",
+          "bad"
+        ],
+        "err": [
+          "6%",
+          "bad"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "Copying the app onto <b class='k'>three servers</b> gives 6,000 req/s of capacity — in theory.",
+        "But users only know one address, and it points at App 1. The two new servers sit idle while App 1 keeps drowning."
+      ],
+      "changed": [
+        "+ App 2 and App 3 added",
+        "~ Capacity unused: no way to reach them"
+      ],
+      "learned": 1
+    },
+    {
+      "short": "Load balancer",
+      "tag": "SOLUTION",
+      "title": "Put a load balancer in front",
+      "state": {
+        "s1": "ok",
+        "s2": "ok",
+        "s3": "ok"
+      },
+      "show": [
+        "users",
+        "lb",
+        "s1",
+        "s2",
+        "s3",
+        "db"
+      ],
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s3",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        }
+      ],
+      "badges": {
+        "lb": {
+          "text": "1 address → 3 servers",
+          "tone": "good"
+        }
+      },
+      "meters": {
+        "s1": 60,
+        "s2": 60,
+        "s3": 60
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "120 ms",
+          "good"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "A <b class='k'>load balancer</b> owns the public address. Every request goes to it, and it forwards each one to a healthy server behind it.",
+        "Now all three servers share the work: about 1,200 req/s each, 60% busy. Users never see the servers directly."
+      ],
+      "note": {
+        "type": "insight",
+        "title": "KEY INSIGHT",
+        "text": "Layer 4 balancers route by IP and port (fast, blind). Layer 7 balancers read the HTTP request, so they can route /api and /images differently."
+      },
+      "changed": [
+        "+ Load balancer added",
+        "~ p95 2.4 s → 120 ms"
+      ],
+      "learned": 2
+    },
+    {
+      "short": "Round robin",
+      "tag": "PROBLEM",
+      "title": "Equal turns, unequal work",
+      "show": [
+        "users",
+        "lb",
+        "s1",
+        "s2",
+        "s3",
+        "db"
+      ],
+      "state": {
+        "s2": "busy"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "heavy",
+          "count": 2,
+          "speed": 0.2,
+          "label": "round robin",
+          "labelIcon": "rotate",
+          "labelAt": 0.5
+        },
+        {
+          "from": "lb",
+          "to": "s3",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "s2",
+          "to": "db",
+          "kind": "heavy",
+          "count": 3,
+          "speed": 0.2
+        }
+      ],
+      "badges": {
+        "s2": {
+          "text": "14 queued",
+          "tone": "bad",
+          "icon": "warn"
+        }
+      },
+      "meters": {
+        "s1": 40,
+        "s2": 98,
+        "s3": 40
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "900 ms",
+          "bad"
+        ],
+        "err": [
+          "0.5%",
+          "warn"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "The simplest rule is <b class='k'>round robin</b>: App 1, App 2, App 3, repeat. Every server gets the same number of requests.",
+        "But requests aren't equal. A few slow report exports pile up on App 2 while the others are half idle."
+      ],
+      "changed": [
+        "~ Round robin hands App 2 the slow requests",
+        "~ p95 120 ms → 900 ms"
+      ],
+      "config": {
+        "set": {
+          "traffic": 3600,
+          "servers": 3,
+          "algo": "rr",
+          "hc": false,
+          "slow": true,
+          "crashed": ""
+        },
+        "lock": [
+          "hc"
+        ],
+        "try": {
+          "control": "algo",
+          "text": "Switch to Least connections and watch App 2 cool down."
+        }
+      },
+      "learned": 2
+    },
+    {
+      "short": "Least conn.",
+      "tag": "SOLUTION",
+      "title": "Send work to the least busy",
+      "state": {
+        "s1": "ok",
+        "s3": "ok"
+      },
+      "show": [
+        "users",
+        "lb",
+        "s1",
+        "s2",
+        "s3",
+        "db"
+      ],
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.3,
+          "label": "least connections",
+          "labelIcon": "gauge"
+        },
+        {
+          "from": "lb",
+          "to": "s3",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.45
+        }
+      ],
+      "badges": {},
+      "meters": {
+        "s1": 66,
+        "s2": 72,
+        "s3": 64
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "130 ms",
+          "good"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "With <b class='k'>least connections</b>, the balancer counts open requests per server and picks the one with the fewest.",
+        "App 2 is still busy with reports, so new requests go to App 1 and App 3 until it catches up."
+      ],
+      "callout": {
+        "pos": "tl",
+        "title": "COMMON ALGORITHMS",
+        "items": [
+          "Round robin — take turns",
+          "Weighted — bigger servers get more",
+          "Least connections — fewest open requests",
+          "IP / key hash — same user, same server"
+        ],
+        "hot": 2
+      },
+      "changed": [
+        "~ Algorithm: round robin → least connections",
+        "~ Busiest CPU 98% → 65%"
+      ],
+      "config": {
+        "set": {
+          "traffic": 3600,
+          "servers": 3,
+          "algo": "least",
+          "hc": false,
+          "slow": true,
+          "crashed": ""
+        },
+        "lock": [
+          "hc"
+        ],
+        "try": {
+          "control": "traffic",
+          "text": "Raise the traffic. When does even least connections run out of room?"
+        }
+      },
+      "learned": 3
+    },
+    {
+      "short": "Logged out",
+      "tag": "PROBLEM",
+      "title": "Users keep getting logged out",
+      "show": [
+        "users",
+        "lb",
+        "s1",
+        "s2",
+        "s3",
+        "db"
+      ],
+      "flows": [
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45,
+          "label": "login",
+          "labelAt": 0.6
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "slow",
+          "count": 2,
+          "speed": 0.35,
+          "label": "next click",
+          "labelAt": 0.45
+        }
+      ],
+      "badges": {
+        "s1": {
+          "text": "session in memory"
+        },
+        "s2": {
+          "text": "who are you?",
+          "tone": "bad",
+          "icon": "warn"
+        }
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "130 ms",
+          "good"
+        ],
+        "err": [
+          "2 in 3 logged out",
+          "bad"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "A user logs in on App 1, which keeps their <b class='k'>session in its own memory</b>. Their next click lands on App 2, which has never heard of them.",
+        "With three servers, two out of three clicks hit a server that doesn't know the user."
+      ],
+      "note": {
+        "type": "warn",
+        "title": "WATCH OUT",
+        "text": "Sticky sessions (always send a user to the same server) hide this, but load becomes uneven and a crash still logs those users out."
+      },
+      "changed": [
+        "~ Session stored on one server only",
+        "− Logins lost on 2 of 3 requests"
+      ],
+      "learned": 3
+    },
+    {
+      "short": "Stateless",
+      "tag": "SOLUTION",
+      "title": "Move sessions to a shared store",
+      "show": [
+        "users",
+        "lb",
+        "s1",
+        "s2",
+        "s3",
+        "db",
+        "store"
+      ],
+      "flows": [
+        {
+          "from": "s1",
+          "to": "store",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.5
+        },
+        {
+          "from": "s2",
+          "to": "store",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.5,
+          "label": "read session",
+          "labelIcon": "key",
+          "labelAt": 0.75
+        }
+      ],
+      "badges": {
+        "store": {
+          "text": "~1 ms lookup",
+          "tone": "good",
+          "icon": "clock"
+        }
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "131 ms",
+          "good"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "Sessions move into a shared <b class='k'>session store</b> (often Redis). Every server reads the session from there, so any server can handle any request.",
+        "The app servers are now <b class='k'>stateless</b>: you can add, remove or restart one without logging anyone out."
+      ],
+      "changed": [
+        "+ Session store added",
+        "~ Servers stateless: any server, any user"
+      ],
+      "learned": 4
+    },
+    {
+      "short": "Server dies",
+      "tag": "PROBLEM",
+      "title": "App 3 crashes",
+      "show": [
+        "users",
+        "lb",
+        "s1",
+        "s2",
+        "s3",
+        "db",
+        "store"
+      ],
+      "state": {
+        "s3": "down",
+        "s1": "ok",
+        "s2": "ok"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s3",
+          "kind": "fail",
+          "count": 2,
+          "speed": 0.3,
+          "label": "502 error",
+          "labelIcon": "warn",
+          "labelAt": 0.5
+        }
+      ],
+      "badges": {
+        "s3": {
+          "text": "no response",
+          "tone": "bad",
+          "icon": "warn"
+        }
+      },
+      "meters": {
+        "s1": 60,
+        "s2": 60
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "131 ms",
+          "good"
+        ],
+        "err": [
+          "33%",
+          "bad"
+        ],
+        "healthy": [
+          "2/3",
+          "warn"
+        ]
+      },
+      "text": [
+        "App 3 runs out of memory and stops answering. The load balancer doesn't know, so it keeps sending <b class='k'>one in three</b> requests there.",
+        "Those users get an error page even though two healthy servers have room to spare."
+      ],
+      "changed": [
+        "− App 3 down",
+        "~ Failed requests 0.1% → 33%"
+      ],
+      "config": {
+        "set": {
+          "traffic": 3600,
+          "servers": 3,
+          "algo": "least",
+          "hc": false,
+          "slow": false,
+          "crashed": "s3"
+        },
+        "try": {
+          "control": "hc",
+          "text": "Turn on health checks and count the seconds until errors stop."
+        }
+      },
+      "learned": 4
+    },
+    {
+      "short": "Health checks",
+      "tag": "SOLUTION",
+      "title": "Health checks remove dead servers",
+      "show": [
+        "users",
+        "lb",
+        "s1",
+        "s2",
+        "s3",
+        "db",
+        "store"
+      ],
+      "state": {
+        "s3": "down",
+        "s1": "ok",
+        "s2": "ok"
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s3",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.25,
+          "label": "GET /health",
+          "labelIcon": "heart",
+          "labelAt": 0.5
+        }
+      ],
+      "badges": {
+        "s3": {
+          "text": "out of pool",
+          "tone": "bad",
+          "icon": "warn"
+        },
+        "lb": {
+          "text": "2 healthy",
+          "tone": "good",
+          "icon": "heart"
+        }
+      },
+      "meters": {
+        "s1": 90,
+        "s2": 90
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "200 ms",
+          "warn"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "healthy": [
+          "2/3",
+          "warn"
+        ]
+      },
+      "text": [
+        "Every few seconds the balancer calls <b class='k'>/health</b> on each server. After a few failed checks, App 3 is taken out of rotation.",
+        "Errors stop. App 1 and App 2 now carry 1,800 req/s each — 90% busy — until autoscaling adds a replacement."
+      ],
+      "note": {
+        "type": "tip",
+        "title": "GOOD TO KNOW",
+        "text": "Plan spare capacity (N+1): the system should still cope when any one server is lost."
+      },
+      "changed": [
+        "+ Health checks every 5 s",
+        "~ Failed requests 33% → 0.1%"
+      ],
+      "config": {
+        "set": {
+          "traffic": 3600,
+          "servers": 3,
+          "algo": "least",
+          "hc": true,
+          "slow": false,
+          "crashed": "s3"
+        },
+        "try": {
+          "control": "crash",
+          "text": "Restore App 3, then crash a server yourself and watch the health check catch it."
+        }
+      },
+      "learned": 5
+    },
+    {
+      "short": "LB backup",
+      "tag": "SOLUTION",
+      "title": "Don't let the balancer be the weak link",
+      "state": {
+        "s1": "ok",
+        "s2": "ok",
+        "s3": "ok"
+      },
+      "show": [
+        "users",
+        "s1",
+        "s2",
+        "s3",
+        "db",
+        "lb",
+        "store",
+        "lb2"
+      ],
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 5,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s3",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "lb2",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.3,
+          "label": "heartbeat",
+          "labelIcon": "heart",
+          "labelAt": 0.5
+        }
+      ],
+      "badges": {},
+      "meters": {
+        "s1": 60,
+        "s2": 60,
+        "s3": 60
+      },
+      "metrics": {
+        "rps": [
+          "3,600"
+        ],
+        "p95": [
+          "120 ms",
+          "good"
+        ],
+        "err": [
+          "0.1%",
+          "good"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "Now every request passes through one load balancer — the new <b class='k'>single point of failure</b>.",
+        "A <b class='k'>standby</b> balancer watches it with heartbeats. If the main one stops answering, the standby takes over its address in seconds. Cloud load balancers do this for you."
+      ],
+      "changed": [
+        "+ Standby load balancer added",
+        "~ App 3 replaced by autoscaling",
+        "− Single points of failure 1 → 0"
+      ],
+      "config": {
+        "set": {
+          "traffic": 3600,
+          "servers": 3,
+          "algo": "least",
+          "hc": true,
+          "slow": false,
+          "crashed": ""
+        },
+        "try": {
+          "control": "spike",
+          "text": "Fire a spike, then add a server. New servers take a few seconds to help."
+        }
+      },
+      "learned": 6
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "What the load balancer gave us",
+      "state": {
+        "s1": "ok",
+        "s2": "ok",
+        "s3": "ok"
+      },
+      "show": [
+        "users",
+        "s1",
+        "s2",
+        "s3",
+        "db",
+        "lb",
+        "store",
+        "lb2"
+      ],
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 4,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "s1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "s3",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "s2",
+          "to": "db",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "s1",
+          "to": "store",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.45
+        }
+      ],
+      "badges": {},
+      "metrics": {
+        "rps": [
+          "3,600",
+          "good"
+        ],
+        "p95": [
+          "2.4 s → 120 ms",
+          "good"
+        ],
+        "err": [
+          "6% → 0.1%",
+          "good"
+        ],
+        "healthy": [
+          "3/3",
+          "good"
+        ]
+      },
+      "text": [
+        "One address in front, many <b class='k'>stateless</b> servers behind. The balancer spreads work, skips dead servers and has a standby of its own.",
+        "In an interview, say which algorithm you'd use and why, where sessions live, and how the balancer itself avoids being a single point of failure."
+      ],
+      "note": {
+        "type": "next",
+        "title": "INTERVIEW CHECKLIST",
+        "text": "L4 vs L7 · algorithm choice · health checks · stateless servers · LB redundancy · autoscaling behind it."
+      },
+      "changed": [
+        "~ Full system: users → LB → 3 apps → DB + session store"
+      ],
+      "config": {
+        "set": {
+          "traffic": 3600,
+          "servers": 3,
+          "algo": "least",
+          "hc": true,
+          "slow": false,
+          "crashed": ""
+        },
+        "try": {
+          "control": "algo",
+          "text": "Free play: combine every control and explain each result out loud."
+        }
+      },
+      "learned": 6
+    }
+  ]
+}
