@@ -1,6 +1,8 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { getSecrets } from "../config/secrets";
 import { PrismaClient } from "@prisma/client";
-import { PrismaNeonHttp } from "@prisma/adapter-neon";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { neonConfig } from "@neondatabase/serverless";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
@@ -9,36 +11,84 @@ declare global {
   var __prisma: PrismaClient | undefined;
 }
 
+type RequestDbStore = { client: PrismaClient | null };
+const requestDbStorage = new AsyncLocalStorage<RequestDbStore>();
+
+function isCloudflareWorkersRuntime(): boolean {
+  return (
+    (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers") ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined"
+  );
+}
+
+function createPrismaClient(connectionString: string, useNeonWs: boolean): PrismaClient {
+  if (useNeonWs) {
+    // Use Cloudflare Workers' native WebSocket for Neon serverless driver (supports full transactions & upserts).
+    if (typeof globalThis.WebSocket !== "undefined") {
+      neonConfig.webSocketConstructor = globalThis.WebSocket;
+    }
+    const adapter = new PrismaNeon({ connectionString });
+    return new PrismaClient({
+      adapter,
+      log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
+    });
+  }
+
+  return new PrismaClient({
+    adapter: new PrismaPg(new Pool({ connectionString })),
+    log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
+  });
+}
+
+/**
+ * Runs a Cloudflare Worker request inside an isolated, lazy per-request Prisma client scope.
+ * Avoids cross-request socket reuse hangs while supporting full PostgreSQL transactions (upsert, createMany, $transaction).
+ */
+export async function runWithRequestDb<T>(
+  fn: () => Promise<T>,
+  waitUntil?: (promise: Promise<unknown>) => void
+): Promise<T> {
+  const store: RequestDbStore = { client: null };
+  try {
+    return await requestDbStorage.run(store, fn);
+  } finally {
+    if (store.client) {
+      const cleanup = store.client.$disconnect().catch(() => {});
+      if (waitUntil) {
+        waitUntil(cleanup);
+      } else {
+        await cleanup;
+      }
+    }
+  }
+}
+
 let prismaInstance: PrismaClient | null = null;
 
 export function getDb(): PrismaClient {
-  if (global.__prisma) return global.__prisma;
-  if (prismaInstance) return prismaInstance;
-
+  const isWorker = isCloudflareWorkersRuntime();
   const secrets = getSecrets();
   const connectionString = secrets.DATABASE_URL || process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not configured.");
   }
 
-  // Use PrismaNeonHttp in Cloudflare Workers / edge runtimes (stateless HTTP fetch, avoids cross-request TCP socket hangs).
-  // Note: Cloudflare's `nodejs_compat` defines `process.versions.node`, so check Workers runtime globals explicitly.
-  const isCloudflareWorker =
-    (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers") ||
-    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
-  const isNode = !isCloudflareWorker && typeof process !== "undefined" && Boolean(process.versions?.node);
-  const adapter =
-    (isCloudflareWorker || !isNode) && connectionString.includes("neon.tech")
-      ? new PrismaNeonHttp(connectionString, {})
-      : new PrismaPg(new Pool({ connectionString }));
+  // On Cloudflare Workers, always use a request-scoped PrismaNeon (WebSocket) client.
+  if (isWorker) {
+    const store = requestDbStorage.getStore();
+    if (store) {
+      if (!store.client) {
+        store.client = createPrismaClient(connectionString, connectionString.includes("neon.tech"));
+      }
+      return store.client;
+    }
+    return createPrismaClient(connectionString, connectionString.includes("neon.tech"));
+  }
 
-  prismaInstance = new PrismaClient({
-    adapter,
-    log:
-      process.env.NODE_ENV === "development"
-        ? ["query", "error", "warn"]
-        : ["error"],
-  });
+  if (global.__prisma) return global.__prisma;
+  if (prismaInstance) return prismaInstance;
+
+  prismaInstance = createPrismaClient(connectionString, false);
 
   if (process.env.NODE_ENV !== "production") {
     global.__prisma = prismaInstance;
