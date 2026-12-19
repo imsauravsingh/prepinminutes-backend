@@ -1,6 +1,7 @@
 import "./server/edge/polyfills";
 import { ApiRequest, ApiResponse } from "./lib/http";
 import { aiEnabled, needsAi } from "./server/config/features";
+import { runWithRequestDb } from "./server/db/client";
 import { getCorsHeaders, withCors } from "./server/edge/cors";
 import {
   handleGetProfile,
@@ -123,7 +124,11 @@ function syncEnvToProcess(env: BackendEnv): void {
 }
 
 const worker = {
-  async fetch(request: Request, env: BackendEnv = {}): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: BackendEnv = {},
+    ctx?: { waitUntil?: (promise: Promise<unknown>) => void }
+  ): Promise<Response> {
     syncEnvToProcess(env);
 
     const origin = request.headers.get("Origin");
@@ -140,9 +145,11 @@ const worker = {
     const { pathname } = req.nextUrl;
     const method = req.method.toUpperCase();
 
-    let response: Response;
+    return runWithRequestDb(
+      async () => {
+        let response: Response;
 
-    try {
+        try {
       // Health Check
       if (pathname === "/" || pathname === "/api/health") {
         response = ApiResponse.json({
@@ -437,7 +444,10 @@ const worker = {
       );
     }
 
-    return withCors(response, origin);
+        return withCors(response, origin);
+      },
+      ctx?.waitUntil ? (p) => ctx.waitUntil!(p) : undefined
+    );
   },
 };
 
