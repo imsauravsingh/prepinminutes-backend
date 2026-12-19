@@ -21,12 +21,16 @@ export function getDb(): PrismaClient {
     throw new Error("DATABASE_URL is not configured.");
   }
 
-  // Use PrismaNeonHttp when connecting in Cloudflare Workers / edge environments without Node pg support,
-  // or PrismaPg connection pool when running in Node.js (scripts, migrations, server runtime).
-  const isNode = typeof process !== "undefined" && Boolean(process.versions?.node);
-  const adapter = !isNode && connectionString.includes("neon.tech")
-    ? new PrismaNeonHttp(connectionString, {})
-    : new PrismaPg(new Pool({ connectionString }));
+  // Use PrismaNeonHttp in Cloudflare Workers / edge runtimes (stateless HTTP fetch, avoids cross-request TCP socket hangs).
+  // Note: Cloudflare's `nodejs_compat` defines `process.versions.node`, so check Workers runtime globals explicitly.
+  const isCloudflareWorker =
+    (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers") ||
+    typeof (globalThis as { WebSocketPair?: unknown }).WebSocketPair !== "undefined";
+  const isNode = !isCloudflareWorker && typeof process !== "undefined" && Boolean(process.versions?.node);
+  const adapter =
+    (isCloudflareWorker || !isNode) && connectionString.includes("neon.tech")
+      ? new PrismaNeonHttp(connectionString, {})
+      : new PrismaPg(new Pool({ connectionString }));
 
   prismaInstance = new PrismaClient({
     adapter,
