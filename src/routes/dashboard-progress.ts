@@ -24,8 +24,17 @@ async function resolveCandidate(req: ApiRequest): Promise<Candidate | Response> 
     where: { OR: [{ id }, { googleId: id }, { clerkId: id }, { username: id }, { email: id }] },
     include: { profile: { include: { plans: { where: { isActive: true }, take: 1, select: { id: true } } } } },
   });
-  if (!user?.profile) {
-    return ApiResponse.json({ error: "PROFILE_NOT_CONFIGURED", message: "Complete your setup first." }, { status: 400 });
+  if (!user) return ApiResponse.json({ error: "UNAUTHORIZED", message: "Sign in required." }, { status: 401 });
+  if (!user.profile) {
+    // The first-time setup can be skipped (MVP 1), so topic progress must not need it. Create a default profile
+    // (isOnboardingDone stays false); the setup form later fills it in with an upsert on the same userId.
+    const profile = await db.candidateProfile.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, targetRole: "Software Engineer", experienceLevel: "0-2", targetCompanies: [] },
+      update: {},
+      select: { id: true },
+    });
+    return { profileId: profile.id, planId: null };
   }
   return { profileId: user.profile.id, planId: user.profile.plans[0]?.id ?? null };
 }
