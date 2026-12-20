@@ -339,6 +339,11 @@ export async function handleGetAuthMe(req: ApiRequest): Promise<Response> {
       .catch(() => null);
 
     if (user) {
+      // Active-user metric for the admin page: touch at most every 10 minutes. Never blocks sign-in.
+      const seen = (user as { lastSeenAt?: Date | null }).lastSeenAt;
+      if (!seen || Date.now() - seen.getTime() > 10 * 60_000) {
+        await db.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+      }
       return ApiResponse.json({
         success: true,
         authenticated: true,
