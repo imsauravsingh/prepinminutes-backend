@@ -78,6 +78,8 @@ model User {
   approvedBy    String?   @map("approved_by") // e.g. imsauravsingh@gmail.com
   approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
 
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6) // touched by /api/auth/me, at most every 10 minutes
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -90,7 +92,24 @@ model User {
   @@index([role], map: "idx_users_role")
   @@index([adminApprovalStatus], map: "idx_users_admin_approval_status")
   @@index([isBlocked], map: "idx_users_is_blocked")
+  @@index([lastSeenAt], map: "idx_users_last_seen_at")
   @@map("users")
+}
+
+/// Floating feedback button on every page. userId is null for visitors who are not signed in.
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  rating    Int
+  message   String   @db.Text
+  pageUrl   String?  @map("page_url")
+  ipHash    String?  @map("ip_hash") // salted hash, only used for the hourly rate limit
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt], map: "idx_feedback_created_at")
+  @@index([ipHash, createdAt], map: "idx_feedback_ip_created")
+  @@map("feedback")
 }
 
 model PasswordResetToken {
