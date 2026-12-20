@@ -110,6 +110,9 @@ import {
   handleGetCurriculumTopicQuestions,
   handlePostCurriculumPublish,
 } from "./routes/curriculum";
+import { handlePostFeedback } from "./routes/feedback";
+import { handleGetAdminFeedback } from "./routes/admin-feedback";
+import { handleGetAdminMetrics } from "./routes/admin-metrics";
 import { handlePostPracticeSessionTurn } from "./routes/practice-interviewer";
 
 export type BackendEnv = Record<string, string | undefined>;
@@ -181,6 +184,13 @@ const worker = {
         response = await handleGetAdminMe(req);
       } else if (pathname === "/api/admin/auth/logout" && method === "POST") {
         response = await handlePostAdminLogout();
+      }
+      else if (pathname === "/api/feedback" && method === "POST") {
+        response = await handlePostFeedback(req);
+      } else if (pathname === "/api/admin/feedback" && method === "GET") {
+        response = await handleGetAdminFeedback(req);
+      } else if (pathname === "/api/admin/metrics" && method === "GET") {
+        response = await handleGetAdminMetrics(req);
       }
       // Admin Neo4j Knowledge Graph Curriculum & Overview
       else if (pathname === "/api/admin/neo4j/overview" && method === "GET") {
