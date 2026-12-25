@@ -37,7 +37,8 @@ const ProfileSchema = z.object({
 
 function deriveWeeksFromLabel(label: string, fallbackWeeks = 4): number {
   const clean = label.toLowerCase();
-  // Setup timeline options: "1-2 weeks", "1 month", "2-3 months", "3+ months".
+  // Setup timeline options: "1-2 weeks", "1 month", "2-3 months", "6 months", "Not sure yet".
+  if (clean.includes("not sure") || clean.includes("flexible")) return 12;
   if (clean.includes("2-3 month")) return 10;
   if (clean.includes("3+ month")) return 16;
   if (clean.includes("2 week")) return 2;
