@@ -110,6 +110,14 @@ import {
   handleGetCurriculumTopicQuestions,
   handlePostCurriculumPublish,
 } from "./routes/curriculum";
+import {
+  handleGetTopicLesson,
+  handleAdminListLessons,
+  handleAdminGetLesson,
+  handleAdminSaveLessonDraft,
+  handleAdminPublishLesson,
+  handleAdminRollbackLesson,
+} from "./routes/lessons";
 import { handlePostFeedback } from "./routes/feedback";
 import { handleGetAdminFeedback } from "./routes/admin-feedback";
 import { handleGetAdminMetrics } from "./routes/admin-metrics";
@@ -240,6 +248,22 @@ const worker = {
         method === "POST"
       ) {
         response = await handlePostCurriculumPublish(req);
+      }
+      // Admin Multi-Domain Lesson Editor (Draft / Publish / Rollback)
+      else if (pathname === "/api/admin/lessons" && method === "GET") {
+        response = await handleAdminListLessons(req);
+      } else if (pathname.startsWith("/api/admin/lessons/") && pathname.endsWith("/draft") && method === "PUT") {
+        const slug = pathname.replace("/api/admin/lessons/", "").replace(/\/draft$/, "");
+        response = await handleAdminSaveLessonDraft(req, slug);
+      } else if (pathname.startsWith("/api/admin/lessons/") && pathname.endsWith("/publish") && method === "POST") {
+        const slug = pathname.replace("/api/admin/lessons/", "").replace(/\/publish$/, "");
+        response = await handleAdminPublishLesson(req, slug);
+      } else if (pathname.startsWith("/api/admin/lessons/") && pathname.endsWith("/rollback") && method === "POST") {
+        const slug = pathname.replace("/api/admin/lessons/", "").replace(/\/rollback$/, "");
+        response = await handleAdminRollbackLesson(req, slug);
+      } else if (pathname.startsWith("/api/admin/lessons/") && method === "GET") {
+        const slug = pathname.replace("/api/admin/lessons/", "").replace(/\/$/, "");
+        response = await handleAdminGetLesson(req, slug);
       }
       // Module A: Admin Candidate Directory & Subscriptions
       else if (pathname === "/api/admin/candidates" && method === "GET") {
@@ -429,6 +453,9 @@ const worker = {
       } else if (pathname.startsWith("/api/curriculum/hierarchy/") && method === "GET") {
         const domainSlug = pathname.replace("/api/curriculum/hierarchy/", "").replace(/\/$/, "");
         response = await handleGetCurriculumHierarchy(req, domainSlug);
+      } else if (pathname.startsWith("/api/curriculum/topic/") && pathname.endsWith("/lesson") && method === "GET") {
+        const rawTopic = pathname.replace("/api/curriculum/topic/", "").replace("/lesson", "").replace(/\/$/, "");
+        response = await handleGetTopicLesson(req, rawTopic);
       } else if (pathname.startsWith("/api/curriculum/topic/") && pathname.endsWith("/questions") && method === "GET") {
         const rawTopic = pathname.replace("/api/curriculum/topic/", "").replace("/questions", "").replace(/\/$/, "");
         const topicSlug = decodeURIComponent(rawTopic);

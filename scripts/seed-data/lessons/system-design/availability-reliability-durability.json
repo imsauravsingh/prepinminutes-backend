@@ -1,0 +1,2377 @@
+{
+  "slug": "availability-reliability-durability",
+  "title": "Availability, Reliability & Durability",
+  "noLegend": true,
+  "subtitle": "Three words people use as one. Turn nines into minutes of downtime, and learn what each one protects.",
+  "level": "Beginner",
+  "minutes": 9,
+  "nodes": [
+    {
+      "id": "user",
+      "label": "Users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "app",
+      "label": "App",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 8,
+      "v": 8,
+      "size": 1
+    },
+    {
+      "id": "db",
+      "label": "Data store",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 16,
+      "v": 12,
+      "size": 1
+    },
+    {
+      "id": "s1",
+      "label": "Part 1",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 6,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "s2",
+      "label": "Part 2",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "s3",
+      "label": "Part 3",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 18,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "s4",
+      "label": "Part 4",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 24,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "lb",
+      "label": "Load\nBalancer",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "split",
+      "u": 6,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "r1",
+      "label": "Copy 1",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": -1,
+      "size": 0.9
+    },
+    {
+      "id": "r2",
+      "label": "Copy 2",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "r3",
+      "label": "Copy 3",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 9,
+      "size": 0.9
+    },
+    {
+      "id": "r4",
+      "label": "Copy 4",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 14,
+      "size": 0.9
+    },
+    {
+      "id": "za",
+      "label": "Zone A",
+      "shape": "zone",
+      "tone": "green",
+      "u": 7,
+      "v": -3.2,
+      "w": 6,
+      "h": 4.6
+    },
+    {
+      "id": "zb",
+      "label": "Zone B",
+      "shape": "zone",
+      "tone": "green",
+      "u": 7,
+      "v": 1.9,
+      "w": 6,
+      "h": 4.6
+    },
+    {
+      "id": "zc",
+      "label": "Zone C",
+      "shape": "zone",
+      "tone": "green",
+      "u": 7,
+      "v": 7,
+      "w": 6,
+      "h": 4.6
+    },
+    {
+      "id": "svc",
+      "label": "Storage\nservice",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 1,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "ra",
+      "label": "Copy A",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 10,
+      "v": -1,
+      "size": 0.85
+    },
+    {
+      "id": "rb",
+      "label": "Copy B",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 10,
+      "v": 4,
+      "size": 0.85
+    },
+    {
+      "id": "rc",
+      "label": "Copy C",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 10,
+      "v": 9,
+      "size": 0.85
+    },
+    {
+      "id": "bk",
+      "label": "Backup",
+      "sub": "other account",
+      "shape": "cyl",
+      "color": "cache",
+      "icon": "layers",
+      "u": 18,
+      "v": 4,
+      "size": 0.85
+    }
+  ],
+  "links": [
+    {
+      "a": "user",
+      "b": "app"
+    },
+    {
+      "a": "app",
+      "b": "db"
+    },
+    {
+      "a": "user",
+      "b": "s1"
+    },
+    {
+      "a": "s1",
+      "b": "s2"
+    },
+    {
+      "a": "s2",
+      "b": "s3"
+    },
+    {
+      "a": "s3",
+      "b": "s4"
+    },
+    {
+      "a": "user",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "r1",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          -1
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "r2"
+    },
+    {
+      "a": "lb",
+      "b": "r3",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          9
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "r4",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          14
+        ]
+      ]
+    },
+    {
+      "a": "svc",
+      "b": "ra",
+      "via": [
+        [
+          4.5,
+          4
+        ],
+        [
+          4.5,
+          -1
+        ]
+      ]
+    },
+    {
+      "a": "svc",
+      "b": "rb"
+    },
+    {
+      "a": "svc",
+      "b": "rc",
+      "via": [
+        [
+          4.5,
+          4
+        ],
+        [
+          4.5,
+          9
+        ]
+      ]
+    },
+    {
+      "a": "ra",
+      "b": "rb"
+    },
+    {
+      "a": "rb",
+      "b": "bk",
+      "dash": true
+    }
+  ],
+  "config": {
+    "rules": "availability",
+    "controls": [
+      {
+        "id": "target",
+        "kind": "slider",
+        "label": "Availability target",
+        "help": "Pick a target in nines and read the downtime it allows.",
+        "values": [
+          99,
+          99.9,
+          99.99,
+          99.999
+        ],
+        "unit": "%"
+      },
+      {
+        "id": "mode",
+        "kind": "choice",
+        "label": "How parts connect",
+        "help": "In series: every part must work. In parallel: any one part is enough.",
+        "options": [
+          {
+            "value": "serial",
+            "label": "In series"
+          },
+          {
+            "value": "parallel",
+            "label": "In parallel"
+          }
+        ]
+      },
+      {
+        "id": "part",
+        "kind": "slider",
+        "label": "Each part is",
+        "help": "Availability of one part.",
+        "values": [
+          99,
+          99.9,
+          99.99
+        ],
+        "unit": "%"
+      },
+      {
+        "id": "count",
+        "kind": "stepper",
+        "label": "Parts",
+        "help": "How many parts in the chain or the pool.",
+        "min": 1,
+        "max": 4
+      },
+      {
+        "id": "shared",
+        "kind": "toggle",
+        "label": "Count the one load balancer (99.9%)",
+        "help": "A shared part in front of the pool can fail too. Example: a 99.99% pool behind the 99.9% balancer ≈ 99.89%."
+      }
+    ]
+  },
+  "metricsSpec": [
+    {
+      "id": "avail",
+      "label": "Availability",
+      "icon": "heart"
+    },
+    {
+      "id": "year",
+      "label": "Downtime / year",
+      "icon": "timer"
+    },
+    {
+      "id": "month",
+      "label": "Downtime / month",
+      "icon": "timer"
+    },
+    {
+      "id": "durab",
+      "label": "Durability",
+      "icon": "gauge"
+    }
+  ],
+  "learn": [
+    "Tell availability, reliability and durability apart",
+    "Turn nines into minutes of downtime",
+    "Combine parts in series and in parallel",
+    "Use MTBF and MTTR to improve availability",
+    "Explain how copies give durability",
+    "Answer with a target and numbers"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Watch all",
+      "tag": "PROBLEM",
+      "title": "Watch the three promises",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">3 Separate Promises</span> When a food-delivery app breaks, it fails in one of three totally different ways: the app will not open (<b>Availability</b>), it charges the wrong amount (<b>Reliability</b>), or your order history vanishes (<b>Durability</b>).",
+        "<div class=\"rp-flow\"><code>Up now? → Availability</code><span aria-hidden=\"true\">→</span><code>Right work? → Reliability · Data safe? → Durability</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A neighborhood cash machine. <b>Availability</b> means the screen is turned on when you walk up. <b>Reliability</b> means it hands you the exact cash you asked for. <b>Durability</b> means your bank balance does not vanish overnight.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>What to explore on the left</small>Switch across <b>Compare</b>, <b>Availability</b>, <b>Reliability</b>, and <b>Durability</b>, then tap the infographic chips below to see what each promise protects and what it costs.</div>"
+      ],
+      "overview": {
+        "tone": "light",
+        "title": "When something breaks, which promise broke?",
+        "context": "One food order, three failures. The app did not open. The work was wrong. The data is gone. Each one is a different promise, with a different cost.",
+        "stages": [],
+        "workflow": [
+          {
+            "name": "Compare",
+            "what": "All three side by side, at once.",
+            "scene": {
+              "kind": "race-wait",
+              "manual": true,
+              "title": "One food order. Three different ways it can fail.",
+              "lanes": [
+                {
+                  "name": "Availability",
+                  "what": "Is it up now?"
+                },
+                {
+                  "name": "Reliability",
+                  "what": "Is the work right?"
+                },
+                {
+                  "name": "Durability",
+                  "what": "Is the data still there?"
+                }
+              ],
+              "steps": [
+                {
+                  "name": "Send the order",
+                  "bubble": {
+                    "title": "What each one promises",
+                    "parts": [
+                      {
+                        "label": "Availability",
+                        "text": "Order Service must answer."
+                      },
+                      {
+                        "label": "Reliability",
+                        "text": "Payment Service must charge once."
+                      },
+                      {
+                        "label": "Durability",
+                        "text": "The database must keep it."
+                      }
+                    ]
+                  },
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Order Service",
+                          "text": "Your app sends the order to Order Service."
+                        }
+                      ],
+                      "say": "Order Service must answer."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Payment Service",
+                          "text": "Order Service asks Payment Service to charge ₹300."
+                        }
+                      ],
+                      "say": "Payment Service must charge once."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Orders Database",
+                          "text": "Order Service saves the order in Orders Database."
+                        }
+                      ],
+                      "say": "The database must keep it."
+                    }
+                  ]
+                },
+                {
+                  "name": "Something breaks",
+                  "bubble": {
+                    "title": "When something breaks",
+                    "parts": [
+                      {
+                        "label": "Availability",
+                        "text": "The work cannot even start."
+                      },
+                      {
+                        "label": "Reliability",
+                        "text": "It is up. The work is wrong."
+                      },
+                      {
+                        "label": "Durability",
+                        "text": "It is up. The data is gone."
+                      }
+                    ]
+                  },
+                  "differs": "The break is here",
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Order Service is down",
+                          "text": "No server answers.",
+                          "tone": "bad"
+                        }
+                      ],
+                      "say": "The work cannot even start."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Charged twice",
+                          "text": "Payment Service ran, but a retry charged the card again.",
+                          "tone": "bad"
+                        }
+                      ],
+                      "say": "It is up. The work is wrong."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "The disk dies",
+                          "text": "The only copy of the order history was on it.",
+                          "tone": "bad"
+                        }
+                      ],
+                      "say": "It is up. The data is gone."
+                    }
+                  ]
+                },
+                {
+                  "name": "What the customer sees",
+                  "bubble": {
+                    "title": "Who notices, and when",
+                    "parts": [
+                      {
+                        "label": "Availability",
+                        "text": "You can see it at once."
+                      },
+                      {
+                        "label": "Reliability",
+                        "text": "It can hide for days."
+                      },
+                      {
+                        "label": "Durability",
+                        "text": "You only notice when you look."
+                      }
+                    ]
+                  },
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "The app will not open",
+                          "text": "An error screen. The data is fine.",
+                          "tone": "bad"
+                        }
+                      ],
+                      "say": "You can see it at once."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "The app looks fine",
+                          "text": "Order placed. The card shows ₹600, not ₹300.",
+                          "tone": "bad"
+                        }
+                      ],
+                      "say": "It can hide for days."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "The app works",
+                          "text": "But the order history is empty.",
+                          "tone": "bad"
+                        }
+                      ],
+                      "say": "You only notice when you look."
+                    }
+                  ]
+                },
+                {
+                  "name": "What comes back, what it costs",
+                  "bubble": {
+                    "title": "What fixes it, and the price",
+                    "parts": [
+                      {
+                        "label": "Availability",
+                        "text": "Pay for spare servers."
+                      },
+                      {
+                        "label": "Reliability",
+                        "text": "Pay in careful code."
+                      },
+                      {
+                        "label": "Durability",
+                        "text": "Pay in extra copies."
+                      }
+                    ]
+                  },
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Comes back",
+                          "text": "When a server answers again.",
+                          "tone": "ok"
+                        },
+                        {
+                          "head": "Costs",
+                          "text": "Extra servers. More nines of uptime."
+                        }
+                      ],
+                      "say": "Pay for spare servers."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Comes back",
+                          "text": "After a refund of ₹300.",
+                          "tone": "ok"
+                        },
+                        {
+                          "head": "Costs",
+                          "text": "Retries and an idempotency key."
+                        }
+                      ],
+                      "say": "Pay in careful code."
+                    },
+                    {
+                      "lines": [],
+                      "facts": [
+                        {
+                          "head": "Comes back",
+                          "text": "Not at all, unless another copy exists.",
+                          "tone": "bad"
+                        },
+                        {
+                          "head": "Costs",
+                          "text": "Copies in other zones. A copy is not a backup."
+                        }
+                      ],
+                      "say": "Pay in extra copies."
+                    }
+                  ]
+                }
+              ],
+              "sections": [
+                {
+                  "title": "Availability",
+                  "lines": [
+                    "Can people use it right now? It is counted in nines of uptime.",
+                    "Food order: Order Service is down, so the order cannot be placed."
+                  ]
+                },
+                {
+                  "title": "Reliability",
+                  "lines": [
+                    "Does it do the work right, every time?",
+                    "Food order: Payment Service is up, but it charges the card twice."
+                  ]
+                },
+                {
+                  "title": "Durability",
+                  "lines": [
+                    "Is the stored data still there later?",
+                    "Food order: the Orders Database disk dies and the order history is lost."
+                  ]
+                },
+                {
+                  "title": "How they differ",
+                  "lines": [
+                    "Availability: you see it fail at once.",
+                    "Reliability: it looks fine, but it is wrong.",
+                    "Durability: you see it only when you look for the data.",
+                    "A system can pass two and fail one."
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "Availability",
+            "what": "Is it up? Kill the server and watch the clock.",
+            "scene": {
+              "kind": "promise-wait",
+              "topic": "availability",
+              "heading": "Availability",
+              "choices": [
+                {
+                  "id": "servers",
+                  "label": "Order Service runs on",
+                  "options": [
+                    [
+                      "one",
+                      "One server"
+                    ],
+                    [
+                      "standby",
+                      "A server + a standby"
+                    ]
+                  ],
+                  "start": "one"
+                },
+                {
+                  "id": "nines",
+                  "label": "Target",
+                  "options": [
+                    [
+                      "99",
+                      "99%"
+                    ],
+                    [
+                      "99.9",
+                      "99.9%"
+                    ],
+                    [
+                      "99.99",
+                      "99.99%"
+                    ],
+                    [
+                      "99.999",
+                      "99.999%"
+                    ]
+                  ],
+                  "start": "99.99"
+                }
+              ],
+              "say": {
+                "up": {
+                  "title": "Door is open",
+                  "text": "Order Service is up. Customers can place orders. The downtime clock is at zero."
+                },
+                "kill": {
+                  "title": "Kill the server",
+                  "text": "Order Service stops. The door shuts. The downtime clock starts."
+                },
+                "wait": {
+                  "title": "Down until fixed",
+                  "text": "With one server, a person must notice, log in and restart it. Here that takes 30 minutes (illustrative)."
+                },
+                "back": {
+                  "title": "Back, but late",
+                  "text": "Order Service is up again. The clock stopped at 30 minutes."
+                },
+                "notice": {
+                  "title": "Health check sees it",
+                  "text": "A health check asks Order Service every few seconds. It gets no answer, so the standby is told to take over."
+                },
+                "switch": {
+                  "title": "Standby takes over",
+                  "text": "The standby answers the orders. The door opens again after about 30 seconds (illustrative)."
+                }
+              },
+              "out": {
+                "one": {
+                  "title": "One server: the door stays shut",
+                  "sees": "The order screen will not open",
+                  "cost": "Cheap, but one failure is a long outage",
+                  "why": [
+                    "Every minute shut counts against your nines.",
+                    "Compare the minutes with the yearly allowance in the strip."
+                  ]
+                },
+                "standby": {
+                  "title": "A standby keeps the door open",
+                  "sees": "A short pause, then it works",
+                  "cost": "A second server, a health check and automatic failover",
+                  "why": [
+                    "You pay for a server that mostly waits.",
+                    "Each extra nine is about 10 times less downtime. It usually costs much more than 10 times as much."
+                  ]
+                }
+              },
+              "tools": [
+                "Load balancers run health checks and stop sending traffic to a dead server.",
+                "Kubernetes restarts failed containers and moves them to healthy machines.",
+                "Cloud databases can keep a standby in another zone and fail over by themselves."
+              ]
+            }
+          },
+          {
+            "name": "Reliability",
+            "what": "Is the work right? Retry with and without a key.",
+            "scene": {
+              "kind": "promise-wait",
+              "topic": "reliability",
+              "heading": "Reliability",
+              "choices": [
+                {
+                  "id": "net",
+                  "label": "The network",
+                  "options": [
+                    [
+                      "normal",
+                      "Works"
+                    ],
+                    [
+                      "lost",
+                      "Reply is lost"
+                    ]
+                  ],
+                  "start": "lost"
+                },
+                {
+                  "id": "key",
+                  "label": "Retry",
+                  "options": [
+                    [
+                      "none",
+                      "No idempotency key"
+                    ],
+                    [
+                      "key",
+                      "With idempotency key"
+                    ]
+                  ],
+                  "start": "none",
+                  "off": {
+                    "id": "net",
+                    "is": "normal"
+                  }
+                }
+              ],
+              "say": {
+                "tap": {
+                  "title": "Tap Pay",
+                  "text": "Order Service asks Payment Service to charge ₹300. The receipt is still empty."
+                },
+                "charge": {
+                  "title": "Charged once",
+                  "text": "Payment Service charges the card ₹300. The receipt shows one charge."
+                },
+                "answer": {
+                  "title": "Paid, and told",
+                  "text": "The answer “paid” comes back. One try, one charge."
+                },
+                "lost": {
+                  "title": "The reply is lost",
+                  "text": "Payment Service did charge the card. The network dropped the answer. Order Service does not know if it worked."
+                },
+                "retry": {
+                  "title": "Order Service retries",
+                  "text": "Trying again after a lost answer is sensible. It sends the same charge again."
+                },
+                "twice": {
+                  "title": "Charged twice",
+                  "text": "Without a key, Payment Service cannot tell this is a repeat. It charges the card again."
+                },
+                "ignored": {
+                  "title": "Second charge ignored",
+                  "text": "The retry carries the same idempotency key. Payment Service remembers it and sends back the first result."
+                }
+              },
+              "out": {
+                "normal": {
+                  "title": "All went well this time",
+                  "sees": "Order placed, charged ₹300",
+                  "cost": "Nothing now, but networks do fail",
+                  "why": [
+                    "Nothing broke here. Choose “Reply is lost” to see the real problem."
+                  ]
+                },
+                "twice": {
+                  "title": "Up and fast, but wrong",
+                  "sees": "Order placed, charged ₹600",
+                  "cost": "Retries with an idempotency key",
+                  "why": [
+                    "Every part was up. The work was still wrong. That is a reliability failure.",
+                    "A refund fixes one customer. A key stops it for everyone."
+                  ]
+                },
+                "once": {
+                  "title": "Safe to retry",
+                  "sees": "Order placed, charged ₹300",
+                  "cost": "A stored key for each charge and a little more code",
+                  "why": [
+                    "A key is one unique id for one intent. Same key, same result.",
+                    "A retry is only safe when the work can be repeated safely."
+                  ]
+                }
+              },
+              "tools": [
+                "Payment APIs such as Stripe accept an Idempotency-Key header on a charge.",
+                "Message queues deliver at least once, so consumers must be able to handle a repeat.",
+                "Retries wait a little longer each time, so they do not flood a struggling service."
+              ]
+            }
+          },
+          {
+            "name": "Durability",
+            "what": "Is the data there? Lose a disk or a zone.",
+            "scene": {
+              "kind": "promise-wait",
+              "topic": "durability",
+              "heading": "Durability",
+              "choices": [
+                {
+                  "id": "copies",
+                  "label": "Copies of the order history",
+                  "options": [
+                    [
+                      "1",
+                      "1 copy"
+                    ],
+                    [
+                      "3",
+                      "3 copies, 3 zones"
+                    ]
+                  ],
+                  "start": "1"
+                },
+                {
+                  "id": "fail",
+                  "label": "What fails",
+                  "options": [
+                    [
+                      "disk",
+                      "One disk"
+                    ],
+                    [
+                      "zone",
+                      "A whole zone"
+                    ],
+                    [
+                      "delete",
+                      "A wrong delete"
+                    ]
+                  ],
+                  "start": "disk"
+                }
+              ],
+              "say": {
+                "saved1": {
+                  "title": "One copy saved",
+                  "text": "The order history is saved on one disk in Zone A. That is the only copy."
+                },
+                "saved3": {
+                  "title": "Three copies saved",
+                  "text": "Each write is saved in three zones. Zones have separate power and network."
+                },
+                "break-disk": {
+                  "title": "A disk dies",
+                  "text": "The disk in Zone A fails. The copy on it is gone."
+                },
+                "break-zone": {
+                  "title": "A zone fails",
+                  "text": "Zone A loses power. Every copy in it is out."
+                },
+                "break-delete": {
+                  "title": "A wrong delete",
+                  "text": "Someone runs a bad delete. The system copies it to every copy, as it is built to do."
+                },
+                "read-1-disk": {
+                  "title": "Read the history",
+                  "text": "There is no other copy. The order history is gone for good."
+                },
+                "read-1-zone": {
+                  "title": "Read the history",
+                  "text": "There is no other copy. The order history is gone until the zone is back, and the disk may be lost."
+                },
+                "read-1-delete": {
+                  "title": "Read the history",
+                  "text": "The only copy was deleted. Only a separate backup could bring it back."
+                },
+                "read-3-disk": {
+                  "title": "Read the history",
+                  "text": "Zone B still has a copy and answers. Nothing is lost."
+                },
+                "read-3-zone": {
+                  "title": "Read the history",
+                  "text": "Zone B still has a copy and answers. Nothing is lost."
+                },
+                "read-3-delete": {
+                  "title": "Read the history",
+                  "text": "All three copies were deleted. Replication is not a backup. Only a separate backup or versioning could bring it back."
+                },
+                "rebuild": {
+                  "title": "Rebuild the copy",
+                  "text": "The service copies the data from Zone B onto new hardware. Back to three copies before a second failure."
+                }
+              },
+              "out": {
+                "1-disk": {
+                  "title": "One copy: lost",
+                  "sees": "",
+                  "cost": "Cheapest: one copy, no safety",
+                  "why": [
+                    "The service can run perfectly. The data is still gone."
+                  ]
+                },
+                "1-zone": {
+                  "title": "One copy: lost",
+                  "sees": "",
+                  "cost": "Cheapest: one copy, no safety",
+                  "why": [
+                    "A whole zone is a bigger failure than a disk. One copy cannot survive either."
+                  ]
+                },
+                "1-delete": {
+                  "title": "One copy: deleted",
+                  "sees": "",
+                  "cost": "A separate backup, kept apart from the data",
+                  "why": [
+                    "With one copy, a wrong delete has no way back."
+                  ]
+                },
+                "3-disk": {
+                  "title": "Three copies: safe",
+                  "sees": "",
+                  "cost": "3 times the storage, and 3 writes for each save",
+                  "why": [
+                    "Spread copies across zones so one failure hits one copy."
+                  ]
+                },
+                "3-zone": {
+                  "title": "Three copies: safe",
+                  "sees": "",
+                  "cost": "3 times the storage, and 3 writes for each save",
+                  "why": [
+                    "Zones have separate power and networks. That is why the copies sit in different zones."
+                  ]
+                },
+                "3-delete": {
+                  "title": "Three copies: still deleted",
+                  "sees": "",
+                  "cost": "A separate backup or versioning, kept apart",
+                  "why": [
+                    "Copies protect against hardware loss, not against a mistake. Replication is not a backup."
+                  ]
+                }
+              },
+              "tools": [
+                "Amazon S3 stores each object in several places and quotes 11 nines of durability.",
+                "Database replicas in other zones keep copies of the same data.",
+                "Backups and versioning, such as S3 versioning or point-in-time recovery, protect against a bad delete."
+              ]
+            }
+          }
+        ],
+        "infographic": {
+          "domain": "system-design",
+          "slug": "availability-reliability-durability",
+          "title": "Availability, Reliability & Durability",
+          "panels": [
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "AVAILABILITY IN TWO LISTS",
+              "title": "Availability: is it up?",
+              "lead": "Order Service must answer. Tap any chip.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What availability covers",
+                  "sub": "The job it protects.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"ask, server, answer\"><rect x=\"4\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"52\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">ask</text><path d=\"M103 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"167\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">server</text><path d=\"M218 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"282\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">answer</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Answers requests",
+                      "tip": "Order Service takes the order when the customer taps Place order."
+                    },
+                    {
+                      "label": "Notices a failure",
+                      "tip": "A health check sees that a server stopped answering."
+                    },
+                    {
+                      "label": "Takes over",
+                      "tip": "A standby server starts answering in its place."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well, and what it costs",
+                  "sub": "The number you aim for, and the price.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"nines, downtime\"><rect x=\"4\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"52\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">nines</text><path d=\"M103 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"167\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">downtime</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Counted in nines",
+                      "tip": "99.9% uptime allows 8.76 hours of downtime in a year."
+                    },
+                    {
+                      "label": "Each nine is 10x less",
+                      "tip": "99.99% allows about 52.6 minutes. 99.999% allows about 5.26 minutes."
+                    },
+                    {
+                      "label": "Costs extra servers",
+                      "tip": "Each extra nine usually costs much more than 10 times as much."
+                    },
+                    {
+                      "label": "Up is not right",
+                      "tip": "A service can be up and still give wrong answers."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "pink",
+              "kicker": "RELIABILITY IN TWO LISTS",
+              "title": "Reliability: is the work right?",
+              "lead": "Payment Service must charge once.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What reliability covers",
+                  "sub": "The job it protects.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"request, work, result\"><rect x=\"4\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"52\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">request</text><path d=\"M103 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"167\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">work</text><path d=\"M218 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"282\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">result</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Does the job right",
+                      "tip": "The card is charged the right amount, once."
+                    },
+                    {
+                      "label": "Repeats safely",
+                      "tip": "A retry or a repeated message gives the same result."
+                    },
+                    {
+                      "label": "Handles bad input",
+                      "tip": "A strange order does not crash the service."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well, and what it costs",
+                  "sub": "The number you aim for, and the price.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"rarely, wrong\"><rect x=\"4\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"52\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">rarely</text><path d=\"M103 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"167\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">wrong</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Failure rate",
+                      "tip": "How often it fails or gives a wrong result. MTBF (Mean Time Between Failures) is the average uptime between failures."
+                    },
+                    {
+                      "label": "Wrong can hide",
+                      "tip": "The page loads, but the number is wrong. Nobody sees it at once."
+                    },
+                    {
+                      "label": "Costs care",
+                      "tip": "Testing, safe releases, retries and an idempotency key."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "DURABILITY IN TWO LISTS",
+              "title": "Durability: is the data still there?",
+              "lead": "Orders Database must keep the order history.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What durability covers",
+                  "sub": "The job it protects.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"write, copies, keep\"><rect x=\"4\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"52\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">write</text><path d=\"M103 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"167\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">copies</text><path d=\"M218 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"282\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">keep</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Stores the data",
+                      "tip": "Each write is saved before it counts as done."
+                    },
+                    {
+                      "label": "Keeps copies",
+                      "tip": "Copies sit in different zones, so one failure hits one copy."
+                    },
+                    {
+                      "label": "Rebuilds a lost copy",
+                      "tip": "The service copies the data from a survivor onto new hardware."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well, and what it costs",
+                  "sub": "The number you aim for, and the price.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"nines, lost\"><rect x=\"4\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"52\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">nines</text><path d=\"M103 34h10m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"96\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"167\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">lost</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Eleven nines",
+                      "tip": "A design target: about 1 object in 10 million lost every 10,000 years."
+                    },
+                    {
+                      "label": "Costs more storage",
+                      "tip": "Three copies use three times the space."
+                    },
+                    {
+                      "label": "Not a backup",
+                      "tip": "A wrong delete is copied to every copy. Add backups and versioning."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "when",
+              "tint": "pink",
+              "kicker": "WHEN TO USE, WHEN NOT",
+              "title": "Which one, where?",
+              "columns": [
+                {
+                  "title": "Use it",
+                  "tint": "blue",
+                  "items": [
+                    {
+                      "place": "Checkout API at a sale",
+                      "pick": "Availability",
+                      "why": "Every minute down loses orders."
+                    },
+                    {
+                      "place": "Payments and totals",
+                      "pick": "Reliability",
+                      "why": "A wrong charge hurts more than a slow one."
+                    },
+                    {
+                      "place": "Bank ledger, photo archive",
+                      "pick": "Durability",
+                      "why": "A lost record cannot be made again."
+                    },
+                    {
+                      "place": "Search box",
+                      "pick": "Availability",
+                      "why": "Slightly stale is fine. Down is not."
+                    }
+                  ]
+                },
+                {
+                  "title": "Do not, or not enough",
+                  "tint": "pink",
+                  "items": [
+                    {
+                      "place": "A site that is up",
+                      "pick": "Not enough alone",
+                      "why": "It can still return wrong results."
+                    },
+                    {
+                      "place": "Three copies of the data",
+                      "pick": "Not a backup",
+                      "why": "A wrong delete reaches every copy."
+                    },
+                    {
+                      "place": "A retry on a payment",
+                      "pick": "Not enough alone",
+                      "why": "Add an idempotency key so it happens once."
+                    },
+                    {
+                      "place": "Five nines for everything",
+                      "pick": "Too costly",
+                      "why": "Pick the target from what an hour down costs."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "learned": 1
+    },
+    {
+      "show": [
+        "user",
+        "app",
+        "db"
+      ],
+      "metrics": {},
+      "short": "Three words",
+      "tag": "PROBLEM",
+      "title": "Up, right, safe: three different failures",
+      "state": {
+        "app": "ok",
+        "db": "ok"
+      },
+      "flows": [
+        {
+          "from": "user",
+          "to": "app",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.4
+        },
+        {
+          "from": "app",
+          "to": "db",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.5
+        }
+      ],
+      "focus": [
+        {
+          "id": "down",
+          "label": "Not available",
+          "view": {
+            "state": {
+              "app": "down",
+              "db": "ok"
+            },
+            "flows": [
+              {
+                "from": "user",
+                "to": "app",
+                "kind": "fail",
+                "count": 2,
+                "speed": 0.3,
+                "label": "no response",
+                "labelIcon": "warn"
+              }
+            ],
+            "badges": {
+              "app": {
+                "text": "down",
+                "tone": "bad",
+                "icon": "warn"
+              },
+              "db": {
+                "text": "data intact",
+                "tone": "good",
+                "icon": "db"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"bad\">Availability Failure</span> The app server is offline, so nobody can use it right now—even though every record in the database is completely intact.<div class=\"rp-flow\"><code>User → App (down)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">No response · Data still safe</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What broke</small><b>Availability</b> asks one simple question: <i>is it up and answering right now?</i> Here the doors are locked, so availability failed while durability held.</div>"
+        },
+        {
+          "id": "wrong",
+          "label": "Not reliable",
+          "view": {
+            "state": {
+              "app": "ok",
+              "db": "ok"
+            },
+            "flows": [
+              {
+                "from": "user",
+                "to": "app",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "app",
+                "to": "user",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.4,
+                "label": "wrong total",
+                "labelIcon": "warn"
+              }
+            ],
+            "badges": {
+              "app": {
+                "text": "up, but wrong",
+                "tone": "warn",
+                "icon": "warn"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Reliability Failure</span> The app answers every request quickly, so uptime looks like 100%—yet the order total is wrong.<div class=\"rp-flow\"><code>User → App (up)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Fast reply, wrong total</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Why this failure hides</small><b>Reliability</b> asks: <i>does it do the right work accurately over time?</i> Being up and fast is useless if the bill is wrong or a payment charges twice.</div>"
+        },
+        {
+          "id": "lost",
+          "label": "Not durable",
+          "view": {
+            "state": {
+              "app": "ok",
+              "db": "down"
+            },
+            "flows": [
+              {
+                "from": "user",
+                "to": "app",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "app",
+                "to": "db",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.4
+              }
+            ],
+            "badges": {
+              "app": {
+                "text": "up and fast",
+                "tone": "good",
+                "icon": "heart"
+              },
+              "db": {
+                "text": "data lost",
+                "tone": "bad",
+                "icon": "warn"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"bad\">Durability Failure</span> The app server runs smoothly, but the stored database records are gone.<div class=\"rp-flow\"><code>App (up) → Data store (lost)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Saved records vanished</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>What broke</small><b>Durability</b> asks: <i>is my saved data still there?</i> Once written data vanishes, even a fast, healthy app cannot bring it back.</div>"
+        }
+      ],
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Up vs Right vs Safe</span> Beginners often say “reliable” for everything. Engineers split that into three separate promises: <b>availability</b> (is it up now?), <b>reliability</b> (does it give correct results over time?), and <b>durability</b> (is saved data still there?).",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A restaurant kitchen. <b>Availability</b> is the doors being open. <b>Reliability</b> is getting the exact dish you ordered without mistakes. <b>Durability</b> is the recipe book staying safe even if a stove breaks.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Tap all 3 states on the diagram</small>Switch between <b>Not available</b>, <b>Not reliable</b>, and <b>Not durable</b> to see how the exact same system can fail one promise while passing the other two.</div>"
+      ],
+      "note": {
+        "type": "tip",
+        "title": "ONE LINE EACH",
+        "text": "Availability: up now. Reliability: correct over time. Durability: data still there. A system can fail one and pass the other two."
+      },
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Compare",
+      "tag": "TECHNIQUE",
+      "title": "Same system, three different questions",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Side-by-Side Map</span> Interviewers often ask about one of these three words to check whether you mix them up. Walk through the five rows to lock in the question, metric, failure symptom, fix, and real-world example for each.",
+        "<div class=\"rp-flow\"><code>Question → Metric</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Failure look → Engineering fix</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Three different report cards for the same student: <b>showing up to class</b> (Availability), <b>getting exam answers right</b> (Reliability), and <b>never losing your notebook</b> (Durability).</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Press Next row by row</small>Notice how <b>HA (High Availability)</b> keeps the doors open, testing and safe releases keep results accurate, and multi-zone copies plus backups keep data alive.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Availability vs reliability vs durability",
+        "compare": {
+          "rows": [
+            "Question",
+            "Measured as",
+            "Failure looks like",
+            "Improved by",
+            "Example"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "Three different questions about the same system. An interviewer who asks for one is not asking for the others.",
+            "Availability is a percentage of time (or of requests) that work: the nines. Reliability is how rarely it fails or gives wrong results, tracked with MTBF (Mean Time Between Failures). Durability is the chance a stored object is not lost.",
+            "Unavailable is visible at once. Unreliable can hide: the page loads but the number is wrong. Lost data is only noticed when someone asks for it.",
+            "Availability: redundancy and fast recovery. Reliability: testing, safe releases, retries. Durability: copies in other zones, plus backups.",
+            "One system can be strong in one and weak in another: an object store may be unreachable for minutes yet lose nothing."
+          ],
+          "summary": {
+            "title": "In short: what to say in an interview",
+            "points": [
+              "<b>Availability</b>: is it up now? Measured in nines.",
+              "<b>Reliability</b>: does it stay correct over time?",
+              "<b>Durability</b>: is stored data still there years later?"
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "a",
+            "label": "Availability"
+          },
+          {
+            "id": "r",
+            "label": "Reliability"
+          },
+          {
+            "id": "d",
+            "label": "Durability"
+          }
+        ],
+        "cards": [
+          {
+            "id": "a1",
+            "text": "Can I use it right now?",
+            "col": "a"
+          },
+          {
+            "id": "a2",
+            "text": "Uptime %: the nines",
+            "col": "a"
+          },
+          {
+            "id": "a3",
+            "text": "Timeouts, 503s, a down site",
+            "col": "a",
+            "tone": "bad"
+          },
+          {
+            "id": "a4",
+            "text": "Redundancy, fast recovery",
+            "col": "a",
+            "tone": "good"
+          },
+          {
+            "id": "a5",
+            "text": "Checkout API at peak",
+            "col": "a"
+          },
+          {
+            "id": "r1",
+            "text": "Is it correct over time?",
+            "col": "r"
+          },
+          {
+            "id": "r2",
+            "text": "Failure rate, MTBF",
+            "col": "r"
+          },
+          {
+            "id": "r3",
+            "text": "Wrong totals, crashes, flaky errors",
+            "col": "r",
+            "tone": "bad"
+          },
+          {
+            "id": "r4",
+            "text": "Testing, safe releases, retries",
+            "col": "r",
+            "tone": "good"
+          },
+          {
+            "id": "r5",
+            "text": "An order total that is always right",
+            "col": "r"
+          },
+          {
+            "id": "d1",
+            "text": "Is my data still there?",
+            "col": "d"
+          },
+          {
+            "id": "d2",
+            "text": "Chance an object is lost",
+            "col": "d"
+          },
+          {
+            "id": "d3",
+            "text": "Missing or corrupted data",
+            "col": "d",
+            "tone": "bad"
+          },
+          {
+            "id": "d4",
+            "text": "Copies in other zones, backups",
+            "col": "d",
+            "tone": "good"
+          },
+          {
+            "id": "d5",
+            "text": "A photo archive",
+            "col": "d"
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "THEY CAN DISAGREE",
+        "text": "Up and wrong, down and safe, up and losing data. Name the one you mean before you pick a design."
+      },
+      "learned": 1
+    },
+    {
+      "show": [
+        "user",
+        "app"
+      ],
+      "metrics": {
+        "avail": [
+          "99.9%",
+          "good"
+        ],
+        "year": [
+          "8.76 h"
+        ],
+        "month": [
+          "43.8 min"
+        ]
+      },
+      "short": "Nines",
+      "tag": "TECHNIQUE",
+      "title": "Nines to minutes of downtime",
+      "state": {
+        "app": "ok"
+      },
+      "captions": {
+        "app": "99.9% available"
+      },
+      "flows": [
+        {
+          "from": "user",
+          "to": "app",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.4
+        }
+      ],
+      "badges": {
+        "app": {
+          "text": "8.76 h down / year",
+          "tone": "good",
+          "icon": "clock"
+        }
+      },
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Counting in Nines</span> <b>Availability</b> = uptime ÷ (uptime + downtime), quoted in “nines.” <b>99.9%</b> sounds almost perfect, yet in a 365-day year it still allows <b>8.76 hours</b> of downtime.",
+        "<div class=\"rp-flow\"><code>99.9% → 8.76 hours/yr</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">99.99% → 52.6 minutes/yr</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A store's allowed closed time per year. Slide the target on the left: <b>99%</b> is <b>3.65 days</b>, <b>99.9%</b> is <b>8.76 hours</b>, <b>99.99%</b> is <b>52.6 minutes</b>, and <b>99.999%</b> is <b>5.26 minutes</b>.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Why not chase five nines everywhere?</small><b>Each extra nine is 10x less downtime</b>, yet usually costs far more than 10x in extra servers, multi-region setups, and engineering effort. Pick your target from what an hour of downtime actually costs the business.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>SLI, SLO, and SLA in plain English</small>Teams measure an <b>SLI (Service Level Indicator)</b> like percent of successful requests, set an internal goal called an <b>SLO (Service Level Objective)</b> such as 99.99%, and sign a customer contract called an <b>SLA (Service Level Agreement)</b> with credits if they miss it.</div>"
+      ],
+      "note": {
+        "type": "warn",
+        "title": "WHAT COUNTS AS DOWN",
+        "text": "Planned maintenance counts unless the SLA (Service Level Agreement) excludes it. Global teams often count failed requests as their SLI (Service Level Indicator) and turn this target into an SLO (Service Level Objective)."
+      },
+      "changed": [
+        "365-day year",
+        "Per month = a year ÷ 12",
+        "Illustrative targets, not a promise from any provider"
+      ],
+      "config": {
+        "set": {
+          "mode": "single",
+          "target": 99.9,
+          "part": 99.9,
+          "count": 1,
+          "shared": false
+        },
+        "hide": [
+          "mode",
+          "part",
+          "count",
+          "shared"
+        ],
+        "try": {
+          "control": "target",
+          "text": "Go from 99% to 99.999% and watch the downtime shrink 10x each time."
+        }
+      },
+      "learned": 2
+    },
+    {
+      "show": [
+        "user",
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "metrics": {
+        "avail": [
+          "99.7%",
+          "warn"
+        ],
+        "year": [
+          "26.3 h"
+        ],
+        "month": [
+          "2.19 h"
+        ]
+      },
+      "short": "Series, parallel",
+      "tag": "TECHNIQUE",
+      "title": "Combine parts: series and parallel",
+      "state": {
+        "s1": "ok",
+        "s2": "ok",
+        "s3": "ok"
+      },
+      "captions": {
+        "s1": "each 99.9%"
+      },
+      "flows": [
+        {
+          "from": "user",
+          "to": "s1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.4
+        },
+        {
+          "from": "s1",
+          "to": "s2",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4
+        },
+        {
+          "from": "s2",
+          "to": "s3",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4
+        }
+      ],
+      "badges": {
+        "s3": {
+          "text": "chain 99.7%",
+          "tone": "warn",
+          "icon": "gauge"
+        }
+      },
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Series vs Parallel Math</span> Real apps chain services together and run spare copies side by side. How you wire parts changes total availability dramatically.",
+        "<div class=\"rp-flow\"><code>Series: 0.999 × 0.999 × 0.999</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">99.7% (~26.3 h/yr down)</code></div>",
+        "<div class=\"rp-flow\"><code>Parallel: 1 − (0.01 × 0.01)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">99.99% (~52.6 min/yr down)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Airport checkpoints vs. grocery checkout lanes. <b>In series</b> (ID check, bag scan, boarding gate), every part must work—so availabilities multiply and a chain is weaker than its weakest link. <b>In parallel</b> (two lanes side by side), any one part is enough, so failure chances multiply: two 99% parts are both down only 1% × 1% = 0.01% of the time (<b>99.99%</b>).</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for the shared SPOF (Single Point of Failure)</small>Parallel math assumes parts fail <b>independently</b>. Switch to parallel, set 2 parts at 99%, then toggle on the single load balancer: one shared 99.9% balancer is a <b>SPOF (Single Point of Failure)</b> that <b>caps the pool</b> near 99.9%, no matter how many servers sit behind it. Real <b>HA (High Availability)</b> removes every single point of failure.</div>"
+      ],
+      "note": {
+        "type": "tip",
+        "title": "INTERVIEW: A CALLS B AND C",
+        "text": "All three at 99.9% in series is about 99.7%. Adding a second copy of B in parallel lifts B to 99.9999%, so the chain reaches about 99.8%. Where to place redundancy is the next lesson."
+      },
+      "changed": [
+        "Parts assumed to fail independently",
+        "Illustrative availabilities"
+      ],
+      "config": {
+        "set": {
+          "mode": "serial",
+          "target": 99.9,
+          "part": 99.9,
+          "count": 3,
+          "shared": false
+        },
+        "hide": [
+          "target"
+        ],
+        "try": {
+          "control": "mode",
+          "text": "Try series with 3 parts, then parallel with 2 parts at 99%. Then count the load balancer."
+        }
+      },
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "MTBF, MTTR",
+      "tag": "TECHNIQUE",
+      "title": "Fail less, or recover faster?",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Two Levers for Uptime</span> Two clocks govern availability: <b>MTBF (Mean Time Between Failures)</b>—how long a service runs before breaking—and <b>MTTR (Mean Time To Recovery)</b>—how long it takes to notice, fix, and restore it.",
+        "<div class=\"rp-flow\"><code>Availability = MTBF ÷ (MTBF + MTTR)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">720 ÷ 720.1 = 99.99%</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A flat tire on a highway trip. Engineering an indestructible tire (10x higher MTBF) costs a fortune. Keeping a spare tire and fast jack in the trunk so you swap it in <b>6 minutes</b> instead of <b>1 hour</b> (10x lower MTTR) gets you moving again for far less effort.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>Why shrinking MTTR wins first</small>Step through the year on the left. Failing monthly with 1-hour repairs gives <b>99.86%</b> (~12 hours down). Cutting recovery to 6 minutes jumps to <b>99.99%</b> (~1.2 hours down)—the same gain as making failures 10x rarer. Fast health checks, alerts, and automatic failover also keep your <b>RTO (Recovery Time Objective)</b> low.</div>"
+      ],
+      "sim": {
+        "v": 1,
+        "kind": "trace",
+        "title": "One year, month by month: failures and repairs (illustrative)",
+        "tapeLabel": "Jan to Dec: ✕ = a failure, with how long the repair took",
+        "pace": 3.4,
+        "tapeWide": true,
+        "vars": [
+          {
+            "id": "mtbf",
+            "label": "MTBF (Mean Time Between Failures)"
+          },
+          {
+            "id": "mttr",
+            "label": "MTTR (Mean Time To Recovery)"
+          },
+          {
+            "id": "avail",
+            "label": "MTBF ÷ (MTBF + MTTR)"
+          },
+          {
+            "id": "down",
+            "label": "Downtime in the year"
+          }
+        ],
+        "frames": [
+          {
+            "vars": {
+              "mtbf": "720 h",
+              "mttr": "—",
+              "avail": "—",
+              "down": "—"
+            },
+            "tape": [
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ],
+            "hot": "mtbf",
+            "note": "A service runs about <b>720 hours</b> (30 days) between failures. That average uptime is <b>MTBF (Mean Time Between Failures)</b>—about one failure a month."
+          },
+          {
+            "vars": {
+              "mtbf": "720 h",
+              "mttr": "1 h",
+              "avail": "—",
+              "down": "—"
+            },
+            "tape": [
+              "✕1h",
+              "✕1h",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ],
+            "tapeHot": 1,
+            "hot": "mttr",
+            "note": "Each failure takes about <b>1 hour</b> to detect, fix, and recover. That average is <b>MTTR (Mean Time To Recovery)</b>. Down for 1 hour, up for 719."
+          },
+          {
+            "vars": {
+              "mtbf": "720 h",
+              "mttr": "1 h",
+              "avail": "720 ÷ 721 = 99.86%",
+              "down": "about 12 h"
+            },
+            "tape": [
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h",
+              "✕1h"
+            ],
+            "hot": "avail",
+            "tone": "warn",
+            "note": "Twelve failures of 1 hour is <b>about 12 hours</b> down in the year. Uptime ÷ (uptime + downtime) = 720 ÷ 721 = <b>99.86%</b>. That is not even three nines."
+          },
+          {
+            "vars": {
+              "mtbf": "720 h",
+              "mttr": "6 min",
+              "avail": "720 ÷ 720.1 = 99.99%",
+              "down": "about 1.2 h"
+            },
+            "tape": [
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m"
+            ],
+            "tapeHot": 11,
+            "hot": "mttr",
+            "tone": "good",
+            "note": "Now the failures still happen, but each one is fixed in <b>6 minutes</b> (0.1 h). 720 ÷ 720.1 = <b>99.99%</b>, about 1.2 hours down in the year. Ten times faster recovery gave about one more nine."
+          },
+          {
+            "vars": {
+              "mtbf": "7,200 h",
+              "mttr": "1 h",
+              "avail": "7,200 ÷ 7,201 = 99.99%",
+              "down": "about 1.2 h"
+            },
+            "tape": [
+              "",
+              "",
+              "",
+              "",
+              "",
+              "✕1h",
+              "",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ],
+            "tapeHot": 5,
+            "hot": "mtbf",
+            "tone": "good",
+            "note": "The other way to the same number: make failures <b>10 times rarer</b> (MTBF 7,200 h) and keep 1 hour repairs. Same 99.99%. But rarer failures mean better hardware and far more testing, which costs much more."
+          },
+          {
+            "vars": {
+              "mtbf": "720 h",
+              "mttr": "6 min",
+              "avail": "720 ÷ 720.1 = 99.99%",
+              "down": "about 1.2 h"
+            },
+            "tape": [
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m",
+              "✕6m"
+            ],
+            "hot": "mttr",
+            "tone": "good",
+            "note": "So lower the MTTR first. Two levers: <b>detect fast</b> (health checks and alerts instead of a customer's email) and <b>recover automatically</b> (restart, failover to a spare, roll back the release)."
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "THE CHEAP LEVER",
+        "text": "Cut MTTR (Mean Time To Recovery) tenfold and you gain about one nine. Fast detection (health checks, alerts) and automatic recovery (restart, failover, rollback) are the levers."
+      },
+      "learned": 4
+    },
+    {
+      "show": [
+        "svc",
+        "za",
+        "zb",
+        "zc",
+        "ra",
+        "rb",
+        "rc",
+        "bk"
+      ],
+      "metrics": {
+        "avail": [
+          "99.99%",
+          "good"
+        ],
+        "year": [
+          "52.6 min"
+        ],
+        "month": [
+          "4.38 min"
+        ],
+        "durab": [
+          "11 nines",
+          "good"
+        ]
+      },
+      "short": "Durability",
+      "tag": "TECHNIQUE",
+      "title": "Durability: copies in different zones",
+      "state": {
+        "svc": "ok",
+        "ra": "ok",
+        "rb": "ok",
+        "rc": "ok",
+        "bk": "ok"
+      },
+      "focus": [
+        {
+          "id": "write",
+          "label": "A write",
+          "view": {
+            "flows": [
+              {
+                "from": "svc",
+                "to": "ra",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "svc",
+                "to": "rb",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "svc",
+                "to": "rc",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              }
+            ],
+            "badges": {
+              "svc": {
+                "text": "saved in 3 zones",
+                "tone": "good",
+                "icon": "layers"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">1 · Multi-Zone Write</span> Each write is saved in three separate zones before it counts as done.<div class=\"rp-flow\"><code>Write → Zone A + Zone B + Zone C</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Ack after 3 copies save</code></div><div class=\"rp-card\" data-kind=\"why\"><small>Why separate zones?</small>Zones have independent power, cooling, and networks—so a broken disk or building outage only ever hits one copy.</div>"
+        },
+        {
+          "id": "lose",
+          "label": "Lose a copy",
+          "view": {
+            "state": {
+              "rb": "down"
+            },
+            "flows": [
+              {
+                "from": "ra",
+                "to": "svc",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.45,
+                "label": "read still works",
+                "labelIcon": "heart"
+              }
+            ],
+            "badges": {
+              "rb": {
+                "text": "copy lost",
+                "tone": "bad",
+                "icon": "warn"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">2 · Copy Lost</span> A disk, server, or entire zone fails and one copy disappears.<div class=\"rp-flow\"><code>Zone B fails</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zone A & C keep serving reads</code></div><div class=\"rp-card\" data-kind=\"good\"><small>Zero data lost</small>The two surviving copies still answer every read. Hardware breaks all the time at scale, and users never feel it.</div>"
+        },
+        {
+          "id": "rebuild",
+          "label": "Rebuild",
+          "view": {
+            "state": {
+              "rb": "ghost"
+            },
+            "flows": [
+              {
+                "from": "ra",
+                "to": "rb",
+                "kind": "heavy",
+                "count": 1,
+                "speed": 0.4,
+                "label": "copy again",
+                "labelIcon": "rotate"
+              }
+            ],
+            "badges": {
+              "rb": {
+                "text": "new copy",
+                "tone": "warn",
+                "icon": "clock"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">3 · Auto-Rebuild</span> The storage service quietly copies data from a healthy survivor onto a fresh disk.<div class=\"rp-flow\"><code>Survivor copy → New hardware</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Back to 3 copies automatically</code></div><div class=\"rp-card\" data-kind=\"why\"><small>Beat the next failure</small>Rebuilding fast gets you back to three copies long before a second simultaneous failure is likely—nobody even noticed.</div>"
+        },
+        {
+          "id": "unreach",
+          "label": "Durable, not available",
+          "view": {
+            "state": {
+              "svc": "down"
+            },
+            "badges": {
+              "svc": {
+                "text": "unreachable for 10 min",
+                "tone": "bad",
+                "icon": "warn"
+              },
+              "rb": {
+                "text": "data safe: 11 nines",
+                "tone": "good",
+                "icon": "heart"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">4 · Durable ≠ Available</span> The front door is down for ten minutes, yet every saved byte is completely safe on disk.<div class=\"rp-flow\"><code>Front door down 10 min</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Data still safe (11 nines)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Two numbers for two things</small>A cloud object store can be <b>99.99% available</b> and <b>11 nines durable</b> at the same time—temporarily unreachable does not mean lost.</div>"
+        },
+        {
+          "id": "delete",
+          "label": "A bad delete",
+          "view": {
+            "state": {
+              "ra": "down",
+              "rb": "down",
+              "rc": "down"
+            },
+            "flows": [
+              {
+                "from": "svc",
+                "to": "ra",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "svc",
+                "to": "rb",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "svc",
+                "to": "rc",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.4
+              }
+            ],
+            "badges": {
+              "svc": {
+                "text": "delete sent",
+                "tone": "warn",
+                "icon": "warn"
+              },
+              "rb": {
+                "text": "deleted in all 3",
+                "tone": "bad",
+                "icon": "warn"
+              },
+              "bk": {
+                "text": "restore from here",
+                "tone": "good",
+                "icon": "rotate"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"bad\">5 · Bad Delete</span> Replication copies a mistake just as faithfully as good data.<div class=\"rp-flow\"><code>Wrong delete → All 3 zones</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Restore from isolated backup</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Only backups save you from humans</small>A wrong delete or corrupting bug wipes every live copy at once. Only separate backups, versioning, and a tested <b>DR (Disaster Recovery)</b> plan bring it back.</div>"
+        }
+      ],
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">11 Nines Durability</span> <b>Durability</b> comes from keeping copies in 3 separate zones and rebuilding fast when hardware dies. Tap all five buttons above the diagram to walk through every failure mode.",
+        "<div class=\"rp-flow\"><code>11 nines = 99.999999999%</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~1 in 10 million objects every 10,000 years</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping copies of your passport in three different cities instead of three folders on one laptop. If one city has a blackout, the other two copies survive—and you immediately send a fresh copy to a third city.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Design target, RPO, and erasure coding</small><b>Eleven nines</b> (<b>99.999999999%</b>) means about one object lost per <b>10 million objects every 10,000 years</b>—a <b>design target, not a promise</b>. Erasure coding reaches similar durability with less storage space. In <b>DR (Disaster Recovery)</b> planning, pair durability with <b>RPO (Recovery Point Objective)</b>—the maximum recent data you can afford to lose.</div>"
+      ],
+      "note": {
+        "type": "warn",
+        "title": "REPLICATION IS NOT A BACKUP",
+        "text": "Copies protect against hardware loss. A wrong delete or corruption is copied too. Add isolated backups and versioning against human error."
+      },
+      "changed": [
+        "Illustrative example: 99.99% available, 11 nines durable",
+        "3 copies in 3 zones, backups kept separately"
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Sort them",
+      "tag": "TECHNIQUE",
+      "title": "Which word matters here?",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Quick Practice</span> Each card is a real system or failure from an interview. Sort it into the promise that matters most.",
+        "<div class=\"rp-flow\"><code>Up now? → Availability</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Right? → Reliability · Still there? → Durability</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Diagnosing a customer complaint in one question: <b>cannot reach it</b> (Availability), <b>wrong answer or crash</b> (Reliability), or <b>saved data vanished</b> (Durability). Tap a card, then tap its column.</div>"
+      ],
+      "board": {
+        "mode": "sort",
+        "prompt": "Tap a card, then the word it belongs to.",
+        "columns": [
+          {
+            "id": "a",
+            "label": "Availability",
+            "help": "Is it up?",
+            "tone": "good"
+          },
+          {
+            "id": "r",
+            "label": "Reliability",
+            "help": "Is it correct?",
+            "tone": "warn"
+          },
+          {
+            "id": "d",
+            "label": "Durability",
+            "help": "Is it still there?",
+            "tone": "bad"
+          }
+        ],
+        "cards": [
+          {
+            "id": "checkout",
+            "text": "Checkout API at peak sale",
+            "col": "a",
+            "why": "Every minute it is unreachable loses orders. What matters is being up: availability."
+          },
+          {
+            "id": "photos",
+            "text": "Photo archive kept for years",
+            "col": "d",
+            "why": "It can be slow or briefly down. It must never lose a photo: durability."
+          },
+          {
+            "id": "ledger",
+            "text": "Bank ledger: no entry may vanish",
+            "col": "d",
+            "why": "A lost entry cannot be recreated. The stored record must survive: durability."
+          },
+          {
+            "id": "search",
+            "text": "Search box that must always respond",
+            "col": "a",
+            "why": "Users just need an answer from it now. Staleness is tolerable, being down is not: availability."
+          },
+          {
+            "id": "total",
+            "text": "Returns a wrong total",
+            "col": "r",
+            "why": "It is up and fast but incorrect. Behaving correctly is reliability."
+          },
+          {
+            "id": "upload",
+            "text": "Lost the user's upload",
+            "col": "d",
+            "why": "The service ran fine but the stored data is gone: durability."
+          },
+          {
+            "id": "503",
+            "text": "Site shows a 503 page for ten minutes",
+            "col": "a",
+            "why": "The service cannot be used for ten minutes: availability."
+          },
+          {
+            "id": "crash",
+            "text": "Crashes on certain inputs, every week",
+            "col": "r",
+            "why": "It works until a certain input breaks it. Failing repeatedly over time is reliability."
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "ASK THE QUESTION",
+        "text": "Is it up, is it right, is it still there? One question per word."
+      },
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Say it",
+      "tag": "RECAP",
+      "title": "Say it in an interview",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">Interview Blueprint</span> Four crisp sentences answer “what availability would you target and how?” Name a target, convert it to minutes, and give one concrete move for each of the three promises.",
+        "<div class=\"rp-flow\"><code>Target & minutes → HA + low MTTR</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Testing & idempotency → Multi-zone durability</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A 30-second elevator pitch for your architecture: state your <b>SLO (Service Level Objective)</b> in minutes, explain how <b>HA (High Availability)</b> and fast <b>MTTR (Mean Time To Recovery)</b> keep it up, how tests keep it right, and how 3-zone copies plus backups keep data safe.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Tap every card to check yourself</small>Flip cards <b>1–4</b> for the spoken answer, then flip the <b>Recall</b> cards to lock in the nines table, series/parallel math, <b>MTBF (Mean Time Between Failures)</b> vs <b>MTTR (Mean Time To Recovery)</b>, and 11-nines durability.</div>"
+      ],
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each card to turn it over",
+        "cards": [
+          {
+            "id": "s1",
+            "text": "1. Target",
+            "sub": "and downtime",
+            "back": "For checkout I would target 99.99%, about 52 minutes of downtime a year, set by what an hour of outage costs."
+          },
+          {
+            "id": "s2",
+            "text": "2. Availability",
+            "sub": "stay up",
+            "back": "Copies of each part in separate zones, and fast detection and automatic failover so repairs take minutes."
+          },
+          {
+            "id": "s3",
+            "text": "3. Reliability",
+            "sub": "stay correct",
+            "back": "Test and roll out releases gradually with a way back, and watch error rates so up never means wrong."
+          },
+          {
+            "id": "s4",
+            "text": "4. Durability",
+            "sub": "keep the data",
+            "back": "Three copies in different zones, plus backups and versioning for bad deletes."
+          },
+          {
+            "id": "n1",
+            "text": "Recall: nines",
+            "sub": "per year",
+            "back": "99%: 3.65 days · 99.9%: 8.76 h · 99.99%: 52.6 min · 99.999%: 5.26 min. Each nine is 10x less."
+          },
+          {
+            "id": "n2",
+            "text": "Recall: combining",
+            "sub": "series, parallel",
+            "back": "Series multiplies: 3 × 99.9% = 99.7%. Parallel: 1 − (1 − a)ⁿ, so 2 × 99% = 99.99%, if failures are independent."
+          },
+          {
+            "id": "n3",
+            "text": "Recall: MTBF, MTTR",
+            "sub": "the formula",
+            "back": "Availability = MTBF (Mean Time Between Failures) ÷ (MTBF + MTTR (Mean Time To Recovery)). 10x faster recovery gains about one nine."
+          },
+          {
+            "id": "n4",
+            "text": "Recall: eleven nines",
+            "sub": "durability",
+            "back": "99.999999999%: about 1 object in 10 million lost per 10,000 years. A design target, not availability."
+          }
+        ]
+      },
+      "note": {
+        "type": "next",
+        "title": "INTERVIEW CHECKLIST",
+        "text": "Three different words · nines to minutes · series multiplies, parallel redundancy · MTTR (Mean Time To Recovery) before MTBF (Mean Time Between Failures) · replication is not backup."
+      },
+      "learned": 6
+    }
+  ]
+}

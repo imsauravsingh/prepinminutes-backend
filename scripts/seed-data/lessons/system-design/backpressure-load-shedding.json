@@ -1,0 +1,372 @@
+{
+  "slug": "backpressure-load-shedding",
+  "title": "Backpressure, Load Shedding & Graceful Degradation",
+  "subtitle": "What to slow, refuse, or switch off when demand climbs above capacity.",
+  "level": "Intermediate",
+  "minutes": 14,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Tell Bounded Queues, Backpressure, and Load Shedding apart at a glance",
+    "Work the overload math: why 150 requests per second (150/s) into 100/s drops goodput to 0/s at 9 s unless capped at 200",
+    "Use backpressure (bounded buffers, credits, TCP receive window — Transmission Control Protocol, prefetch) for senders you control",
+    "Shed low-priority traffic at the edge with HTTP 503 Retry-After (Service Unavailable), flip kill switches, and serve stale fallbacks",
+    "Break a retry storm (80+80=160 requests per second) and metastable failure with jittered backoff and retry budgets",
+    "Prove checkout goodput stays at 100% with a 1.5× capacity load test"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "3 Pillars",
+      "tag": "PROBLEM",
+      "title": "Three defenses when 150/s hits a 100/s shop",
+      "scene": {
+        "kind": "backpressure-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Overload pillars",
+        "moments": [
+          {
+            "label": "1 · Bounded Queues",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Cap wait before timeout</span><div class=\"rp-flow\"><code>150/s in → 100/s out</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cap 200 → max 2.0 s wait (< 3 s)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>small coffee shop with only 6 waiting chairs</b>. Once the chairs fill up, new people are told right away instead of standing for 20 minutes and walking out before their latte is ready!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>Put a hard size limit on every waiting line (queue). When a flash sale sends <b>150 requests per second (150/s)</b> into a <b>100/s</b> shop with a <b>3 s</b> client timeout, capping the queue at <b>200</b> keeps the longest wait at <b>2.0 s</b> so every served order finishes in time.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why it saves goodput</small><b>Goodput</b> (useful work finished before the caller gives up) stays at <b>100/s</b> instead of collapsing to <b>0/s</b> while servers burn 100% CPU (processor time) on already-abandoned requests.</div>"
+          },
+          {
+            "label": "2 · Backpressure",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Slow senders you control</span><div class=\"rp-flow\"><code>Receiver full</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pause signal → Sender slows (0 loss)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two friends washing dishes — when the drying rack fills up, the dryer says <b>“hold on!”</b> and the washer pauses until there is room. No plates hit the floor!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>The slow receiver signals the fast sender to slow down — using a full buffer that blocks writes, pull/credit grants, or built-in limits like the <b>TCP receive window</b> (Transmission Control Protocol — the network buffer size a receiver advertises so the sender pauses when full).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Where it stops working</small>Only works when <b>you control the sender</b> (your own batch job, microservice, or worker). You cannot tell thousands of anonymous shoppers on the public internet to click slower!</div>"
+          },
+          {
+            "label": "3 · Load Shedding",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Refuse low-value work fast</span><div class=\"rp-flow\"><code>Public spike (150/s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fast 503 on recs → Checkout 100%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>emergency room triage nurse</b> during a busy night — heart attacks go straight in, while minor sprains wait or get redirected so nobody dies in the lobby.</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>When you cannot slow the caller down, your front door (edge) intentionally drops low-priority traffic first — returning a fast <b>503 Retry-After</b> (HTTP “Service Unavailable” with a header telling clients how many seconds to wait before trying again) — or flips a kill switch to degrade non-essential features.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it beats autoscaling in second 1</small>Spinning up new servers takes a minute or more. At <b>150/s</b> into <b>100/s</b>, an uncapped queue blows past the <b>3 s</b> timeout in just <b>6 s</b> — shedding protects checkout right now.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to see how Bounded Queues, Backpressure, and Load Shedding protect a 100/s shop under a 150/s flash sale."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Queue Limits",
+      "tag": "TECHNIQUE",
+      "title": "Why unbounded queues kill goodput — and how to cap & drop",
+      "scene": {
+        "kind": "backpressure-queues",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Overload math & queue policies",
+        "moments": [
+          {
+            "label": "1 · Unbounded Flood",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">100% busy · 0/s goodput!</span><div class=\"rp-flow\"><code>150/s in − 100/s out = +50/s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">At 6 s wait=3.0 s → At 9 s goodput=0/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant that keeps taking orders with no line limit</b> — by minute 9, every burger coming off the grill belongs to a hungry customer who already walked out at minute 3!</div><div class=\"rp-card\" data-kind=\"what\"><small>The exact overload math</small>With <b>150 requests per second (150/s)</b> arriving and <b>100/s</b> served, an unbounded <b>FIFO</b> (First In, First Out — strict line order, oldest first) queue grows by <b>50 every second</b>. At <b>6 s</b>, queue = <b>300</b> and wait hits the <b>3 s</b> timeout. By <b>9 s</b> (queue = <b>450</b>), the request reaching a worker arrived at 6 s and already timed out — workers stay 100% busy, yet <b>goodput drops to 0/s</b>! At <b>10 s</b>, queue = <b>500</b> (<b>5.0 s</b> wait).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why bigger queues hurt</small>A bigger queue does not add capacity — it only converts fast errors into slow timeouts and wasted CPU (processor time).</div>"
+          },
+          {
+            "label": "2 · Bounded (Cap 200)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Fast no beats late yes</span><div class=\"rp-flow\"><code>Cap = 2.0 s × 100/s = 200</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Wait capped 2.0 s · 50/s fast 503 · 100/s goodput</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bouncer with a 200-person counter</b> at the door — everyone inside gets served in <b>2.0 s</b>, and the extra 50 people per second hear “full right now” instantly instead of waiting outside in vain.</div><div class=\"rp-card\" data-kind=\"what\"><small>How to pick the cap</small>Use the rule: <code>cap = wait budget × service rate</code>. To stay safely under the <b>3 s</b> timeout, pick a <b>2.0 s</b> wait budget: <code>2.0 × 100/s = 200</code>. Once full at 4 s, <b>100/s</b> finish in time and <b>50/s</b> get a fast <b>HTTP 503 (Service Unavailable)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trap: cap too big (400)</small>If you set <b>cap = 400</b> instead of 200, a full queue waits <code>400 / 100 = 4.0 s</code> — past the <b>3 s</b> timeout! You still refuse 50/s, yet every accepted request also times out (<b>0/s goodput</b>).</div>"
+          },
+          {
+            "label": "3 · Drop Policies",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Never serve dead work</span><div class=\"rp-flow\"><code>Check deadline on dequeue</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Skip > 3 s expired → Serve live caller</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>barista checking the pickup counter</b> — if the ticket is 20 minutes old and the customer already left, toss the ticket and make the drink for someone still standing there!</div><div class=\"rp-card\" data-kind=\"what\"><small>Two smart ways to drop</small><b>Drop newest (tail drop):</b> simple — when the cap of 200 is full, reject new arrivals immediately with a fast <b>HTTP 503 (Service Unavailable)</b>. <b>Drop oldest / deadline-aware:</b> stamp each request with its <b>3 s</b> deadline and throw away expired items before a worker wastes time on them.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Every single slot of your <b>100/s</b> worker capacity goes to a shopper who is still actually waiting for the response.</div>"
+          },
+          {
+            "label": "4 · LIFO (Fresh First)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Controlled unfairness = high goodput</span><div class=\"rp-flow\"><code>Under overload: serve newest (LIFO)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fresh requests finish in time</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stack of kitchen order tickets</b> — when the kitchen is backed up past 3 seconds, cooking the freshest ticket from the top guarantees someone gets a hot meal while the 2.9 s old ticket at the bottom would have walked out anyway!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why LIFO beats FIFO in overload</small><b>LIFO</b> (Last In, First Out — serving the newest request first) feels unfair in calm weather, but during a spike the oldest request in a <b>FIFO</b> (First In, First Out) line is the closest to timing out. Serving newest first maximizes <b>goodput</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out: starvation</small>Old requests at the bottom of a LIFO stack can wait forever if the spike never ends — pair LIFO with a short <b>cap (200)</b> and <b>deadline expiry</b> so stale items get evicted cleanly.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Overload Math & Bounded Queue Flow",
+        "subtitle": "How capping the queue at 200 turns 0/s wasted work into 100/s goodput.",
+        "chain": [
+          "150/s hits 100/s",
+          "Cap queue at 200",
+          "Drop stale / excess",
+          "Keep goodput 100%"
+        ],
+        "items": [
+          {
+            "badge": "Flood",
+            "label": "150/s hits 100/s service (+50/s)",
+            "detail": "Uncapped FIFO (First In, First Out) hits 3.0 s wait at 6 s and 0/s goodput by 9 s.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Cap",
+            "label": "Cap = wait budget × service rate",
+            "detail": "2.0 s × 100/s = cap of 200 (cap 400 = 4.0 s wait, still fails!).",
+            "tone": "ok"
+          },
+          {
+            "badge": "Drop",
+            "label": "Drop newest (50/s fast HTTP 503 Service Unavailable) or expired",
+            "detail": "Check the 3 s deadline so workers never serve abandoned requests.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Order",
+            "label": "Switch to LIFO (Last In, First Out) under overload",
+            "detail": "Serve fresh requests first to keep goodput at 100/s.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see why an uncapped queue collapses goodput to 0/s at 9 s and how a cap of 200, deadlines, and LIFO keep workers useful."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Backpressure",
+      "tag": "TECHNIQUE",
+      "title": "Slow the sender — and know when you cannot",
+      "scene": {
+        "kind": "backpressure-signal",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Backpressure signals",
+        "moments": [
+          {
+            "label": "1 · Bounded Buffer",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Zero data loss</span><div class=\"rp-flow\"><code>Export writer (100 rows/batch)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Buffer 1,000 full → Write blocks & slows</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>factory conveyor belt with a stopper switch</b> — when 1,000 boxes fill the belt, the belt pauses so the packing machine upstream automatically slows down instead of dumping boxes on the floor.</div><div class=\"rp-card\" data-kind=\"what\"><small>How it works</small>Your order-export writer sends <b>100 rows</b> per batch into a <b>1,000-row</b> bounded buffer. When the buffer fills, the write call simply waits (blocks). The slowdown travels back to the producer automatically — zero rows lost!</div><div class=\"rp-card\" data-kind=\"why\"><small>Trade-off</small>The export job takes longer to finish, which is completely fine for a nightly batch — and it never starves the live checkout store.</div>"
+          },
+          {
+            "label": "2 · Pull / Credits",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Consumer sets the pace</span><div class=\"rp-flow\"><code>Consumer: “Send 10 more”</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Producer sends exactly 10, then stops</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>sushi chef waiting for you to ask for the next plate</b> instead of stacking 50 plates in front of you before you finish chewing.</div><div class=\"rp-card\" data-kind=\"what\"><small>How pull & credits work</small>Instead of letting the producer push as fast as it wants, the consumer explicitly asks (pulls) or hands out <b>10 credits</b>. The producer sends only those <b>10 items</b> and pauses until fresh credits arrive — the core idea behind <b>reactive streams</b> (systems that pull data only when ready).</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Memory stays rock-steady and predictable — a fast producer can never crash a slower consumer with an <b>OOM (Out Of Memory)</b> error.</div>"
+          },
+          {
+            "label": "3 · TCP Window",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Built into TCP & brokers</span><div class=\"rp-flow\"><code>TCP receive window = 0 / Prefetch 10</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sender pauses automatically</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>mailbox slot that won't take another letter</b> until you empty it, or a waiter who only carries <b>10 orders</b> in their hand at a time.</div><div class=\"rp-card\" data-kind=\"what\"><small>Where backpressure is already built in</small>Every network socket has a <b>TCP receive window</b> (Transmission Control Protocol receive window, often written <code>rwnd</code> — the buffer space a receiver advertises so the sender pauses when it hits zero). Message brokers like RabbitMQ also offer <b>prefetch</b> (how many unacknowledged messages a broker hands a worker at once) — setting <b>prefetch = 10</b> stops a broker from flooding a slow worker.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview bonus</small>Naming both <b>TCP receive window</b> (Transmission Control Protocol) and <b>consumer prefetch = 10</b> proves you know backpressure isn't just theory — it's already inside the stack.</div>"
+          },
+          {
+            "label": "4 · Controlled vs Public",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Public internet = MUST SHED</span><div class=\"rp-flow\"><code>Shoppers on public web</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Cannot slow → Edge sends 503 Retry-After: 30</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>You can tell your own <b>delivery truck driver</b> to wait in the warehouse (backpressure), but you cannot tell <b>10,000 Black Friday shoppers</b> outside the mall to walk slower — you have to close the doors (load shedding)!</div><div class=\"rp-card\" data-kind=\"bad\"><small>The crucial boundary</small><b>Backpressure</b> only works for senders you control (internal services, batch pipelines, TCP — Transmission Control Protocol — and broker consumers). Anonymous browsers on the public internet ignore pause signals — and angry users often hit Refresh even faster!</div><div class=\"rp-card\" data-kind=\"good\"><small>The rule to remember</small><b>Backpressure</b> slows a sender you control; <b>load shedding</b> at the edge protects you from callers you do not control using a fast <b>503 Retry-After</b> (HTTP Service Unavailable).</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Backpressure vs Edge Load Shedding",
+        "subtitle": "Slow down internal producers with buffers, credits, or TCP (Transmission Control Protocol) — shed public spikes at the edge.",
+        "chain": [
+          "Buffer fills",
+          "Send pause / credits",
+          "Sender slows",
+          "Edge sheds public"
+        ],
+        "items": [
+          {
+            "badge": "Buffer",
+            "label": "Bounded buffer (1,000 rows, 100/batch)",
+            "detail": "Full buffer blocks the export writer with zero data loss.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Credits",
+            "label": "Pull / credits (10 items at a time)",
+            "detail": "Consumer explicitly declares how much work it can handle.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Built-in",
+            "label": "TCP (Transmission Control Protocol) receive window & broker prefetch 10",
+            "detail": "Transport and queue layers pause senders automatically.",
+            "tone": "info"
+          },
+          {
+            "badge": "Public",
+            "label": "Public browsers cannot be slowed",
+            "detail": "Edge must shed excess load fast with HTTP 503 (Service Unavailable) + Retry-After.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see how buffers, credits, and TCP slow internal senders — and why public traffic needs edge shedding instead."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Shed & Degrade",
+      "tag": "TECHNIQUE",
+      "title": "Drop recommendations, flip kill switches, and stop retry storms",
+      "scene": {
+        "kind": "backpressure-shed",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Shedding, degradation & recovery",
+        "moments": [
+          {
+            "label": "1 · Priority Tiers",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">33.3% shed at 20 ms · Avg 207 ms</span><div class=\"rp-flow\"><code>150/s = 60 Checkout + 40 Browse + 50 Recs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Shed 50 Recs → 100/s served in 300 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>grocery store during a power outage</b> — keep the cash registers (checkout) and aisles (browse) open, and turn off the free sample booth (recommendations) first!</div><div class=\"rp-card\" data-kind=\"what\"><small>Shed at the edge BEFORE queueing</small>Without shedding, all <b>150 requests per second (150/s)</b> pile into one queue and answer in <b>5,000 ms</b> (all late). When the edge sheds <b>50/s Priority 2 (optional) recommendations (33.3%)</b> in <b>20 ms</b> with <b>503 Retry-After</b> (HTTP Service Unavailable), <b>60 Priority 0 (critical) checkout + 40 Priority 1 browse = 100/s</b> finish in <b>300 ms</b> — dropping overall average latency to <code>(100×300 + 50×20) ÷ 150 = </code><b>207 ms</b>!</div><div class=\"rp-card\" data-kind=\"why\"><small>What signal triggers shedding?</small>Trigger on <b>queue wait or utilisation</b> (% of busy workers), not <b>CPU</b> (processor usage) alone — CPU can look calm at 40% while requests are stuck waiting on a slow database lock!</div>"
+          },
+          {
+            "label": "2 · Kill Switch",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">0% rejected · No deploy needed</span><div class=\"rp-flow\"><code>Feature flag: Recs OFF</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">50/s never sent → 60+40 = 100/s fits</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>breaker switch for the patio lights</b> — instead of turning guests away at the door, you flip one switch so the heavy patio heater stops drawing power altogether!</div><div class=\"rp-card\" data-kind=\"what\"><small>Graceful degradation at the source</small>A <b>kill switch</b> (runtime feature flag flipped by on-call with zero code deploy) turns off recommendations in the UI (user interface) itself. Those <b>50/s</b> never even leave the browser — <b>60 checkout + 40 browse = 100/s</b> fit cleanly with <b>0% rejected</b> (300 ms average).</div><div class=\"rp-card\" data-kind=\"good\"><small>Pre-agree who flips it</small>Decide before the sale which features have kill switches and empower the on-call engineer to flip them in seconds — never debate priorities mid-outage.</div>"
+          },
+          {
+            "label": "3 · Stale Fallback",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">60 ms cache · 174 ms avg · 40% headroom</span><div class=\"rp-flow\"><code>Browse → Stale cache (60 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">App takes 60/s checkout → 40% headroom</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing diners a <b>printed yesterday's menu</b> when the kitchen's live menu screen breaks — prices might be slightly older, but everyone still orders and eats fast!</div><div class=\"rp-card\" data-kind=\"what\"><small>Degrade deeper to create headroom</small>With recommendations off and <b>40/s browse</b> served from a <b>stale cache</b> in <b>60 ms</b> (plus smaller pages), the app handles only <b>60/s checkout</b> (250 ms). Overall average drops to <code>(60×250 + 40×60) ÷ 100 = </code><b>174 ms</b>, giving the app <b>40% headroom</b> (spare capacity kept free below 100% so the next spike doesn't tip you over).</div><div class=\"rp-card\" data-kind=\"why\"><small>Name the trade-off</small>Shoppers see plainer pages and slightly older catalogue prices — a small, planned cost to keep checkout 100% alive.</div>"
+          },
+          {
+            "label": "4 · Retry Storm Fix",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">80 + 80 = 160/s metastable trap!</span><div class=\"rp-flow\"><code>Sale ends (80/s) + 80/s retries = 160/s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Shed retries + Jitter + Drop queue → 80/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Everyone trying to <b>call back at the exact same second</b> after a concert ends — the crowd already left, yet redials keep the cell tower jammed until people spread out their calls!</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why the site stays down after the sale</small>Fresh load drops to <b>80/s</b> (below 100/s capacity), but if every timed-out caller retries once, <b>80 + 80 = 160/s</b> still beats 100/s (queue grows <b>+60/s</b>)! That is <b>metastable failure</b> (a self-sustaining failure that stays stuck even after the original spike ends).</div><div class=\"rp-card\" data-kind=\"good\"><small>4-step recovery order & load test</small>1) <b>Shed retries</b> at the edge with <b>HTTP 503 Retry-After</b> (Service Unavailable) and a <b>retry budget</b> (capping retries to a small % of traffic), 2) use <b>exponential backoff</b> (doubling wait time each attempt: 1 s, 2 s, 4 s) with <b>jitter</b> (random waits so clients don't return in sync), 3) <b>drop the dead queue</b> of expired requests, and 4) <b>restore</b> features step by step. Prove it ahead of time with a <b>1.5× capacity load test</b> (150/s into 100/s) until checkout goodput stays at 100%.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Shed, Degrade & Break Retry Storms",
+        "subtitle": "Protect checkout first, create 40% headroom with fallbacks, and recover cleanly from retry storms.",
+        "chain": [
+          "Spot wait spike",
+          "Shed low priority",
+          "Flip kill switch",
+          "Serve stale + calm retries"
+        ],
+        "items": [
+          {
+            "badge": "Shed",
+            "label": "Shed 50/s Priority 2 recommendations (33.3%) at 20 ms",
+            "detail": "Checkout (60) + browse (40) finish in 300 ms; overall average 207 ms.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Kill",
+            "label": "Flip kill switch for recommendations",
+            "detail": "Removes 50/s at the source with zero code deploy and 0% rejected.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Cache",
+            "label": "Serve 40/s browse from stale cache (60 ms)",
+            "detail": "Overall average 174 ms and 40% app headroom kept free for checkout.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Storm",
+            "label": "Break 80+80=160/s retry storms",
+            "detail": "Retry budget + jittered backoff + drop dead queue + gradual restore.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see priority shedding, kill switches, stale cache fallbacks, and how to break a metastable retry storm."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Match each overload scenario to the right defense",
+      "scene": {
+        "kind": "backpressure-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Overload decisions",
+        "moments": [
+          {
+            "label": "1 · Checkout overload",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Bounded queue + Edge shedding</span><div class=\"rp-flow\"><code>Queue wait > 1 s (150/s into 100/s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cap 200 + Shed recs first → Checkout 100%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping the <b>express checkout lane open</b> during a holiday rush by temporarily closing the gift-wrapping counter!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Sale traffic is <b>150 requests per second (150/s)</b> against <b>100/s</b> and queue wait climbs past 1 s. Shedding <b>50/s Priority 2 (optional) recommendations</b> at the edge with a fast <b>HTTP 503 (Service Unavailable)</b> and capping the queue at <b>200</b> keeps Priority 0 (critical) checkout fast (under 2.0 s).</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If traffic stays above 100/s for hours, <b>scale out</b> by adding servers — shedding bridges the minutes while autoscaling boots up.</div>"
+          },
+          {
+            "label": "2 · Recs slow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Kill switch + Degrade panel</span><div class=\"rp-flow\"><code>Recs latency spikes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Flip flag OFF → Blank or cached panel</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Unplugging a <b>broken neon sign</b> that's tripping the shop's fuse box so the lights and cash registers stay on!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>When the recommendations service answers in seconds and drags down every page that calls it, on-call flips the <b>kill switch</b> (no deploy) and renders a blank or cached panel. Cost: less personalized pages until recs recovers.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If recommendations actually drive most of your business revenue, protect recs and degrade a lower-value widget instead.</div>"
+          },
+          {
+            "label": "3 · Export batch flood",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Backpressure (Bounded buffer)</span><div class=\"rp-flow\"><code>Nightly export (100 rows/batch)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1,000-row buffer full → Writer pauses (0 loss)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking your own <b>stockroom clerk</b> to pause restocking shelves while the checkout line is wrapped around the store!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Because the export job is <b>your own code</b>, a bounded <b>1,000-row buffer</b> blocks writes when full and naturally slows the writer down. Nothing is lost and checkout stays untouched.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If the export has a strict regulatory deadline, give it a small reserved capacity share — a <b>bulkhead</b> (separate isolated worker pool) — instead of pausing it completely.</div>"
+          },
+          {
+            "label": "4 · Public API spike",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Edge 503 + Retry-After</span><div class=\"rp-flow\"><code>Uncontrolled public crowd</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Fast 503 + Retry-After: 30 at edge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>theme park posting a “Park Full — try again at 3 PM” sign</b> at the parking lot entrance instead of letting 5,000 cars gridlock the highway!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Public callers on your API (Application Programming Interface) cannot be slowed by backpressure, so the edge watches <b>utilisation and queue wait</b> and refuses excess requests fast with <b>HTTP 503 Retry-After</b> (Service Unavailable) so well-behaved clients back off.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If a single noisy partner or bot is causing the spike, apply a <b>per-caller rate limit</b> first before shedding everyone else.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each overload situation to pick the right defense based on who sends the load and what you are willing to lose."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Backpressure, Load Shedding & Degradation in an interview",
+      "scene": {
+        "kind": "backpressure-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>150/s → Edge Shed + Cap 200</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Kill switch + Retry budget → Checkout 100%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running a <b>busy restaurant on New Year's Eve</b> — cap the waiting chairs (200), slow your own prep kitchen (backpressure), turn away walk-ins politely (503 Retry-After), and switch to a shorter menu (kill switch) so every seated diner eats hot food!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“When 150 requests per second (150/s) hits a 100/s service with a 3 s timeout, an uncapped queue drives goodput to 0/s by 9 s. So I bound every queue (cap 200 = 2.0 s max wait), drop expired requests, and shed low-priority traffic like recommendations at the edge with a fast HTTP 503 Retry-After (Service Unavailable) triggered by queue wait or utilisation. I use backpressure for internal senders I control, kill switches and stale caches for 40% headroom, cap retries with jitter to prevent metastable retry storms, and verify checkout goodput stays at 100% with a 1.5× capacity load test.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Connects exact overload math, controlled vs public boundaries, retry-storm recovery, and verification in 30 seconds. Next: Auto Scaling & Elasticity, Observability: Logging, Metrics & Distributed Tracing.</div>"
+          },
+          {
+            "label": "Q1 · Backpressure vs Shed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Controlled vs Public</span><div class=\"rp-flow\"><code>Internal sender → Backpressure</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Public caller → Shed (503 Retry-After)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Telling your <b>own kitchen crew</b> to pause chopping (backpressure) versus putting a <b>“Full” sign on the front door</b> for street walk-ins (load shedding)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<b>Backpressure</b> tells a fast sender to slow down with zero loss — using bounded buffers (1,000 rows / 100 batch), pull credits (10), TCP receive windows (Transmission Control Protocol), or broker prefetch 10. It works only when I control the sender. For the <b>public internet</b>, callers ignore pause signals, so the edge must <b>shed</b> low-priority requests fast with <b>HTTP 503 Retry-After</b> (Service Unavailable).”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “I'll apply backpressure to user browsers” — browsers don't obey your queue limits; holding them open just eats your connections until everything times out.</div>"
+          },
+          {
+            "label": "Q2 · Why Bound Queues",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Cap = wait budget × rate</span><div class=\"rp-flow\"><code>Uncapped → 0/s at 9 s · Cap 400 → 4.0 s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cap 200 → 2.0 s wait · 100/s goodput</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bigger waiting room doesn't add more doctors</b> — it only guarantees every patient waits past their patience limit and leaves before being seen!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“At 150 requests per second (150/s) into 100/s with a 3 s timeout, an unbounded FIFO (First In, First Out) queue grows +50/s, passes 3.0 s wait at 6 s, and hits <b>0/s goodput at 9 s</b> while workers stay 100% busy. Setting <b>cap = 2.0 s × 100/s = 200</b> keeps wait at 2.0 s and refuses 50/s fast so goodput stays 100/s. A cap of 400 still waits 4.0 s and fails. Under overload I also drop expired items or switch to <b>LIFO</b> (Last In, First Out) to serve fresh requests.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Separates candidates who think “bigger queue = safer” from engineers who understand <b>Little's Law</b> (<code>cap = wait budget × service rate</code>) and goodput collapse.</div>"
+          },
+          {
+            "label": "Q3 · Retry Storms",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Metastable failure recovery</span><div class=\"rp-flow\"><code>80/s fresh + 80/s retries = 160/s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Retry budget + Jitter + Drop dead queue</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>traffic jam that stays gridlocked</b> long after the fender-bender is cleared because every impatient driver keeps honking and cutting into the intersection!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Even after the sale ends and fresh traffic drops to <b>80 requests per second (80/s)</b>, timed-out requests retrying once push total load to <b>80 + 80 = 160/s</b> — still above 100/s (queue grows +60/s). That's <b>metastable failure</b>. To recover: 1) shed retries at the edge with a <b>retry budget</b> (capping retries to a small % of traffic) and HTTP 503 Retry-After (Service Unavailable), 2) enforce <b>exponential backoff</b> (doubling waits: 1 s, 2 s, 4 s) with <b>jitter</b>, 3) drop the queue of already-expired work, and 4) restore features gradually.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you know how to unstick a live outage — especially <b>draining the dead queue before restoring traffic</b> so stale work doesn't immediately cause fresh timeouts and re-flood retries — and why you rehearse it with a <b>1.5× capacity</b> load test.</div>"
+          },
+          {
+            "label": "Q4 · Graceful Degrade",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Kill switches + 40% headroom</span><div class=\"rp-flow\"><code>Recs OFF + Stale cache (60 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Avg 174 ms · 40% app headroom</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>plane shutting off cabin Wi-Fi and mood lighting</b> if a generator hiccups — passengers notice less comfort, but the engines and navigation stay 100% powered!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Before the sale, I rank features by business value (Priority 0 critical down to Priority 2 optional) and wire runtime <b>kill switches</b> on-call can flip with no deploy. Turning off <b>50/s recommendations</b> removes 33.3% of load at the source (0% rejected). Serving <b>40/s browse</b> from a <b>60 ms stale cache</b> drops overall average latency to <b>174 ms</b> and frees <b>40% headroom</b> so <b>60/s checkout</b> stays fast and reliable.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Running at 100% utilisation with no planned headroom or waiting until an outage starts to argue about which feature is okay to turn off.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-ups covering Backpressure vs Shedding, Bounded Queues, Retry Storms, and Graceful Degradation."
+      ],
+      "learned": 6
+    }
+  ]
+}

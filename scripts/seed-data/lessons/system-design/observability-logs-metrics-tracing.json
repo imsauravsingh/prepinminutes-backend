@@ -1,0 +1,372 @@
+{
+  "slug": "observability-logs-metrics-tracing",
+  "title": "Observability: Logging, Metrics & Distributed Tracing",
+  "subtitle": "How to go from a 2 AM alert to the exact root cause across 50 services — using metrics to alert, traces to locate, and logs to explain.",
+  "level": "Intermediate",
+  "minutes": 14,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Know which signal to open first: Metrics (Alert), Traces (Locate), and Logs (Explain)",
+    "Pick Counters, Gauges, and Histograms, avoid high-cardinality label traps, and apply RED (Rate, Errors, Duration) & USE (Utilization, Saturation, Errors)",
+    "Read a trace waterfall, compute exclusive time, and pass the W3C (World Wide Web Consortium) traceparent header across HTTP (Hypertext Transfer Protocol) and queues",
+    "Compare head sampling vs tail sampling with real throughput and collector buffer numbers",
+    "Emit structured JSON (JavaScript Object Notation) logs with trace_id (trace identifier), scrub secrets/PII (Personally Identifiable Information), and route through an OpenTelemetry (OTel) collector",
+    "Choose the right observability setup for real incidents and explain the full flow in an interview"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "3 Signals",
+      "tag": "PROBLEM",
+      "title": "Checkout is slow at 2:10 AM: which of the 3 signals do you open first?",
+      "scene": {
+        "kind": "obs-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "The 3 signals",
+        "moments": [
+          {
+            "label": "1 · Metrics (Alert)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Open 1st · Cheapest</span><div class=\"rp-flow\"><code>50 services</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Checkout p99 high → Page!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A car's <b>dashboard warning light</b>. It flashes immediately to say <i>something is wrong</i>, without telling you which bolt came loose under the hood.</div><div class=\"rp-card\" data-kind=\"what\"><small>What metrics answer</small><b>Is something wrong right now?</b> Metrics are tiny numbers recorded over time (requests/sec, error %, and <b>p99 latency</b> — the 99th percentile, meaning the slowest 1% of requests) checked against your <b>SLO</b> (Service Level Objective). Because they are just numbers, they are super cheap to store and fast to alert on.</div><div class=\"rp-card\" data-kind=\"why\"><small>Monitoring vs Observability</small><b>Monitoring</b> checks questions you charted in advance (like checkout p99). <b>Observability</b> means you can also ask brand-new questions from traces and logs without shipping new code first.</div>"
+          },
+          {
+            "label": "2 · Traces (Locate)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Open 2nd · Finds WHERE</span><div class=\"rp-flow\"><code>Slow order (1,800 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">bank.authorize = 1,500 ms (83%)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>package tracking timeline</b>. It shows every warehouse your parcel passed through and reveals it sat stuck in one sorting center for 3 days.</div><div class=\"rp-card\" data-kind=\"what\"><small>What traces answer</small><b>Where in our 50 services did the time go?</b> A trace follows one request end to end as a tree of timed steps called <b>spans</b> (each span is one operation like <code>inventory.check</code> or <code>bank.authorize</code>).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Cost driver to watch</small>Traces cost by <b>spans kept</b>. Storing every trace at high traffic gets expensive fast, so teams sample which traces to save.</div>"
+          },
+          {
+            "label": "3 · Logs (Explain)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Open 3rd · Finds WHY</span><div class=\"rp-flow\"><code>Search by trace_id</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1,000 ms timeout + 500 ms retry</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>flight black-box transcript</b>. You would never read every line from 50 planes at once—you jump straight to the exact minute the alarm rang.</div><div class=\"rp-card\" data-kind=\"what\"><small>What logs answer</small><b>Why did that exact step fail or stall?</b> Logs hold rich structured <b>JSON</b> (JavaScript Object Notation) detail for one event—like the exact error code, timeout duration, or retry count.</div><div class=\"rp-card\" data-kind=\"good\"><small>Golden debugging order</small><b>Metric</b> alerts you → <b>Trace</b> points to <code>bank.authorize</code> → copy its <code>trace_id</code> (trace identifier) into <b>Logs</b> to read why. Cost driver: <b>bytes ingested</b>.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each signal card to see what question it answers, what drives its cost, and when to open it."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Metrics & Alerts",
+      "tag": "TECHNIQUE",
+      "title": "Metrics & Alerts: pick the right type, avoid cardinality traps, page on symptoms",
+      "scene": {
+        "kind": "obs-metrics",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Metrics & alerts",
+        "moments": [
+          {
+            "label": "1 · Types (C / G / H)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Counter · Gauge · Histogram</span><div class=\"rp-flow\"><code>Events / levels / latencies</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Rate · Value · p99 buckets</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your car's gauges: a <b>Counter</b> is the odometer (only ticks up), a <b>Gauge</b> is the speedometer (goes up and down), and a <b>Histogram</b> sorts trip times into buckets so you can spot the slowest 1%.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to pick each one</small><b>C / G / H</b> stands for <b>Counter</b>, <b>Gauge</b>, and <b>Histogram</b>. Use a <b>Counter</b> for totals like <code>requests_total</code> (you chart its rate). Use a <b>Gauge</b> for current snapshots like <code>db_connections_in_use</code> (database connections in use). Use a <b>Histogram</b> for latency like <code>checkout_duration_seconds</code> so you can compute fleet-wide <b>p99</b> (99th percentile, slowest 1%) across many servers (an average hides slow outliers).</div><div class=\"rp-card\" data-kind=\"why\"><small>Histogram hidden series</small>A <b>series</b> is one timeline of numbers tracked over time. One histogram stores <b>10 buckets</b> (including <code>+Inf</code>, a catch-all bucket for anything slower than the top limit) plus a <code>sum</code> and a <code>count</code> = <b>12 series</b> per label combo. For <code>20×5=100</code> route/status combos, that is <code>100 × 12 = 1,200</code> series.</div>"
+          },
+          {
+            "label": "2 · Cardinality Trap",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Never put user_id in labels!</span><div class=\"rp-flow\"><code>20×5=100 series</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Add 100k users → 10,000,000!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Creating a brand-new <b>Excel spreadsheet tab for every customer who ever visits your store</b>—your laptop freezes before lunchtime!</div><div class=\"rp-card\" data-kind=\"what\"><small>What is cardinality?</small><b>Cardinality</b> simply means how many unique combinations of label values a metric creates. Every label multiplies the total series held in <b>RAM</b> (Random Access Memory): <code>20 routes × 5 statuses = 100</code> series (or <code>1,200</code> for a 12-series histogram).</div><div class=\"rp-card\" data-kind=\"bad\"><small>How bills explode overnight</small>Add <code>user_id</code> (user identifier) with 100,000 users and <code>100 × 100,000 = 10,000,000</code> series! Keep unbounded identifiers (IDs like <code>user_id</code>, <code>order_id</code>, email) out of metric labels—put them in <b>logs</b> and <b>trace attributes</b> instead.</div>"
+          },
+          {
+            "label": "3 · RED & USE",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Two easy checklists</span><div class=\"rp-flow\"><code>RED (Services) + USE (Resources)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Complete dashboard</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking a restaurant from two angles: <b>RED</b> watches the <i>front dining room</i> (orders/min, wrong orders, wait time), while <b>USE</b> checks the <i>kitchen ovens</i> (how full, pans waiting, broken burners).</div><div class=\"rp-card\" data-kind=\"what\"><small>RED (for services like Checkout)</small><b>R</b>ate (orders per second), <b>E</b>rrors (failed request share), and <b>D</b>uration (p99 — 99th percentile response time). Start every new microservice dashboard with these three.</div><div class=\"rp-card\" data-kind=\"good\"><small>USE (for resources like database pools & CPU)</small><b>U</b>tilization (% busy, like database (DB) connections in use or CPU — Central Processing Unit), <b>S</b>aturation (work queued waiting for a slot), and <b>E</b>rrors (connection timeouts or hardware faults).</div>"
+          },
+          {
+            "label": "4 · Symptom Alerts",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Wake humans only for user pain</span><div class=\"rp-flow\"><code>Checkout p99 burn rate</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Page on-call! (not CPU 85%)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Only calling the doctor when you <b>actually feel sick</b>—not every time your heart rate hits 85% while climbing the stairs!</div><div class=\"rp-card\" data-kind=\"what\"><small>Symptom vs Cause</small>A <b>symptom</b> is what customers feel (<code>checkout p99 burn rate</code> — how fast you are burning through your <b>p99</b>, 99th percentile, <b>SLO</b> — Service Level Objective — budget, or checkout errors rising). A <b>cause</b> is an internal reading like <code>CPU (Central Processing Unit) at 85%</code>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why paging on CPU 85% hurts</small>CPU (Central Processing Unit) can sit at 85% while every shopper checks out smoothly (false alarm at 3 AM = alert fatigue). Conversely, checkout can stall on a slow bank <b>API</b> (Application Programming Interface) while CPU sits at 10%! Put causes on dashboards; page on symptoms.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Metrics & Alerts: From Fast Counters to Calm On-Call Pages",
+        "subtitle": "Collect cheap bounded signals, chart RED (Rate, Errors, Duration) & USE (Utilization, Saturation, Errors), and page only when customers feel pain.",
+        "chain": [
+          "Count fast signals",
+          "Avoid user_id tags",
+          "Apply RED / USE",
+          "Page on symptoms"
+        ],
+        "items": [
+          {
+            "badge": "Types",
+            "label": "Pick Counter, Gauge, or Histogram (12 series each)",
+            "detail": "Counters track rates, Gauges track levels, Histograms store 10 buckets + sum + count so p99 (99th percentile, slowest 1%) merges cleanly across hosts.",
+            "tone": "info"
+          },
+          {
+            "badge": "Labels",
+            "label": "Keep labels bounded (20×5=100, never 10,000,000)",
+            "detail": "Adding user_id multiplies series by 100,000× and blows up RAM (Random Access Memory) and bills. Put identifiers (IDs) in logs and traces.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Dashboards",
+            "label": "Chart RED for services, USE for resources",
+            "detail": "RED (Rate, Errors, Duration) watches user-facing APIs (Application Programming Interfaces); USE (Utilization, Saturation, Errors) watches database (DB) pools and machines.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Alerts",
+            "label": "Page on checkout p99 burn rate, not CPU 85%",
+            "detail": "Symptoms like p99 (99th percentile) SLO (Service Level Objective) burn wake engineers when users hurt; causes like CPU (Central Processing Unit) stay on dashboards.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to master metric types, cardinality math, RED/USE, and symptom-based alerting."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Tracing",
+      "tag": "TECHNIQUE",
+      "title": "Distributed Tracing: follow one slow order across services, queues, and samplers",
+      "scene": {
+        "kind": "obs-tracing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Distributed tracing",
+        "moments": [
+          {
+            "label": "1 · Trace Waterfall",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">1,800 ms total order</span><div class=\"rp-flow\"><code>checkout.order (root)</code><span aria-hidden=\"true\">→</span><code>5 child spans in one tree</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant kitchen ticket timeline</b>. One order number links the salad prep, steak grill, and plating into one side-by-side chart so you see how long each station took.</div><div class=\"rp-card\" data-kind=\"what\"><small>Trace Identifier (ID) vs Span ID</small>When checkout starts, it mints one shared 32-hex (32 hexadecimal characters) <b>trace_id</b> (trace identifier) and a 16-hex (16 hexadecimal characters) <b>root span</b> (<code>checkout.order</code>, 0 to <code>1,800 ms</code>). Every downstream call creates a child <b>span</b> (a single timed operation) pointing back to its parent span ID.</div><div class=\"rp-card\" data-kind=\"why\"><small>How the tree stays connected</small><code>inventory.check</code> (60 ms), <code>payments.charge</code> (1,600 ms), and <code>db.insert</code> (60 ms) all report <code>checkout.order</code> as parent. Inside payments, <code>fraud.check</code> (60 ms) and <code>bank.authorize</code> (1,500 ms) report <code>payments.charge</code> as parent.</div>"
+          },
+          {
+            "label": "2 · Find the Bottleneck",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">1,500 ms = 83% in bank</span><div class=\"rp-flow\"><code>payments.charge (1,600 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Exclusive time = 40 ms!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A travel agent who took <b>60 minutes</b> to book your flight—but spent <b>58 minutes on hold with the airline</b>. The agent's own work was only 2 minutes!</div><div class=\"rp-card\" data-kind=\"what\"><small>What is exclusive time?</small><b>Exclusive time</b> (self time) is a span's total duration minus the time spent waiting on its children. For <code>payments.charge</code>: <code>1,600 − 60 − 1,500 = 40 ms</code>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this saves hours of debugging</small>A fresher sees <code>payments.charge</code> at 1,600 ms and starts profiling payments code. Exclusive time proves payments only did <b>40 ms</b> of work—<code>bank.authorize</code> took <b>1,500 ms = 83%</b> of the <code>1,800 ms</code> order (a 1,000 ms timeout + 500 ms retry)!</div>"
+          },
+          {
+            "label": "3 · Queue traceparent",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">W3C traceparent header</span><div class=\"rp-flow\"><code>HTTP + Queue msg</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">00-traceId-callerSpanId-01</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Taping the <b>exact same order ticket onto a box before putting it on a conveyor belt</b>. If the ticket falls off on the belt, the worker on the other side has no idea which customer's order it belongs to!</div><div class=\"rp-card\" data-kind=\"what\"><small>What is W3C traceparent?</small><b>W3C</b> (World Wide Web Consortium, the open web standards body) defines a standard pass-along header called <b>traceparent</b>: <code>00-&lt;trace_id&gt;-&lt;caller_span_id&gt;-01</code>, where <code>00</code> is the format version and <code>01</code> is the sampled flag (telling services to record this trace). Every service reads it, sets the caller's span as its parent, and passes its own span ID onward.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The #1 broken-trace bug</small><b>HTTP</b> (Hypertext Transfer Protocol) libraries propagate <code>traceparent</code> automatically, but <b>message queues do not</b> unless you copy it into message attributes! Drop it at the payment queue and the worker starts a brand-new trace ID—leaving a giant mystery gap from 90 to 1,690 ms.</div>"
+          },
+          {
+            "label": "4 · Sampling (Head vs Tail)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Tail keeps 30/30 errors & slow</span><div class=\"rp-flow\"><code>1,000 req/s (30 bad/slow)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Head: 3 kept · Tail: 30 kept!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Head sampling</b> is picking 10% of exam papers to grade <i>before</i> anyone writes an answer—you miss 90% of the failing papers. <b>Tail sampling</b> waits until exams finish, keeps <i>every</i> failing paper, plus 1% of passing ones!</div><div class=\"rp-card\" data-kind=\"what\"><small>Numbers at 1,000 req/s</small>Suppose <code>1,000 req/s</code> (requests per second) = 970 normal + 10 errors + 20 slow (30 interesting/s). <b>Head sampling (10%)</b> decides at the start: keeps <b>100/s</b> total, but only <b>3 kept</b> and <b>27 lost</b> of the 30 interesting traces!</div><div class=\"rp-card\" data-kind=\"good\"><small>Tail sampling & its trade-off</small><b>Tail sampling</b> decides at the end: keeps all <b>30 kept / 0 lost</b> + 1% of 970 normal (9.7) = <b>39.7/s</b> stored (60% cheaper!). The cost: every span of a trace must route to the same collector, which keeps <b>30,000 buffered</b> traces in <b>RAM</b> (Random Access Memory, <code>1,000 req/s × 30 s</code> window).</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Distributed Tracing: From Root Span to Tail-Sampled Storage",
+        "subtitle": "Connect every HTTP (Hypertext Transfer Protocol) and queue hop with traceparent, spot exclusive time, and keep 100% of error traces.",
+        "chain": [
+          "Assign trace_id",
+          "Pass traceparent",
+          "Spot slow span",
+          "Tail-sample errors"
+        ],
+        "items": [
+          {
+            "badge": "Start",
+            "label": "Checkout creates 32-hex trace_id and root span (1,800 ms)",
+            "detail": "Every downstream operation becomes a child span with its own 16-hex span identifier (ID).",
+            "tone": "info"
+          },
+          {
+            "badge": "Propagate",
+            "label": "Carry W3C (World Wide Web Consortium) traceparent over HTTP and queue attributes",
+            "detail": "Without copying traceparent into queue message headers, workers start an orphan trace and hide the delay.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Analyze",
+            "label": "Check exclusive time: bank.authorize = 1,500 ms (83%), payments = 40 ms",
+            "detail": "Subtract child spans from parent spans so you fix the real bottleneck instead of an innocent caller.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Sample",
+            "label": "Tail-sample at the collector: 39.7/s kept, 30/30 interesting, 0 lost",
+            "detail": "Beats 10% head sampling (100/s kept, 27 lost), at the cost of buffering 30,000 traces for 30 s.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to read the waterfall, compute exclusive time, fix queue context, and compare sampling."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Logs & Pipeline",
+      "tag": "TECHNIQUE",
+      "title": "Structured Logs & OpenTelemetry Pipeline: searchable, safe, and cost-tiered",
+      "scene": {
+        "kind": "obs-logs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Logs & pipeline",
+        "moments": [
+          {
+            "label": "1 · Structured JSON",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Searchable by trace_id</span><div class=\"rp-flow\"><code>order_id o-48213</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">JSON + level + trace_id</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Filing receipts in <b>labeled folders with an order number</b> instead of dumping loose handwritten sticky notes into one giant cardboard box.</div><div class=\"rp-card\" data-kind=\"what\"><small>What a great log line looks like</small>Emit <b>structured JSON</b> (JavaScript Object Notation) with <code>level</code>, <code>service</code>, <code>trace_id</code> (trace identifier), and safe identifiers (IDs) like <code>order_id: \"o-48213\"</code>—e.g. <code>{\"level\":\"WARN\",\"service\":\"payments\",\"trace_id\":\"7d3c5a19e2b84f06a1c9d4e8b2f01357\",\"order_id\":\"o-48213\",\"msg\":\"bank timeout after 1000 ms, retry 500 ms\"}</code>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Log levels in production</small>Always keep <code>ERROR</code> and <code>WARN</code>. Keep <code>DEBUG</code> off or tightly sampled in production so noisy chatter does not burn your byte budget.</div>"
+          },
+          {
+            "label": "2 · Scrub Secrets / PII",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Zero PII in logs!</span><div class=\"rp-flow\"><code>Card / token / email</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Scrubbed at SDK + Collector</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a customer's <b>order receipt number (#o-48213)</b> on the kitchen ticket—never their full credit card number, password, or home address!</div><div class=\"rp-card\" data-kind=\"what\"><small>What is PII?</small><b>PII (Personally Identifiable Information)</b> is any private detail that identifies a person—emails, phone numbers, card numbers, or bearer auth tokens. Never dump raw <b>HTTP</b> (Hypertext Transfer Protocol) request bodies into logs.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why leaks are hard to undo</small>Logs get copied across clusters, dashboards, and backups for weeks or months. Log safe IDs like <code>o-48213</code> only, and run automatic redaction rules in both the <b>SDK</b> (Software Development Kit — the library inside your app) and the collector as a safety net.</div>"
+          },
+          {
+            "label": "3 · OpenTelemetry",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">One SDK · 50 services</span><div class=\"rp-flow\"><code>50 services → OTel Collector</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Metrics · Traces · Logs stores</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Using <b>one universal USB-C cable and a central power strip</b> for 50 devices—instead of wiring 50 different proprietary chargers straight into the wall!</div><div class=\"rp-card\" data-kind=\"what\"><small>What is OpenTelemetry?</small><b>OpenTelemetry (OTel)</b> is a free, vendor-neutral open-source standard (<b>SDK</b>, Software Development Kit + collector) for emitting metrics, traces, and logs in one shared wire format called <b>OTLP</b> (OpenTelemetry Protocol).</div><div class=\"rp-card\" data-kind=\"good\"><small>Why route through a Collector?</small>Instead of putting vendor <b>API</b> (Application Programming Interface) keys, retry loops, redaction, and tail sampling inside all <b>50 services</b>, one central Collector batches, scrubs <b>PII</b> (Personally Identifiable Information), samples, and exports—so you can swap storage vendors without touching app code.</div>"
+          },
+          {
+            "label": "4 · Hot / Warm / Cold",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Tiered retention saves $$$</span><div class=\"rp-flow\"><code>Hot (days) → Warm (weeks)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cold archive (months)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keep <b>today's groceries on the kitchen counter (Hot)</b>, this month's cans in the <b>pantry (Warm)</b>, and old tax folders in a <b>cheap basement box (Cold)</b>.</div><div class=\"rp-card\" data-kind=\"what\"><small>Match storage speed to age</small><b>Hot</b> (fast <b>SSD</b> — Solid-State Drive, days): live incident queries. <b>Warm</b> (cheaper disk, weeks): postmortems and recent trends. <b>Cold</b> (object storage like Amazon <b>S3</b> — Simple Storage Service, months): cheap compliance archives.</div><div class=\"rp-card\" data-kind=\"why\"><small>Keep metrics longest</small>Metrics are tiny aggregated numbers, so you can afford to keep them for months or a year. Raw logs and full trace spans are huge—keep them hot for days, sample aggressively, then roll them to warm and cold.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Logs & Pipeline: Safe JSON Through OpenTelemetry to Tiered Storage",
+        "subtitle": "Connect logs to traces via trace_id (trace identifier), scrub PII (Personally Identifiable Information) in one place, and control storage cost with Hot → Warm → Cold tiers.",
+        "chain": [
+          "Emit JSON + trace_id",
+          "Scrub PII",
+          "OTel collector",
+          "Hot → Warm → Cold"
+        ],
+        "items": [
+          {
+            "badge": "Emit",
+            "label": "Write structured JSON (JavaScript Object Notation) with level, service, trace_id, and order_id o-48213",
+            "detail": "One click jumps from a slow trace span directly to its exact log lines.",
+            "tone": "info"
+          },
+          {
+            "badge": "Scrub",
+            "label": "Block secrets and PII (Personally Identifiable Information: cards, tokens, emails)",
+            "detail": "Never log full request payloads; enforce redaction in both the SDK (Software Development Kit) and collector.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Collect",
+            "label": "50 services export via OpenTelemetry (OTel) SDK (Software Development Kit) to one Collector",
+            "detail": "Centralizes batching, retries, tail sampling, and PII scrubbing without vendor lock-in.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Retain",
+            "label": "Age data from Hot (days) → Warm (weeks) → Cold (months)",
+            "detail": "Keep tiny metrics longest; keep bulky logs and traces hot only while actively needed.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to structure safe logs, wire OpenTelemetry across 50 services, and tier retention."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Pick the right observability move for each real-world situation",
+      "scene": {
+        "kind": "obs-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick the right move",
+        "moments": [
+          {
+            "label": "1 · New service launch",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">RED + USE + Symptom alert</span><div class=\"rp-flow\"><code>New recs service</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">RED/USE dashboards + p99 burn alert</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Installing a <b>smoke detector and dashboard gauges</b> before moving into a new house—essential baseline safety on day one.</div><div class=\"rp-card\" data-kind=\"what\"><small>Best fit</small>Ship <b>RED</b> metrics (Rate, Errors, Duration) for the service, <b>USE</b> metrics (Utilization, Saturation, Errors) for its database (DB) pool, and one symptom alert on its <b>p99</b> (99th percentile, slowest 1%) <b>SLO</b> (Service Level Objective) burn rate—not <b>CPU</b> (Central Processing Unit) 85%.</div><div class=\"rp-card\" data-kind=\"why\"><small>Trade-off & when to expand</small>You accept that unknown deep bottlenecks wait for traces. If this new service calls many downstream services, turn on OpenTelemetry tracing from day one.</div>"
+          },
+          {
+            "label": "2 · Intermittent errors",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Tail sampling + trace_id logs</span><div class=\"rp-flow\"><code>1% random fails (10/s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Keep 30/30 bad + read JSON logs</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Setting a dashcam to <b>automatically save every clip where the brakes slam hard</b> instead of recording random 10% snippets and hoping you got lucky.</div><div class=\"rp-card\" data-kind=\"what\"><small>Best fit</small>Use <b>tail sampling</b> at the collector so 100% of the 10 error/s and 20 slow/s traces are kept (39.7/s total, 0 lost), then jump via <code>trace_id</code> (trace identifier) to the exact <b>JSON</b> (JavaScript Object Notation) error log.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off to accept</small>Every span of a trace must route to the same collector, which needs <b>RAM</b> (Random Access Memory) for <b>30,000 buffered</b> traces (30 s window). If RAM is tight, keep head sampling plus error-only logs.</div>"
+          },
+          {
+            "label": "3 · Cost blow-up",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Drop the unbounded label!</span><div class=\"rp-flow\"><code>10,000,000 series</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Remove user_id → back to 100!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Deleting 100,000 individual customer tabs from your summary spreadsheet so it opens in 1 second again!</div><div class=\"rp-card\" data-kind=\"what\"><small>Best fit</small>Someone added <code>user_id</code> (user identifier) to <code>requests_total</code>, multiplying <code>20×5=100</code> series into <b>10,000,000</b> series. Drop the label immediately and keep <code>user_id</code> only in logs and trace attributes.</div><div class=\"rp-card\" data-kind=\"why\"><small>Trade-off to accept</small>You can no longer draw a per-user <b>Prometheus</b> (a metrics database) chart. If you need to find top heavy users, query structured logs or sampled traces instead.</div>"
+          },
+          {
+            "label": "4 · Cross-queue delay",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Propagate traceparent</span><div class=\"rp-flow\"><code>Checkout → Queue → Worker</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Copy header into msg attributes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sticking the <b>same tracking barcode</b> onto the box before dropping it on the warehouse conveyor so the next scanner connects the journey.</div><div class=\"rp-card\" data-kind=\"what\"><small>Best fit</small>Copy the <b>W3C</b> (World Wide Web Consortium) <code>traceparent</code> header into the queue message attributes on send, and extract it in the payment worker so its span joins the same trace and reveals the exact queue wait.</div><div class=\"rp-card\" data-kind=\"why\"><small>Trade-off & fallback</small>Requires a small wrapper in every producer and consumer. If a legacy vendor queue strips custom attributes, place <code>traceparent</code> inside a metadata field in the message body.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see the winning observability architecture and the trade-off you accept."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Observability cleanly in a System Design interview",
+      "scene": {
+        "kind": "obs-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview cheat sheet",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second pitch</span><div class=\"rp-flow\"><code>Metric (Alert) → Trace (Locate)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Logs by trace_id (Explain)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A hospital triage: the <b>heart monitor beeps</b> (Metric), the <b>X-ray pinpoints the exact bone</b> (Trace), and the <b>lab report explains why</b> (Log).</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in 30 seconds</small><i>“Across 50 services, I use one OpenTelemetry (OTel) SDK (Software Development Kit) and Collector feeding three stores. Metrics alert me on user symptoms like checkout p99 (99th percentile, slowest 1%) SLO (Service Level Objective) burn rate, traces locate the slow span (like bank.authorize taking 1,500 ms = 83% of 1,800 ms while payments exclusive time is only 40 ms), and structured JSON (JavaScript Object Notation) logs searched by trace_id (trace identifier) explain why—with zero PII (Personally Identifiable Information).”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Guardrails that impress interviewers</small>Keep metric labels bounded, pass <code>traceparent</code> across <b>HTTP</b> (Hypertext Transfer Protocol) and queues, use tail sampling for errors/slow requests, and tier retention Hot → Warm → Cold.</div>"
+          },
+          {
+            "label": "Q1 · 3 Signals",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Cheap → Narrow → Detailed</span><div class=\"rp-flow\"><code>Metrics → Traces → Logs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Series · Spans · Bytes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Zooming in on Google Maps: start with the <b>city traffic color</b> (Metric), click the <b>red highway stretch</b> (Trace), then read the <b>exact accident report</b> (Log).</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Metrics tell me something is wrong and cost by series count. Traces tell me which service and span is slow and cost by spans kept. Logs tell me why it failed and cost by bytes ingested. I always open them in that order—cheapest and broadest first.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Never start by <b>grepping</b> (text-searching) raw logs across 50 services—it is slow, expensive, and loses the cross-service request timeline.</div>"
+          },
+          {
+            "label": "Q2 · Cardinality",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">100 vs 10,000,000 series</span><div class=\"rp-flow\"><code>Bounded labels only</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Put user_id in logs & traces</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Grouping store sales by <b>20 aisles × 5 payment types (100 rows)</b> instead of creating a separate live counter for every single shopper who walks in!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Every metric label multiplies total time series. 20 routes × 5 statuses is 100 series (1,200 for a 12-series histogram). Adding user_id (user identifier) with 100,000 users explodes that to 10,000,000 series in RAM (Random Access Memory). Unbounded identifiers (IDs) belong in logs and trace attributes, never metric labels.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>High-cardinality metric explosions are one of the fastest ways to crash Prometheus or double a cloud monitoring bill overnight.</div>"
+          },
+          {
+            "label": "Q3 · Head vs Tail",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">3 kept vs 30 kept</span><div class=\"rp-flow\"><code>1,000 req/s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Tail: 39.7/s kept, 30,000 buffered</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Waiting until a soccer match ends so you save <b>every goal highlight</b> (Tail) instead of filming a random 10% of the game and missing 90% of the goals (Head)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“At 1,000 req/s with 30 errors/slow per second, 10% head sampling stores 100/s but only keeps 3 bad traces and loses 27. Tail sampling waits until the end, keeps all 30 bad traces plus 1% of normal (39.7/s total, 0 lost)—at the cost of routing all spans of a trace to one collector buffering 30,000 traces for 30 s.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Forgetting to mention the trade-off! Always name the <b>stateful</b> collector (one that holds spans in <b>RAM</b> — Random Access Memory — for 30 s) routing every span by <code>trace_id</code>.</div>"
+          },
+          {
+            "label": "Q4 · Queue Context",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Never drop traceparent</span><div class=\"rp-flow\"><code>Queue msg attributes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Worker joins same trace ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Passing the <b>same baton in a relay race</b>—if the runner drops it at the handoff zone, the stopwatch breaks and the next runner starts a brand-new timer!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Over HTTP (Hypertext Transfer Protocol), SDKs (Software Development Kits) attach the W3C (World Wide Web Consortium) traceparent header automatically. Across an async queue, the producer must explicitly copy traceparent into message attributes and the consumer worker must extract it—otherwise the worker mints a new trace ID and your waterfall shows a blank gap.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus detail</small>Mention that keeping the same <code>trace_id</code> (trace identifier) also lets you jump straight from the worker's span to its structured <b>JSON</b> (JavaScript Object Notation) log for order <code>o-48213</code>.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and click Q1→Q4 to rehearse the four most common observability follow-ups."
+      ],
+      "learned": 6
+    }
+  ]
+}

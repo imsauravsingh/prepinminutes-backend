@@ -1,0 +1,1069 @@
+{
+  "slug": "search-engine-crawler",
+  "title": "Design a Search Engine & Web Crawler",
+  "subtitle": "Design a web-scale search engine and crawler like Google: politely crawl 1 billion pages/month at ~400 pages/s, deduplicate content, build a sharded inverted index across terabytes to petabytes, and rank 100K QPS (Queries Per Second) under 200 ms (milliseconds).",
+  "level": "Practice",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "web",
+      "label": "Public\nWeb",
+      "sub": "1B+ pages",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "globe",
+      "u": 0,
+      "v": 4,
+      "size": 0.94
+    },
+    {
+      "id": "dns",
+      "label": "DNS\nCache",
+      "sub": "domain → IP",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "globe",
+      "u": 5.5,
+      "v": -3,
+      "size": 0.88
+    },
+    {
+      "id": "frontier",
+      "label": "URL\nFrontier",
+      "sub": "priority + polite",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "layers",
+      "u": 5.5,
+      "v": 11,
+      "size": 0.94
+    },
+    {
+      "id": "fetcher",
+      "label": "HTML\nFetcher",
+      "sub": "worker pool",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 5.5,
+      "v": 4,
+      "size": 0.96
+    },
+    {
+      "id": "parser",
+      "label": "Parser &\nExtractor",
+      "sub": "text + links",
+      "shape": "hex",
+      "color": "client",
+      "icon": "cpu",
+      "u": 11,
+      "v": 4,
+      "size": 0.92
+    },
+    {
+      "id": "dedup",
+      "label": "Dedup\nFilter",
+      "sub": "SimHash + Bloom",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 11,
+      "v": 11,
+      "size": 0.9
+    },
+    {
+      "id": "index",
+      "label": "Inverted\nIndex",
+      "sub": "word → doc IDs",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 16.5,
+      "v": 4,
+      "size": 0.84
+    },
+    {
+      "id": "ranker",
+      "label": "Ranker",
+      "sub": "BM25 + PageRank",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "gauge",
+      "u": 16.5,
+      "v": -3,
+      "size": 0.88
+    },
+    {
+      "id": "query",
+      "label": "Query\nService",
+      "sub": "< 200 ms p99",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 11,
+      "v": -3,
+      "size": 0.92
+    }
+  ],
+  "links": [
+    {
+      "a": "frontier",
+      "b": "fetcher"
+    },
+    {
+      "a": "fetcher",
+      "b": "dns"
+    },
+    {
+      "a": "fetcher",
+      "b": "web"
+    },
+    {
+      "a": "fetcher",
+      "b": "parser"
+    },
+    {
+      "a": "parser",
+      "b": "dedup"
+    },
+    {
+      "a": "dedup",
+      "b": "frontier",
+      "dash": true
+    },
+    {
+      "a": "parser",
+      "b": "index"
+    },
+    {
+      "a": "dedup",
+      "b": "index",
+      "dash": true,
+      "via": [
+        [
+          16.5,
+          11
+        ]
+      ]
+    },
+    {
+      "a": "index",
+      "b": "ranker"
+    },
+    {
+      "a": "query",
+      "b": "ranker"
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Split search into two independent pipelines: an offline Web Crawler that discovers pages and an online Query Service that answers searches under 200 ms (milliseconds) p99 (99th percentile)",
+    "Design a polite, crash-safe URL (Uniform Resource Locator) Frontier using per-host queues, robots.txt rules, and a local DNS (Domain Name System) cache",
+    "Prevent infinite crawler traps and duplicate pages with Bloom filters, URL normalization, and SimHash near-duplicate fingerprints",
+    "Scale an Inverted Index across document-sharded clusters and combine BM25 text relevance with PageRank link authority",
+    "Answer senior interview follow-ups on crawler loops, site politeness, index sharding, and freshness/ranking quality"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, understand what a search engine does for everyday users",
+      "scene": {
+        "kind": "se-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · End-user view</span><div class=\"rp-flow\"><code>Billions of scattered websites</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Impossible to find one answer by hand</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Walking into a <b>giant library with a billion books piled on the floor</b> with no shelves, no signs, and no catalog — you know the answer is in there somewhere, but you could spend a lifetime looking!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why people need a Search Engine</small>The internet holds billions of pages — recipes, tutorials, news, and product manuals — scattered across millions of separate websites. Without a search engine, you would have to memorize the exact web address of every page you ever wanted to read. Press <b>Next</b> to see how search fixes this!</div>"
+          },
+          {
+            "label": "2 · Type Query",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">User action · Plain words</span><div class=\"rp-flow\"><code>Type “best pasta recipe”</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Instant lookup across pre-read pages</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking a <b>super-organized librarian</b> who already read every book last night and wrote down which pages mention “pasta” in a tidy back-of-book index!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens when you type a search</small>You type a few everyday words into the search box — no exact web address required. Notice the trick: the search engine does <b>not</b> rush out to visit millions of websites while you wait. It already read and organized them ahead of time!</div>"
+          },
+          {
+            "label": "3 · Ranked Results",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Issue resolved · Best answers first</span><div class=\"rp-flow\"><code>Millions of matching pages</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Top 10 most helpful links in < 0.2 s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Getting a <b>curated Top-10 shortlist</b> where the most trusted, freshest, and clearest guides sit right at the top instead of buried on page 400!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why ordering matters as much as finding</small>A million pages might contain the words “pasta” and “recipe”, including spam and broken blogs. In a fraction of a second, the search engine scores every match and shows the <b>cleanest, most trustworthy results first</b> with helpful titles and preview snippets.</div>"
+          },
+          {
+            "label": "4 · Open Best Page",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">End payoff · One click to the answer</span><div class=\"rp-flow\"><code>Tap top result</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Jump straight to the exact page</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening a book directly to the <b>exact bookmarked page</b> you needed — zero wandering through aisles!</div><div class=\"rp-card\" data-kind=\"what\"><small>From question to answer in seconds</small>You tap the top result and land directly on the real website. Everyday tools like <b>Google</b>, <b>Bing</b>, <b>DuckDuckGo</b>, and even site search inside <b>Wikipedia</b> or <b>Amazon</b> all run on this exact two-part idea: discover pages ahead of time, then rank matches in milliseconds.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to see what a search engine does for everyday users before diving into architecture."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two separate engines power search: Web Crawler vs Inverted Index",
+      "scene": {
+        "kind": "se-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Web Crawler (Discover)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Offline background pipeline · Write-heavy</span><div class=\"rp-flow\"><code>Seed URLs → Fetch HTML → Extract Links</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Continuously maps billions of pages</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A fleet of <b>polite night-shift librarians</b> who visit every bookstore in the world, read new books, jot down references to other books, and bring summaries back to the catalog!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Web Crawler does behind the scenes</small>Starting from a list of seed <b>URLs (Uniform Resource Locators)</b>, crawler workers fetch each page's <b>HTML (HyperText Markup Language)</b> over <b>HTTP (Hypertext Transfer Protocol)</b>, parse the <b>DOM (Document Object Model)</b> to extract clean text and outgoing hyperlinks, skip duplicates, and queue newly discovered links to visit next.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why crawling runs completely offline</small>Downloading billions of pages takes days or weeks and depends on slow external websites. Running the crawler asynchronously in the background means slow sites <b>never</b> slow down a live user's search.</div>"
+          },
+          {
+            "label": "2 · Inverted Index (Find Fast)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Online serving pipeline · Ultra-fast reads</span><div class=\"rp-flow\"><code>Query “pasta recipe” → Word → Doc IDs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Ranked Top 10 results in < 200 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>alphabetical index at the back of a textbook</b>: instead of flipping through all 800 pages to find “recursion”, you look up “recursion” once and immediately see <code>pages 42, 118, 305</code>!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Inverted Index & Query Service do</small>Scanning 1 billion stored pages linearly on every search would take hours. Instead, we flip (“invert”) the map: every word points to a sorted list of document IDs (a <b>posting list</b>) where that word appears. When a user searches, we intersect posting lists in <b>RAM (Random Access Memory)</b> and rank the best pages in under <b>200 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why separating both halves is the key insight</small>Crawling optimizes <b>throughput, politeness, and freshness</b>; searching optimizes <b>sub-200 ms (milliseconds) p99 (99th percentile) latency</b> across <b>100,000 QPS (Queries Per Second)</b>.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Compare the offline Web Crawler and the online Inverted Index to see how search engines stay fast at web scale."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Sizing",
+      "tag": "TECHNIQUE",
+      "title": "Size crawl throughput, storage, inverted index, and query QPS first",
+      "scene": {
+        "kind": "se-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Sizing",
+        "moments": [
+          {
+            "label": "1 · Scope",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify before drawing</span><div class=\"rp-flow\"><code>In scope: Crawl + Index + Rank + Search API</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Target: < 200 ms p99 · Polite & fresh</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking whether you are building a <b>neighborhood bookstore search or the Library of Congress</b> before ordering shelves — five minutes of scoping prevents wasted design!</div><div class=\"rp-card\" data-kind=\"what\"><small>Lock in functional and non-functional scope</small><b>In scope:</b> crawl public <b>HTML (HyperText Markup Language)</b> web pages from seed <b>URLs (Uniform Resource Locators)</b>, respect <code>robots.txt</code> politeness, deduplicate pages, build an inverted index, and serve a ranked search <b>API (Application Programming Interface)</b>.<br/><b>Out of scope for MVP (Minimum Viable Product):</b> image/video search, ads bidding, and personalized user profiles.<br/><b>Non-functional SLA (Service Level Agreement):</b> search latency under <b>200 ms (milliseconds)</b> at <b>p99 (99th percentile)</b> and zero site-crashing crawl bursts.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers watch this step</small>Drawing a clean boundary between web crawling, indexing, and query serving shows structured senior thinking right away.</div>"
+          },
+          {
+            "label": "2 · 1B Pages / Mo",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Crawl volume · Monthly refresh</span><div class=\"rp-flow\"><code>1 billion pages crawled per month</code><span aria-hidden=\"true\">→</span><code>12B pages/yr · ~60B over 5 years</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Planning a <b>monthly city-wide census</b> where some busy streets (news sites) are checked every hour while quiet cul-de-sacs (old blogs) are checked once a month!</div><div class=\"rp-card\" data-kind=\"what\"><small>Setting a realistic crawl budget</small>Assume our crawler refreshes <b>1 billion web pages per month</b> (a classic mid-to-large interview target; Google-scale systems run 10–100× larger, spanning multiple <b>PB (petabytes)</b>). Some pages are newly discovered, while popular news and wiki pages are re-crawled frequently to keep results fresh.</div><div class=\"rp-card\" data-kind=\"why\"><small>What this number anchors</small>Every downstream number — fetcher workers, network bandwidth, storage disks, and deduplication memory — flows directly from <b>1 billion pages/month</b>.</div>"
+          },
+          {
+            "label": "3 · 400 Pages/s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Crawl QPS · Fetcher throughput</span><div class=\"rp-flow\"><code>1B pages ÷ 2.5M seconds/month</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">≈ 400 pages/s avg · 800 pages/s peak</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>postal sorting hub</b> that must process 400 letters every single second, day and night, just to finish a billion-letter monthly goal on time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Converting monthly pages into pages/second</small>A 30-day month has roughly <code>30 × 86,400 ≈ 2.5–2.6 million seconds</code>.<br/>• <b>Average crawl rate:</b> 1 billion ÷ 2.5M s ≈ <b>400 pages/s</b>.<br/>• <b>Peak crawl rate (2×):</b> plan for <b>~800 pages/s</b>.<br/>• <b>Network bandwidth:</b> at ~150 KB average <b>HTML (HyperText Markup Language)</b> per page, 400 pages/s uses <b>~60 MB/s (~480 Mbps)</b> steady — easily handled by a modest fleet of async fetcher workers.</div><div class=\"rp-card\" data-kind=\"good\"><small>Key bottleneck surprise</small>Raw bandwidth is cheap; the real crawl bottleneck is waiting on slow external servers and <b>DNS (Domain Name System)</b> lookups — which is why fetchers use asynchronous I/O and local DNS caches.</div>"
+          },
+          {
+            "label": "4 · 150 TB Storage",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Raw page storage · TB to PB scale</span><div class=\"rp-flow\"><code>1B pages × 150 KB HTML = 150 TB/mo</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">5 years → ~9 PB raw (compressed ~2–3 PB)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Renting a <b>massive archive warehouse</b> for raw newspapers — and vacuum-sealing every stack (gzip/Zstd compression) so it takes 4× less floor space!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing raw HTML and metadata storage</small>• <b>Per page:</b> ~150 KB raw <b>HTML (HyperText Markup Language)</b> + ~500 bytes metadata (<b>URL (Uniform Resource Locator)</b>, timestamp, hash).<br/>• <b>Monthly raw content:</b> 1B × 150 KB ≈ <b>150 TB (terabytes)</b>/month.<br/>• <b>5-year archive (if versioned):</b> 150 TB × 60 = <b>9 PB (petabytes)</b> raw, or <b>~2–3 PB (petabytes)</b> compressed in object storage (like S3 or <b>HDFS (Hadoop Distributed File System)</b>) — while only storing the latest copy of 1B unique pages keeps active storage around <b>~150 TB (terabytes)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>What this number decides</small>Raw pages belong in cheap distributed blob/object storage, <b>not</b> in a relational <b>DB (Database)</b> — only compact extracted text and index postings need fast <b>SSD (Solid-State Drive)</b>/RAM.</div>"
+          },
+          {
+            "label": "5 · Inverted Index",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Search index footprint · Fits in sharded RAM/SSD</span><div class=\"rp-flow\"><code>1B docs × ~500 unique words</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Compressed index ≈ 20–50 TB across shards</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a <b>pocket-sized index booklet</b> on the front desk instead of carrying the entire 150-ton warehouse of full books for every customer question!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why the Inverted Index is much smaller than raw HTML</small>After stripping <b>HTML (HyperText Markup Language)</b> tags, scripts, ads, and stop-words, an average page contributes ~500 unique terms. Using integer document IDs and delta-encoding compression, the inverted index for 1 billion pages shrinks to roughly <b>20–50 TB (terabytes)</b> — and hot posting lists for top queries fit in <b>hundreds of GB (gigabytes)</b> of <b>RAM (Random Access Memory)</b> across index shards.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why sharding is mandatory</small>No single server holds 50 <b>TB (terabytes)</b> in memory or scans it in under 200 <b>ms (milliseconds)</b> — we will shard the index across dozens of parallel search nodes.</div>"
+          },
+          {
+            "label": "6 · 100K Query QPS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Serving traffic · Fan-out reads</span><div class=\"rp-flow\"><code>100,000 searches/sec (p99 < 200 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Query Cache + Parallel Shard Scatter-Gather</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>quiz show host asking 50 panelists at the exact same second</b> for their best answer, then picking the top 10 replies before the 200-millisecond buzzer rings!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing the live search serving tier</small>A busy search engine handles <b>~100,000 QPS (Queries Per Second)</b> at peak with a strict <b>SLA (Service Level Agreement)</b> of <b>< 200 ms (milliseconds)</b> at <b>p99 (99th percentile)</b>.<br/>• <b>Query result cache (RAM):</b> top ~20–30% repeated searches (“weather”, “youtube”, breaking news) return in <b>~5 ms (milliseconds)</b>.<br/>• <b>Cache misses:</b> a Query Coordinator fans out the query in parallel to all document shards, gathers top-K local candidates, merges/ranks them, and returns the Top 10.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why tail latency matters in scatter-gather</small>When 1 search asks 50 shards in parallel, <b>one slow shard</b> slows down the entire page — so we use strict timeouts, hedged requests, and replicated shard pools.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From back-of-the-envelope sizing to a two-pipeline search engine",
+        "subtitle": "How 1B pages/mo, 400 pages/s, 150 TB raw storage, and 100K query QPS shape every tier",
+        "chain": [
+          "1B Pages/mo (~400/s)",
+          "150 TB Raw HTML (Blob)",
+          "20–50 TB Inverted Index",
+          "Query Cache (RAM)",
+          "100K QPS (< 200 ms p99)"
+        ],
+        "items": [
+          {
+            "badge": "Crawl",
+            "label": "400 pages/s avg · 800 pages/s peak",
+            "detail": "1B pages ÷ 2.5M s/mo; async fetchers + local DNS cache remove network wait stalls.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Raw",
+            "label": "150 TB/mo raw HTML (PB-scale archive)",
+            "detail": "Compressed and stored in distributed blob/object storage, never inside a single SQL DB.",
+            "tone": "info"
+          },
+          {
+            "badge": "Index",
+            "label": "20–50 TB compressed Inverted Index",
+            "detail": "Stripped text mapped word → sorted doc IDs; sharded across parallel search nodes.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Query",
+            "label": "100K peak QPS under 200 ms p99",
+            "detail": "RAM query cache handles hot searches in ~5 ms; misses fan out in parallel across shards.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size crawl rate, raw storage, inverted index footprint, and 100K QPS search serving."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "web",
+        "dns",
+        "frontier",
+        "fetcher",
+        "parser",
+        "dedup",
+        "index",
+        "ranker",
+        "query"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every crawler & search component exists",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "frontier",
+          "to": "fetcher",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45,
+          "label": "next URL"
+        },
+        {
+          "from": "fetcher",
+          "to": "dns",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.5,
+          "label": "IP"
+        },
+        {
+          "from": "fetcher",
+          "to": "web",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.48,
+          "label": "HTTP GET"
+        },
+        {
+          "from": "fetcher",
+          "to": "parser",
+          "kind": "response",
+          "count": 2,
+          "speed": 0.48,
+          "label": "HTML"
+        },
+        {
+          "from": "parser",
+          "to": "dedup",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.45,
+          "label": "links"
+        },
+        {
+          "from": "dedup",
+          "to": "frontier",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.35,
+          "label": "new URL"
+        },
+        {
+          "from": "parser",
+          "to": "index",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45,
+          "label": "terms"
+        },
+        {
+          "from": "query",
+          "to": "ranker",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.58,
+          "label": "search"
+        },
+        {
+          "from": "ranker",
+          "to": "index",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "postings"
+        }
+      ],
+      "captions": {
+        "index": "sharded · < 200 ms"
+      },
+      "explains": "index",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "full",
+          "label": "1 · Map",
+          "title": "Full Search Engine & Web Crawler Architecture — End to End",
+          "html": true,
+          "view": {
+            "explains": "index",
+            "show": [
+              "web",
+              "dns",
+              "frontier",
+              "fetcher",
+              "parser",
+              "dedup",
+              "index",
+              "ranker",
+              "query"
+            ],
+            "flows": [
+              {
+                "from": "frontier",
+                "to": "fetcher",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "next URL"
+              },
+              {
+                "from": "fetcher",
+                "to": "dns",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.5,
+                "label": "IP"
+              },
+              {
+                "from": "fetcher",
+                "to": "web",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "HTTP GET"
+              },
+              {
+                "from": "fetcher",
+                "to": "parser",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.48,
+                "label": "HTML"
+              },
+              {
+                "from": "parser",
+                "to": "dedup",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.45,
+                "label": "links"
+              },
+              {
+                "from": "dedup",
+                "to": "frontier",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.35,
+                "label": "new URL"
+              },
+              {
+                "from": "parser",
+                "to": "index",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "terms"
+              },
+              {
+                "from": "query",
+                "to": "ranker",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.58,
+                "label": "search"
+              },
+              {
+                "from": "ranker",
+                "to": "index",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "postings"
+              }
+            ],
+            "captions": {
+              "index": "sharded · < 200 ms"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · Crawl + Index + Serve</span><div class=\"rp-flow\"><code>Frontier → Fetcher → Parser → Dedup</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Inverted Index ← Ranker ← Query Service</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>two-floor newsroom</b>: downstairs, reporters (<b>URL Frontier</b>, <b>Fetcher</b>, <b>Parser</b>, <b>Dedup</b>) politely gather articles from across the world and file words into a giant card catalog (<b>Inverted Index</b>); upstairs, editors (<b>Query Service</b> & <b>Ranker</b>) answer reader questions in milliseconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to walk through this diagram</small>Press <b>Next point →</b> (or click any pill below) to isolate each box one by one. For every component, you will see <b>why we added it</b> and <b>what drawback or problem</b> it brings.</div>"
+        },
+        {
+          "id": "frontier",
+          "label": "2 · Frontier",
+          "title": "URL Frontier — Priority Scheduling & Site Politeness",
+          "html": true,
+          "view": {
+            "explains": "frontier",
+            "show": [
+              "frontier",
+              "fetcher",
+              "dedup"
+            ],
+            "flows": [
+              {
+                "from": "dedup",
+                "to": "frontier",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.4,
+                "label": "unseen URL"
+              },
+              {
+                "from": "frontier",
+                "to": "fetcher",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "polite dequeue"
+              }
+            ],
+            "captions": {
+              "frontier": "priority + per-host queues"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Crawl Brain · Politeness + Priority</span><div class=\"rp-flow\"><code>Front queues (priority)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Back queues (1 host per queue + delay)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>airport air-traffic controller</b> who puts urgent flights first (priority) while spacing out landings on each runway so no single runway ever gets overwhelmed (politeness)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added the URL (Uniform Resource Locator) Frontier</small>A plain queue would accidentally hit one website 500 times in one second — looking like a denial-of-service attack and getting our crawler banned. The <b>URL Frontier</b> splits into <b>front queues</b> (important/fresh pages first) and <b>back queues</b> (one queue per domain with a cooldown timer between fetches).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>With billions of queued <b>URLs (Uniform Resource Locators)</b>, the Frontier cannot live purely in <b>RAM (Random Access Memory)</b> — it must spill to disk/RocksDB and replicate state so a crash never loses crawl progress or becomes a <b>SPOF (Single Point of Failure)</b>.</div>"
+        },
+        {
+          "id": "fetcher",
+          "label": "3 · Fetcher",
+          "title": "HTML Fetcher & Local DNS Cache — Fast Async Downloads",
+          "html": true,
+          "view": {
+            "explains": "fetcher",
+            "show": [
+              "web",
+              "dns",
+              "frontier",
+              "fetcher"
+            ],
+            "flows": [
+              {
+                "from": "frontier",
+                "to": "fetcher",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "URL + delay"
+              },
+              {
+                "from": "fetcher",
+                "to": "dns",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "cached IP"
+              },
+              {
+                "from": "fetcher",
+                "to": "web",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "HTTP GET"
+              }
+            ],
+            "captions": {
+              "dns": "local UDP/TCP cache",
+              "fetcher": "async workers · robots.txt"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Download Pool · Async I/O + DNS Cache</span><div class=\"rp-flow\"><code>Check robots.txt + DNS Cache</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Async HTTP GET → Public Web</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>delivery driver with a saved address book (DNS cache)</b> and a list of house rules (<code>robots.txt</code>) — they never waste time calling directory assistance for the same street twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we pair Fetcher Workers with a local DNS (Domain Name System) Cache</small>Standard <b>DNS (Domain Name System)</b> resolution can stall threads for 50–200 <b>ms (milliseconds)</b> on every page. Running a local DNS cache cuts lookup time to ~1 <b>ms (milliseconds)</b>, while async event-loop fetchers hold thousands of open <b>HTTP (Hypertext Transfer Protocol)</b> connections in parallel and enforce cached <code>robots.txt</code> rules.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / What breaks without care</small>Slow or malicious websites can hold connections open forever (“tarpits”) or serve 500 MB junk files — so every fetcher must enforce strict <b>connect/read timeouts</b> and <b>max page size limits</b> (e.g., 2–5 MB).</div>"
+        },
+        {
+          "id": "parser",
+          "label": "4 · Parser",
+          "title": "HTML Parser & Link Extractor — Clean Text & New URLs",
+          "html": true,
+          "view": {
+            "explains": "parser",
+            "show": [
+              "fetcher",
+              "parser",
+              "dedup",
+              "index"
+            ],
+            "flows": [
+              {
+                "from": "fetcher",
+                "to": "parser",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.5,
+                "label": "raw HTML"
+              },
+              {
+                "from": "parser",
+                "to": "dedup",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.48,
+                "label": "extracted links"
+              },
+              {
+                "from": "parser",
+                "to": "index",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "clean tokens"
+              }
+            ],
+            "captions": {
+              "parser": "strip DOM · normalize URLs"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Extraction Stage · DOM → Tokens + Links</span><div class=\"rp-flow\"><code>Raw HTML → Strip tags & scripts</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Clean words → Index · Links → Dedup</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>kitchen prep chef</b> who peels away inedible wrappers and stems (navigation bars, ads, HTML tags) so only clean ingredients reach the cooking pot (Inverted Index)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we separate Parsing from Fetching</small>The Parser walks the <b>HTML (HyperText Markup Language)</b> <b>DOM (Document Object Model)</b>, strips boilerplate tags, tokenizes/stems words (e.g., “running” → “run”) for the index, and normalizes relative hyperlinks (like <code>/about</code> → <code>https://site.com/about</code>) before sending them to deduplication.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Modern JavaScript-heavy single-page apps render empty <b>HTML (HyperText Markup Language)</b> until scripts execute — running headless browsers uses 10–50× more <b>CPU (Central Processing Unit)</b>, so engines only render JavaScript selectively for high-value domains.</div>"
+        },
+        {
+          "id": "dedup",
+          "label": "5 · Dedup",
+          "title": "Dedup Filter — Stop Loops & Near-Duplicate Pages",
+          "html": true,
+          "view": {
+            "explains": "dedup",
+            "show": [
+              "parser",
+              "dedup",
+              "frontier",
+              "index"
+            ],
+            "flows": [
+              {
+                "from": "parser",
+                "to": "dedup",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.5,
+                "label": "URL + SimHash"
+              },
+              {
+                "from": "dedup",
+                "to": "frontier",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.38,
+                "label": "only new URLs"
+              },
+              {
+                "from": "dedup",
+                "to": "index",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.38,
+                "label": "unique doc"
+              }
+            ],
+            "captions": {
+              "dedup": "Bloom filter + SimHash"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Waste Prevention · Zero Infinite Loops</span><div class=\"rp-flow\"><code>URL Bloom Filter + Content SimHash</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Drop seen links & ~30% duplicate pages</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>club stamp on your wrist</b> (Bloom filter for seen links) paired with a <b>plagiarism checker</b> (SimHash) that spots two essays differing only by the date at the top!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we need both URL and Content Deduplication</small>Roughly <b>25–30% of the web is duplicate or near-duplicate content</b> (print views, tracking parameters like <code>?utm_source=x</code>, mirrored docs). A <b>Bloom filter</b> in <b>RAM (Random Access Memory)</b> checks whether a <b>URL (Uniform Resource Locator)</b> was already seen in ~1–2 <b>GB (gigabytes)</b> per billion URLs, while <b>SimHash</b> detects near-identical page text.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>A Bloom filter can produce rare <b>false positives</b> (~0.1–1%, meaning a brand-new URL is accidentally skipped) and cannot easily delete entries — so large crawlers pair it with periodic resets or a disk-backed seen-URL store.</div>"
+        },
+        {
+          "id": "index",
+          "label": "6 · Index",
+          "title": "Sharded Inverted Index — Word → Sorted Document IDs",
+          "html": true,
+          "view": {
+            "explains": "index",
+            "show": [
+              "parser",
+              "index",
+              "ranker"
+            ],
+            "flows": [
+              {
+                "from": "parser",
+                "to": "index",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "doc tokens"
+              },
+              {
+                "from": "ranker",
+                "to": "index",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "intersect lists"
+              }
+            ],
+            "captions": {
+              "index": "document-sharded · 20–50 TB"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Core Data Structure · Document Sharding</span><div class=\"rp-flow\"><code>“pasta” → [doc 12, 88, 405]</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Intersect with “recipe” → fast matches</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Splitting a <b>giant library index across 50 desks by book number</b> — every desk checks its own 2% of books at the same time and hands back its best matches in milliseconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we shard the Inverted Index by Document ID</small>Each index shard owns a slice of documents and keeps a complete mini inverted index for those documents. On a multi-word search (“pasta recipe”), every shard intersects posting lists <b>locally in RAM/SSD</b> with zero cross-shard network joins.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Every single search fans out to <b>all shards</b> (scatter-gather), so if one shard stalls, tail latency spikes — requiring shard replicas and strict partial-result timeouts.</div>"
+        },
+        {
+          "id": "query",
+          "label": "7 · Query",
+          "title": "Query Service & Ranker — Sub-200 ms Ranked Top 10",
+          "html": true,
+          "view": {
+            "explains": "query",
+            "show": [
+              "query",
+              "ranker",
+              "index"
+            ],
+            "flows": [
+              {
+                "from": "query",
+                "to": "ranker",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.58,
+                "label": "100K QPS"
+              },
+              {
+                "from": "ranker",
+                "to": "index",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "top-K per shard"
+              }
+            ],
+            "captions": {
+              "query": "cache + scatter-gather",
+              "ranker": "BM25 + PageRank"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Serving Layer · Two-Stage Ranking</span><div class=\"rp-flow\"><code>Query Cache → Fast BM25 + PageRank</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Re-rank top 100 → Return Top 10 (< 200 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>talent show audition</b>: quick judges narrow 10,000 contestants down to 100 finalists in seconds (BM25 + PageRank), then head judges carefully pick the Top 10 winners!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we use a Query Cache + Two-Stage Ranker</small>First, the <b>Query Service</b> checks a <b>RAM (Random Access Memory)</b> query cache (~25% hit rate in ~5 <b>ms (milliseconds)</b>). On a miss, shards return top candidates using fast <b>BM25 (Best Matching 25)</b> text relevance + precomputed <b>PageRank</b> authority; the Ranker merges them and builds rich preview snippets under <b>200 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Cached query results can stay slightly stale during fast-breaking news, and running heavy machine-learning rankers on too many candidates blows the 200 <b>ms (milliseconds)</b> budget — so heavy scoring only runs on the top ~100 candidates.</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Search Engine & Web Crawler system diagram",
+        "subtitle": "Every component from polite URL crawling to sub-200 ms ranked search — why it exists and its trade-off",
+        "chain": [
+          "URL Frontier (Polite)",
+          "Fetcher + DNS Cache",
+          "Parser + Dedup Filter",
+          "Sharded Inverted Index",
+          "Ranker + Query Service"
+        ],
+        "items": [
+          {
+            "badge": "Frontier",
+            "label": "Priority + Per-Host Politeness Queues",
+            "detail": "Crawls important/fresh pages first while enforcing per-domain cooldowns so sites never get overloaded.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Fetch",
+            "label": "Async HTML Fetchers + Local DNS Cache",
+            "detail": "Downloads ~400–800 pages/s with robots.txt checks, strict timeouts, and ~1 ms cached DNS lookups.",
+            "tone": "info"
+          },
+          {
+            "badge": "Clean",
+            "label": "DOM Parser + Bloom / SimHash Dedup",
+            "detail": "Extracts clean tokens and normalized links while dropping infinite loops and ~30% duplicate pages.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Index",
+            "label": "Document-Sharded Inverted Index",
+            "detail": "Maps words to sorted doc IDs so multi-word intersections run locally on each shard in milliseconds.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Serve",
+            "label": "Query Cache + Two-Stage Ranker",
+            "detail": "Combines BM25 relevance, PageRank authority, and freshness to serve 100K QPS under 200 ms p99.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Walk the 6-stage pipeline from seed URLs to ranked search results",
+      "scene": {
+        "kind": "se-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · Seed & Frontier",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 1 · Crawl entry & priority</span><div class=\"rp-flow\"><code>Seed URLs → Priority Front Queues</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Important & fast-changing sites first</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Starting a <b>city tour from major train stations (seed URLs)</b> and sorting your sightseeing list so top landmarks go before tiny alleys!</div><div class=\"rp-card\" data-kind=\"what\"><small>How crawling begins and prioritizes pages</small>We seed the crawler with diverse, high-authority <b>URLs (Uniform Resource Locators)</b> across topics and languages. A <b>Prioritizer</b> scores each URL by historical update frequency, PageRank, and domain reputation, routing it into one of several priority <b>front queues</b> inside the URL Frontier.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why a single FIFO (First-In, First-Out) queue fails at web scale</small>Without priority queues, millions of low-value spam links would bury breaking news pages and delay fresh updates for weeks.</div>"
+          },
+          {
+            "label": "2 · Politeness & DNS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stage 2 · Respect every website</span><div class=\"rp-flow\"><code>1 Back Queue per Host + Min-Heap Timer</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">≤ 1 req/s per site + Local DNS Cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Knocking politely once every few seconds</b> instead of banging on a neighbor's door 50 times at once — and remembering their street address instead of looking it up every visit!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Back Queues + robots.txt protect target websites</small>A router maps every URL by hostname (<code>wiki.org</code>, <code>bbc.com</code>) into a dedicated <b>back queue</b>. A min-heap tracks each host's next allowed fetch timestamp (typically <code>10×</code> the last download time or the site's <code>Crawl-delay</code> in <code>robots.txt</code>). Meanwhile, a local <b>DNS (Domain Name System)</b> cache resolves hostnames to <b>IP (Internet Protocol)</b> addresses in ~1 <b>ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Two wins at once</small>Your crawler downloads 400–800 pages/s across thousands of different domains in parallel, while no single website ever sees more than a gentle trickle.</div>"
+          },
+          {
+            "label": "3 · Fetch & Parse",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 3 · Async download & DOM extraction</span><div class=\"rp-flow\"><code>Fetcher Workers → Raw Blob Store</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Parser → Clean Tokens + Normalized Links</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>fishing boat hauling nets to the dock (Fetcher)</b> while a separate sorting crew (<b>Parser</b>) cleans the catch, packs fillets for market, and tosses back seaweed!</div><div class=\"rp-card\" data-kind=\"what\"><small>Decoupling network I/O from CPU parsing</small>Fetcher workers download raw <b>HTML (HyperText Markup Language)</b> over <b>HTTP (Hypertext Transfer Protocol)</b> with strict timeouts and save raw pages to distributed blob storage. Separate Parser workers parse the <b>DOM (Document Object Model)</b>, strip scripts/boilerplate, extract title/headings/body tokens, and normalize outgoing links (removing fragments like <code>#top</code> and sorting query params).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why decouple via a message queue?</small>A malformed HTML page can spike parser <b>CPU (Central Processing Unit)</b> or crash a parser worker — decoupling ensures fetchers keep humming without losing downloaded pages.</div>"
+          },
+          {
+            "label": "4 · Dedup & Traps",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Stage 4 · Block loops & 30% web clones</span><div class=\"rp-flow\"><code>Seen-URL Bloom Filter + SimHash + Depth Cap</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Stops infinite calendars & duplicates</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dropping <b>breadcrumbs in a maze</b> so you never walk in circles, and refusing to step onto an endless escalator of fake calendar pages (<code>/cal/2099/12/31</code>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Defeating crawler traps and duplicate content</small>Three guards keep the crawler healthy:<br/>• <b>URL Dedup:</b> a memory-efficient <b>Bloom filter</b> (backed by a distributed key-value store) skips already-visited <b>URLs (Uniform Resource Locators)</b>.<br/>• <b>Content Dedup:</b> <b>SimHash</b> creates a 64-bit fingerprint so near-identical pages (different ads, same article) share almost the same bits and get dropped.<br/>• <b>Trap Limits:</b> cap max URL length, max path depth, and max pages per domain.</div><div class=\"rp-card\" data-kind=\"good\"><small>Massive cost savings</small>Dropping ~30% duplicate pages saves tens of <b>TB (terabytes)</b> of storage and keeps search results free of ten copies of the same article.</div>"
+          },
+          {
+            "label": "5 · Sharded Index",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 5 · MapReduce / Streaming Index Build</span><div class=\"rp-flow\"><code>Doc Tokens → Inverted Index Shards</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">word → [docID, freq, positions]</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>50 librarians each maintaining a <b>mini card catalog for their own wing of the library</b> — adding new books only updates one wing, and searches check all 50 wings at the same time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Building and sharding the Inverted Index</small>Indexing workers invert each unique document into <code>term → posting list</code> entries (storing document ID, term frequency, and word positions for phrase search like <code>“pasta recipe”</code>). Documents are hashed across <b>N document shards</b> (each replicated for high availability) and written in immutable segments merged in the background (like an <b>LSM-tree (Log-Structured Merge-tree)</b> / Lucene segment).</div><div class=\"rp-card\" data-kind=\"good\"><small>Why immutable segments matter</small>Readers never lock against writers — new crawled pages appear in fresh tiny segments within seconds while background compaction keeps disk reads sequential and fast.</div>"
+          },
+          {
+            "label": "6 · Query & Rank",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 6 · Sub-200 ms Scatter-Gather & Rank</span><div class=\"rp-flow\"><code>Query → Cache → Scatter to N Shards → Gather</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Merge + BM25 + PageRank → Top 10</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant expediter</b> checking if a popular dish is already hot on the pass (Query Cache); if not, calling all stations at once, plating the best dishes, and serving the table in under 200 milliseconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Serving 100K QPS (Queries Per Second) end to end</small>1) Check the <b>RAM (Random Access Memory)</b> <b>Query Cache</b> (~5 <b>ms (milliseconds)</b> on hit).<br/>2) On a miss, the Query Coordinator parses/spell-checks the query and fans out to all document shards in parallel.<br/>3) Each shard intersects posting lists and returns its top ~50 candidates scored by <b>BM25 (Best Matching 25)</b> + offline <b>PageRank</b>.<br/>4) The Aggregator merges results, runs a richer re-ranker on the top ~100, attaches highlighted snippets, and replies under <b>200 ms (milliseconds)</b> <b>p99 (99th percentile)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why partial results beat timeouts</small>If 1 of 50 shards fails to reply within 120 <b>ms (milliseconds)</b>, returning the merged Top 10 from the other 49 shards keeps the <b>SLA (Service Level Agreement)</b> green instead of showing an error page.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end 6-stage Search Engine & Web Crawler pipeline",
+        "subtitle": "How polite crawling, deduplication, document sharding, and scatter-gather ranking fit together",
+        "chain": [
+          "Seed & Priority Frontier",
+          "Per-Host Politeness + DNS",
+          "Async Fetch & DOM Parse",
+          "Bloom + SimHash Dedup",
+          "Document-Sharded Index",
+          "Cache + Scatter-Gather Rank"
+        ],
+        "items": [
+          {
+            "badge": "Frontier",
+            "label": "Front Priority + Back Per-Host Queues",
+            "detail": "Balances urgent fresh pages with strict per-domain rate limits and robots.txt compliance.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Fetch",
+            "label": "Async Workers + Local DNS Cache",
+            "detail": "Resolves domains in ~1 ms and streams raw HTML into distributed blob storage.",
+            "tone": "info"
+          },
+          {
+            "badge": "Dedup",
+            "label": "Bloom Filter + SimHash + Trap Caps",
+            "detail": "Eliminates infinite calendar traps and ~30% duplicate/near-duplicate web pages.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Serve",
+            "label": "Document Shards + Two-Stage Ranking",
+            "detail": "Query cache + parallel scatter-gather + BM25/PageRank delivers Top 10 under 200 ms p99.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to trace how seed URLs become politely crawled pages, deduplicated tokens, sharded indexes, and sub-200 ms search results."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Trade-offs & Scale",
+      "tag": "TECHNIQUE",
+      "title": "Four critical design trade-offs interviewers always probe",
+      "scene": {
+        "kind": "se-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-offs & Scale",
+        "moments": [
+          {
+            "label": "1/4 · BFS vs DFS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Traversal order · Breadth-First wins</span><div class=\"rp-flow\"><code>DFS → Stuck in one deep site trap</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">BFS + Priority → Broad, safe web coverage</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Exploring a <b>museum floor-by-floor (BFS)</b> so you see the famous highlights first, instead of disappearing down one endless basement staircase (DFS) and missing the whole museum!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why crawlers use BFS (Breadth-First Search) over DFS (Depth-First Search)</small><b>DFS (Depth-First Search)</b> follows one site's links endlessly deep — hammering one server (breaking politeness!) and getting stuck in infinite dynamic URL traps. <b>BFS (Breadth-First Search)</b> discovers top-level, high-authority pages across many domains first. In production, we use <b>prioritized BFS</b>: breadth-first by default, boosted by PageRank and update frequency.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The catch with pure BFS</small>Naive BFS still queues links from the same page consecutively (all pointing to the same host) — which is why we pair BFS with per-host <b>back queues</b> in the URL Frontier.</div>"
+          },
+          {
+            "label": "2/4 · Politeness",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Crawl ethics · Don't DDoS (Distributed Denial of Service) small sites</span><div class=\"rp-flow\"><code>Robots.txt + Per-Host Queue + Backoff</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Steady 400–800 pages/s · Zero bans</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Checking the store hours sign on the door (<code>robots.txt</code>)</b> and waiting your turn in line — if the clerk looks swamped (HTTP 429/503), you step back and return later!</div><div class=\"rp-card\" data-kind=\"what\"><small>How production crawlers enforce politeness</small>1) Fetch and cache each host's <code>robots.txt</code> (24-hour <b>TTL (Time To Live)</b>) to honor <code>Disallow</code> paths and <code>Crawl-delay</code>.<br/>2) Map each domain to <b>one back queue</b> so only one worker talks to a small host at a time.<br/>3) Use adaptive delay (e.g., wait <code>10×</code> the previous response latency) and exponential backoff on <b>HTTP (Hypertext Transfer Protocol)</b> <code>429</code> / <code>503</code>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why politeness protects your crawler too</small>Aggressive crawling gets your IP range blocked by firewalls and CDNs, permanently blinding your search engine to major websites.</div>"
+          },
+          {
+            "label": "3/4 · Doc vs Term Shard",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Index sharding · Document-based wins</span><div class=\"rp-flow\"><code>Term shard → Hot-word & network-join pain</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Doc shard → Local joins & even load</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dividing a <b>team of 10 researchers by assigning each 10% of the books (Document Sharding)</b> instead of making one unlucky person handle every book containing the word “the” (Term Sharding)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Document-partitioned vs Term-partitioned Inverted Index</small>• <b>Term-based sharding</b> (Shard A owns A–M words, Shard B owns N–Z): sounds neat, but common words create massive <b>hotspots</b>, and a 3-word query must ship huge posting lists across the network to intersect them.<br/>• <b>Document-based sharding</b> (each shard owns 1/N of all web pages): every shard intersects multi-word queries <b>locally in RAM</b>, balances load evenly, and survives a dead shard with graceful partial results.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Google and Elasticsearch choose Document Sharding</small>Zero cross-shard posting-list transfers, simple re-indexing when a single page updates, and predictable horizontal scaling.</div>"
+          },
+          {
+            "label": "4/4 · Freshness",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Recrawl strategy · Adaptive schedule</span><div class=\"rp-flow\"><code>News: every 5 min · Blogs: weekly</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fresh results without wasting crawl budget</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking the <b>weather forecast every hour</b> while checking your <b>passport expiration once a year</b> — you match how often you check to how often things actually change!</div><div class=\"rp-card\" data-kind=\"what\"><small>Keeping 1 billion pages fresh on a fixed crawl budget</small>You cannot recrawl 1 billion pages every hour. Instead, track each page's <b>change history</b> (using <code>ETag</code>, <code>Last-Modified</code>, and content hash diffs):<br/>• <b>High-churn sites</b> (news homepages, stock/sports feeds) get high priority and recrawl every few minutes.<br/>• <b>Static pages</b> (archived docs, old blogs) back off to weekly or monthly checks.<br/>• <b>Conditional HTTP GET</b> (<code>If-None-Match</code>) returns lightweight <code>304 Not Modified</code> when nothing changed.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus real-time shortcut</small>Read <b>XML (Extensible Markup Language)</b> sitemaps and publisher push feeds (like IndexNow/<b>RSS (Really Simple Syndication)</b>) so brand-new breaking articles enter the index in under a minute!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Four senior trade-offs in Search Engine & Web Crawler design",
+        "subtitle": "Prioritized BFS, per-host politeness, document sharding, and adaptive freshness",
+        "chain": [
+          "Prioritized BFS",
+          "Per-Host Politeness",
+          "Document Sharding",
+          "Adaptive Freshness"
+        ],
+        "items": [
+          {
+            "badge": "Crawl",
+            "label": "Prioritized BFS over DFS",
+            "detail": "Covers high-value pages broadly without getting trapped inside one deep dynamic website.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Polite",
+            "label": "robots.txt + Per-Host Delay + Backoff",
+            "detail": "Keeps target sites healthy and prevents IP bans while still hitting 400–800 pages/s globally.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Shard",
+            "label": "Document Sharding over Term Sharding",
+            "detail": "Eliminates hot-word bottlenecks and cross-network posting-list joins.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Fresh",
+            "label": "Adaptive Recrawl + 304 + Sitemaps",
+            "detail": "Spends crawl budget on fast-changing news while backing off on static archives.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Compare BFS vs DFS, Politeness, Document vs Term Sharding, and Adaptive Freshness one decision at a time."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Adapt the crawler & index setup for 4 real-world search workloads",
+      "scene": {
+        "kind": "se-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "Breaking News",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Best fit: Fast-Lane Frontier + Push Feeds + Freshness Boost</span><div class=\"rp-flow\"><code>RSS / Sitemap push → Crawl in < 60 s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Real-time index segment + recency ranking</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>express ambulance lane on the highway</b> — breaking headlines skip the regular monthly crawl traffic and go straight to the front page!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Breaking News needs a dedicated fast lane</small>Waiting days for a normal breadth-first crawl makes news search useless. Subscribe to publisher <b>RSS/sitemaps</b>, give news domains top Frontier priority (recrawling every 1–5 minutes), write straight into near-real-time in-memory index segments, and boost <b>recency</b> heavily in the Ranker while keeping Query Cache <b>TTL (Time To Live)</b> short (~30–60 s).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Do not cache breaking-news queries for hours — users searching an ongoing event will see outdated scores or headlines.</div>"
+          },
+          {
+            "label": "Docs & Code Search",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Best fit: Webhook Indexing + Exact/N-Gram Tokens</span><div class=\"rp-flow\"><code>Git push webhook → Incremental re-index</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sub-100 ms exact symbol & phrase search</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>office librarian who gets a text the instant someone edits a binder</b> — no need to wander the whole building guessing which page changed!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Docs & Code Search replaces blind crawling with webhooks</small>For internal docs, developer portals, or code repositories, you own the source! Skip politeness delays and trigger incremental indexing directly from <b>Git webhooks</b> or <b>CMS (Content Management System)</b> saves. Use custom tokenizers (camelCase splitting, trigrams) so searching <code>getUserById</code> or <code>HTTP 503</code> matches exact symbols instantly.</div><div class=\"rp-card\" data-kind=\"good\"><small>Permission safety note</small>Attach document <b>ACL (Access Control List)</b> tags to every index entry so private repositories never leak into another team's search results.</div>"
+          },
+          {
+            "label": "E-Commerce Catalog",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Structured Facets + Near-Real-Time Stock Sync</span><div class=\"rp-flow\"><code>Product DB change stream → Index update</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">BM25 + Price/Rating/In-Stock filters</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>shoe store display connected to the stockroom scanner</b> — the moment the last Size 9 sells, the shelf tag updates so shoppers never queue for an out-of-stock shoe!</div><div class=\"rp-card\" data-kind=\"what\"><small>How E-Commerce search differs from open web search</small>Instead of crawling random HTML, stream product changes from the catalog <b>DB (Database)</b> into the inverted index. Combine text matching (<b>BM25 (Best Matching 25)</b>) with <b>faceted filters</b> (brand, price range, prime shipping, in-stock) and business ranking signals (conversion rate, ratings, availability).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why freshness splits into two tiers</small>Product descriptions change rarely, while <b>price and inventory</b> change every second — store volatile fields in fast partial-update doc-values or join them at rank time.</div>"
+          },
+          {
+            "label": "Global Web Index",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Geo-Distributed Crawlers + PB Shards + PageRank</span><div class=\"rp-flow\"><code>Multi-region fetchers + 100s of doc shards</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">SimHash + PageRank + Query Cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running <b>local bureaus on every continent</b> that gather regional news fast, translate it into one global index, and serve nearby readers from the closest data center!</div><div class=\"rp-card\" data-kind=\"what\"><small>Scaling to billions of pages worldwide</small>Deploy regional crawler fleets close to target websites to cut cross-ocean latency, enforce strict <code>robots.txt</code> + SimHash deduplication across <b>PB (petabytes)</b> of raw pages, compute offline <b>PageRank</b> over the web link graph, and replicate document-sharded indexes across global serving regions for sub-200 <b>ms (milliseconds)</b> <b>p99 (99th percentile)</b> everywhere.</div><div class=\"rp-card\" data-kind=\"good\"><small>Handling spam at global scale</small>Combine PageRank trust signals, link-farm detection, and content quality classifiers so spam sites cannot game keyword stuffing.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see how crawling, indexing, freshness, and ranking adapt to different search products."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "The 30-second pitch and 4 follow-up questions interviewers ask",
+      "scene": {
+        "kind": "se-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second whiteboard pitch</span><div class=\"rp-flow\"><code>Crawl (400–800/s) + Dedup → Sharded Index</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Query Cache + Scatter-Gather (< 200 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Summarizing a search engine in two halves</b>: a polite night-shift fleet that maps and deduplicates the web into a sharded back-of-book index, and a sub-200 ms daytime serving tier that ranks the Top 10!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“I split a search engine into two decoupled pipelines. Offline, a <b>Web Crawler</b> pulls seed <b>URLs (Uniform Resource Locators)</b> from a <b>URL Frontier</b> with priority front queues and per-host politeness back queues, resolves domains via a local <b>DNS (Domain Name System)</b> cache, fetches ~400–800 pages/s asynchronously while respecting <code>robots.txt</code>, parses clean text from the <b>HTML (HyperText Markup Language)</b> <b>DOM (Document Object Model)</b>, and removes loops and ~30% duplicate pages with a <b>Bloom filter</b> and <b>SimHash</b>. Online, a <b>document-sharded Inverted Index</b> serves <b>100K QPS (Queries Per Second)</b> under <b>200 ms (milliseconds)</b> <b>p99 (99th percentile)</b> using a <b>RAM (Random Access Memory)</b> query cache, parallel scatter-gather, and two-stage <b>BM25 + PageRank</b> ranking.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>It cleanly separates offline throughput from online latency and hits every major bottleneck in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · Avoid Loops",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up 1 · Crawler traps & duplicates</span><div class=\"rp-flow\"><code>Bloom Filter + URL Normalization + SimHash</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Depth & URL-length caps block infinite traps</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Checking off visited rooms on a map</b>, recognizing cloned rooms by their furniture (SimHash), and refusing to walk past floor 10 of a suspiciously endless staircase!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Websites can trap crawlers with cyclic links, session query parameters, or infinite calendars like <code>/calendar/2099/05/12</code>. I defend in four layers: first, <b>normalize URLs</b> (lowercase host, strip fragments and tracking params); second, check a <b>Bloom filter</b> (backed by a seen-URL store) to skip visited links; third, run <b>SimHash</b> on page text to drop near-duplicate content; and fourth, enforce <b>max URL length, max path depth, and per-domain page caps</b>.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Only checking exact URL string equality — that misses tracking-param clones (<code>?ref=1</code> vs <code>?ref=2</code>) and infinite dynamic calendar traps.</div>"
+          },
+          {
+            "label": "Q2 · Don't Crash Sites",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 2 · Politeness & robots.txt</span><div class=\"rp-flow\"><code>Per-Host Back Queues + Min-Heap Delay</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cached robots.txt + HTTP 429/503 backoff</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>One dedicated checkout lane per website</b> with a polite timer between requests — even if you have 1,000 workers, each small blog only sees one gentle visitor at a time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Even though our crawler fetches 400–800 pages/s globally, we never hammer one host. The <b>URL Frontier</b> routes URLs by domain into <b>one back queue per host</b>, scheduled by a min-heap cooldown timer (at least <code>10×</code> the site's last response time or its <code>robots.txt</code> <code>Crawl-delay</code>). We cache <code>robots.txt</code> rules per host, honor <code>Disallow</code> paths, and apply exponential backoff whenever a site returns <b>HTTP (Hypertext Transfer Protocol)</b> <code>429</code> or <code>503</code>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you understand the two-tier Mercator-style URL Frontier (priority front queues + politeness back queues).</div>"
+          },
+          {
+            "label": "Q3 · Scale Index",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 3 · Sharding & sub-200 ms reads</span><div class=\"rp-flow\"><code>Document-Sharded Index + Replicas</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">RAM Query Cache + Parallel Scatter-Gather</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving <b>50 librarians each 2% of the library</b> so multi-word lookups happen locally at every desk without passing giant stacks of index cards back and forth across the room!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A 20–50 <b>TB (terabytes)</b> inverted index cannot live on one machine. I shard <b>by document ID</b> rather than by term: every shard holds a complete mini inverted index for its slice of pages, so multi-word intersections run locally with zero cross-shard joins and no hot-word hotspots. On reads, a <b>RAM (Random Access Memory)</b> query cache serves ~25% of hot queries in ~5 <b>ms (milliseconds)</b>; misses scatter-gather across replicated shards in parallel with strict timeouts so one slow shard never breaks our 200 <b>ms (milliseconds)</b> <b>SLA (Service Level Agreement)</b>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus senior signal</small>Contrasting document sharding vs term sharding — and mentioning partial-result timeouts for tail latency — is a textbook senior answer.</div>"
+          },
+          {
+            "label": "Q4 · Ranking Quality",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up 4 · Relevance, authority & freshness</span><div class=\"rp-flow\"><code>Stage 1: BM25 + PageRank (fast)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Stage 2: ML Re-rank top 100 + Freshness</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>two-round hiring process</b>: a quick resume screen narrows 10,000 applicants down to 100 strong matches, then a careful panel interviews the finalists to pick the Top 10!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Good ranking balances three signals: <b>relevance</b> (how well the page matches the query via <b>BM25 (Best Matching 25)</b>, title/heading boosts, and phrase proximity), <b>authority</b> (offline <b>PageRank</b> and spam filtering so trustworthy sites beat keyword-stuffed spam), and <b>freshness</b> (recency boosts for news or time-sensitive queries). To stay under 200 <b>ms (milliseconds)</b>, I use <b>two-stage ranking</b>: fast BM25 + PageRank filters millions of docs down to the top ~100 candidates, then a richer machine-learning ranker scores only those 100 to produce the final Top 10.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Running a heavy neural or ML ranker across every matching document — with millions of matches, that takes seconds instead of milliseconds.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second Search Engine & Crawler pitch and all 4 interview follow-ups on traps, politeness, index sharding, and ranking."
+      ],
+      "learned": 5
+    }
+  ]
+}

@@ -1,0 +1,808 @@
+{
+  "slug": "client-server-request-lifecycle",
+  "title": "Client–Server & the Request Lifecycle",
+  "subtitle": "Follow one web request from typing a URL (Uniform Resource Locator) to seeing pixels on screen — and see where every millisecond goes.",
+  "level": "Beginner",
+  "minutes": 15,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Browser",
+      "caption": "same country",
+      "shape": "laptop",
+      "color": "client",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "dns",
+      "label": "DNS",
+      "sub": "resolver",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "globe",
+      "u": 0,
+      "v": -3,
+      "size": 0.9
+    },
+    {
+      "id": "server",
+      "label": "Web\nServer",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 10,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "cache",
+      "label": "Cache",
+      "sub": "Redis",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 10,
+      "v": -3,
+      "size": 0.9
+    },
+    {
+      "id": "db",
+      "label": "Database",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 17,
+      "v": 4,
+      "size": 0.88
+    }
+  ],
+  "links": [
+    {
+      "a": "client",
+      "b": "dns"
+    },
+    {
+      "a": "client",
+      "b": "server"
+    },
+    {
+      "a": "server",
+      "b": "cache"
+    },
+    {
+      "a": "server",
+      "b": "db"
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Separate what belongs on the Client (browser or app) from what must stay on the Server (rules, secrets, and Database)",
+    "Walk all 6 phases of a web request: URL, DNS (Domain Name System), TCP (Transmission Control Protocol), TLS (Transport Layer Security), HTTP (Hypertext Transfer Protocol), and Rendering",
+    "Pinpoint where latency goes and cut load time using a CDN (Content Delivery Network), Keep-Alive connection reuse, and caching",
+    "Choose between Thin Client (SSR — Server-Side Rendering) vs Thick Client (CSR — Client-Side Rendering) and Pull vs Push (SSE — Server-Sent Events & WebSocket)",
+    "Answer the classic “What happens when you type a URL?” interview question cleanly in 30–60 seconds"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Client vs Server",
+      "tag": "PROBLEM",
+      "title": "Two sides of every web request",
+      "scene": {
+        "kind": "cs-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Client vs Server",
+        "moments": [
+          {
+            "label": "1 · Client",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Asks & draws · Untrusted</span><div class=\"rp-flow\"><code>User clicks button</code><span aria-hidden=\"true\">→</span><code>Browser sends HTTP request & draws UI</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant diner reading the menu</b>: you decide what to order and enjoy the meal at your table, but you never walk into the kitchen to change prices or touch the pantry.</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Client does</small>The <b>Client</b> (a web browser or mobile app) sends <b>HTTP (Hypertext Transfer Protocol)</b> requests and renders <b>HTML (Hypertext Markup Language)</b>, <b>CSS (Cascading Style Sheets)</b>, and <b>JS (JavaScript)</b> into pixels on your screen. Pure <b>UI (User Interface)</b> jobs — like opening dropdowns, animating charts, or sorting 20 rows already on screen — run locally for instant feel.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Golden rule: never trust the client</small>Anyone can inspect or edit code running on their own laptop. Validate email formats on the client for instant feedback, but <b>never</b> trust client-sent checkout prices, permissions, or secret <b>API (Application Programming Interface)</b> keys.</div>"
+          },
+          {
+            "label": "2 · Server",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Decides & protects · Trusted</span><div class=\"rp-flow\"><code>Request arrives at Server</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Verify auth → Query DB → Safe reply</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>restaurant kitchen and cashier</b>: it checks your order, looks up the real menu price, fetches ingredients from the locked pantry, and hands back the finished plate.</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Server does</small>The <b>Server</b> is the remote computer you control. It verifies who the user is, enforces permissions, calculates checkout totals, holds secret keys, and is the <b>only</b> layer allowed to talk to the <b>DB (Database)</b> or Cache.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this split powers every system</small>Every large system design — from Instagram to Uber — is this exact Client–Server picture stretched out with more servers, caches, and databases behind the server boundary.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each side to compare what belongs on the Client (browser or phone) versus the trusted Server."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [
+        "client",
+        "dns",
+        "server",
+        "cache",
+        "db"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Full Client–Server system diagram — start to finish",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.86,
+      "flows": [
+        {
+          "from": "client",
+          "to": "dns",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.48,
+          "label": "where is it?",
+          "labelIcon": "globe"
+        },
+        {
+          "from": "client",
+          "to": "server",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.42,
+          "label": "request"
+        },
+        {
+          "from": "server",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.5
+        },
+        {
+          "from": "server",
+          "to": "db",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4
+        },
+        {
+          "from": "server",
+          "to": "client",
+          "kind": "response",
+          "count": 1,
+          "speed": 0.42
+        }
+      ],
+      "badges": {
+        "client": {
+          "text": "shows the page",
+          "icon": "browser"
+        },
+        "server": {
+          "text": "rules + data",
+          "icon": "server"
+        }
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Client–Server Full Cycle — Browser to Database & Back",
+        "subtitle": "Watch the complete picture first, then inspect each building block one by one",
+        "chain": [
+          "Browser",
+          "DNS",
+          "Web Server",
+          "Cache (Redis)",
+          "Database",
+          "Reply"
+        ],
+        "items": [
+          {
+            "badge": "1",
+            "label": "Browser (Client)",
+            "detail": "Sends requests from the user's device and paints HTML/CSS/JS pixels — never talks straight to the database.",
+            "tone": "info"
+          },
+          {
+            "badge": "2",
+            "label": "DNS (Domain Name System)",
+            "detail": "Translates a human name like example.com into the Web Server's IP (Internet Protocol) address.",
+            "tone": "warn"
+          },
+          {
+            "badge": "3",
+            "label": "Web Server (Rules + Data)",
+            "detail": "Checks login and permissions, runs business rules, and chooses whether to read Cache or Database.",
+            "tone": "ok"
+          },
+          {
+            "badge": "4",
+            "label": "Cache & Database",
+            "detail": "Cache (Redis) returns hot reads in ~1 ms from RAM; Database persists durable rows safely on disk.",
+            "tone": "info"
+          }
+        ]
+      },
+      "focus": [
+        {
+          "id": "all",
+          "label": "1 · Full Diagram",
+          "html": true,
+          "view": {
+            "explains": "server",
+            "show": [
+              "client",
+              "dns",
+              "server",
+              "cache",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "client",
+                "to": "dns",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.48,
+                "label": "where is it?",
+                "labelIcon": "globe"
+              },
+              {
+                "from": "client",
+                "to": "server",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.42,
+                "label": "request"
+              },
+              {
+                "from": "server",
+                "to": "cache",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.5
+              },
+              {
+                "from": "server",
+                "to": "db",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "server",
+                "to": "client",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.42
+              }
+            ],
+            "badges": {
+              "client": {
+                "text": "shows the page",
+                "icon": "browser"
+              },
+              "server": {
+                "text": "rules + data",
+                "icon": "server"
+              }
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Live blueprint · Full cycle</span><div class=\"rp-flow\"><code>Browser → DNS → Web Server</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache / DB → Reply back to Browser</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>One complete trip to a <b>restaurant</b>: check the map for the address (<b>DNS</b>), place your order at the counter (<b>Web Server</b>), grab a ready meal (<b>Cache</b>) or cook from the pantry (<b>Database</b>), and serve your table (<b>Browser</b>).</div><div class=\"rp-card\" data-kind=\"what\"><small>How to walk through this diagram</small>Click <b>Next point →</b> (or any pill below) to inspect each box one by one — <b>Browser</b>, <b>DNS</b>, <b>Web Server</b>, <b>Cache</b>, and <b>Database</b> — and see exactly why each piece exists.</div>"
+        },
+        {
+          "id": "client",
+          "label": "2 · Browser",
+          "html": true,
+          "view": {
+            "explains": "client",
+            "show": [
+              "client",
+              "dns",
+              "server"
+            ],
+            "flows": [
+              {
+                "from": "client",
+                "to": "server",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.42,
+                "label": "request"
+              },
+              {
+                "from": "server",
+                "to": "client",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.42
+              }
+            ],
+            "badges": {
+              "client": {
+                "text": "shows the page",
+                "icon": "browser"
+              }
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Client · Same country</span><div class=\"rp-flow\"><code>User taps link</code><span aria-hidden=\"true\">→</span><code>Browser asks Web Server & paints UI</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your <b>table in the dining room</b>: you read the menu, press the bell, and enjoy the dish — you never step into the kitchen.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why we keep it separate</small>The browser runs on the user's device and shows <b>rules + data</b> returned by the server. Keeping it separate means anyone can inspect their laptop without leaking database passwords or secrets.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Watch out</small>Distance matters: a user in the <b>same country</b> gets fast round trips (~20 ms), while a user on another continent waits much longer unless you add edge servers.</div>"
+        },
+        {
+          "id": "dns",
+          "label": "3 · DNS",
+          "html": true,
+          "view": {
+            "explains": "dns",
+            "show": [
+              "client",
+              "dns"
+            ],
+            "flows": [
+              {
+                "from": "client",
+                "to": "dns",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.5,
+                "label": "where is it?",
+                "labelIcon": "globe"
+              }
+            ],
+            "badges": {
+              "dns": {
+                "text": "name → IP address",
+                "icon": "globe"
+              }
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Lookup · Phonebook</span><div class=\"rp-flow\"><code>example.com</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">93.184.216.34 (IP address)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your phone's <b>Contacts app</b>: you tap a friendly name instead of memorizing a long number.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why we added it</small><b>DNS (Domain Name System)</b> turns readable URLs into the server's <b>IP (Internet Protocol)</b> address so you can swap or move servers behind the scenes without telling users.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Watch out</small>Adds a lookup hop on a cold visit — caching answers for a <b>TTL (Time To Live)</b> makes repeat visits nearly instant.</div>"
+        },
+        {
+          "id": "server",
+          "label": "4 · Web Server",
+          "html": true,
+          "view": {
+            "explains": "server",
+            "show": [
+              "client",
+              "server",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "client",
+                "to": "server",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45,
+                "label": "GET /orders"
+              },
+              {
+                "from": "server",
+                "to": "db",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "server",
+                "to": "client",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.45
+              }
+            ],
+            "badges": {
+              "server": {
+                "text": "rules + data",
+                "icon": "server"
+              }
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Trusted brain · Rules + data</span><div class=\"rp-flow\"><code>Check user & rules</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Read/write data → Send 200 OK</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>head chef & cashier</b>: verifies your order, checks permissions, computes the real price, and decides which station to ask.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why we added it</small>Centralizes all security checks, secret <b>API (Application Programming Interface)</b> keys, and business logic in one trusted place you control.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Watch out</small>A single Web Server hits <b>CPU (Central Processing Unit)</b> and memory limits under heavy traffic — add a Load Balancer and multiple copies to scale out.</div>"
+        },
+        {
+          "id": "cache",
+          "label": "5 · Cache",
+          "html": true,
+          "view": {
+            "explains": "cache",
+            "show": [
+              "client",
+              "server",
+              "cache"
+            ],
+            "flows": [
+              {
+                "from": "client",
+                "to": "server",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "server",
+                "to": "cache",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.55,
+                "label": "RAM hit"
+              },
+              {
+                "from": "server",
+                "to": "client",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.48
+              }
+            ],
+            "badges": {
+              "cache": {
+                "text": "~1 ms in RAM",
+                "tone": "good",
+                "icon": "key"
+              }
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Fast shelf · Redis RAM</span><div class=\"rp-flow\"><code>Popular data requested</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Served from RAM in ~1 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping the <b>most-ordered drinks right on the front counter</b> so staff don't walk to the back pantry every single time.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why we added it</small>An in-memory Cache (like <b>Redis</b>) stores hot answers in <b>RAM (Random Access Memory)</b> — dramatically faster than hitting disk and saves the Database from repeating identical queries.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Watch out</small>Cached copies can go stale when data updates, so always expire them with a timer or clear them on write.</div>"
+        },
+        {
+          "id": "db",
+          "label": "6 · Database",
+          "html": true,
+          "view": {
+            "explains": "db",
+            "show": [
+              "server",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "server",
+                "to": "db",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4,
+                "label": "save / read"
+              }
+            ],
+            "badges": {
+              "db": {
+                "text": "permanent disk",
+                "icon": "db"
+              }
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Source of truth · Durable</span><div class=\"rp-flow\"><code>Server writes order</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Saved safely to disk forever</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>locked pantry & ledger book</b>: even if the kitchen lights flicker and restart, every saved record is still safely written inside.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why we added it</small>The <b>DB (Database)</b> persists accounts, orders, and shared state durably on disk. Only the trusted Web Server connects to it directly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Watch out</small>Disk reads are slower (~10 ms+) than RAM (~1 ms) and harder to scale than stateless servers — pair it with a Cache and indexes.</div>"
+        }
+      ],
+      "text": [
+        "Start with the full Client–Server picture, then click each component pill to inspect how it fits into every request."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Request Lifecycle",
+      "tag": "TECHNIQUE",
+      "title": "Six hops from pressing Enter to seeing the page",
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-End Request Lifecycle (URL to Pixels)",
+        "subtitle": "Every hop a browser takes before and after the server builds your page",
+        "chain": [
+          "1 · Type URL",
+          "2 · DNS → IP",
+          "3 · TCP + TLS",
+          "4 · HTTP GET",
+          "5 · Server + DB",
+          "6 · Draw Page"
+        ],
+        "items": [
+          {
+            "label": "1 · Type URL (Uniform Resource Locator)",
+            "detail": "Browser parses protocol (HTTPS), domain (shop.com), and path (/orders).",
+            "tone": "info"
+          },
+          {
+            "label": "2 · Find IP via DNS (Domain Name System)",
+            "detail": "Translates shop.com into a numeric IP (Internet Protocol) address, usually cached in 0–20 ms.",
+            "tone": "warn"
+          },
+          {
+            "label": "3 · Connect via TCP + TLS Handshakes",
+            "detail": "TCP (Transmission Control Protocol) opens a reliable pipe (1 trip) and TLS (Transport Layer Security) 1.3 encrypts it (1 trip).",
+            "tone": "warn"
+          },
+          {
+            "label": "4 · Send HTTP (Hypertext Transfer Protocol) Request",
+            "detail": "Browser sends GET /orders with headers and login cookies over the encrypted pipe.",
+            "tone": "info"
+          },
+          {
+            "label": "5 · Build Reply on Server & DB (Database)",
+            "detail": "Server checks auth, runs logic (~5 ms), reads Cache (~1 ms) or DB (~10 ms), and returns 200 OK + HTML.",
+            "tone": "ok"
+          },
+          {
+            "label": "6 · Draw Page & Fetch Assets",
+            "detail": "Browser renders HTML and downloads CSS, JS, and images — often from a nearby CDN (Content Delivery Network).",
+            "tone": "ok"
+          }
+        ]
+      },
+      "scene": {
+        "kind": "cs-lifecycle",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Request Lifecycle",
+        "moments": [
+          {
+            "label": "1 · Type URL",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Phase 1 of 6 · Browser parses address</span><div class=\"rp-flow\"><code>https://shop.com/orders</code><span aria-hidden=\"true\">→</span><code>HTTPS + shop.com + /orders</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a <b>mailing address on an envelope</b>: before the mail carrier even picks it up, you separate the delivery method (registered mail), the building name (shop.com), and the apartment number (/orders).</div><div class=\"rp-card\" data-kind=\"what\"><small>Parsing the URL (Uniform Resource Locator)</small>When you type a <b>URL (Uniform Resource Locator)</b> like <code>https://shop.com/orders</code>, the browser breaks it into three parts: the secure scheme <b>HTTPS (Hypertext Transfer Protocol Secure)</b>, the domain name (<code>shop.com</code>), and the requested path (<code>/orders</code>).</div><div class=\"rp-card\" data-kind=\"why\"><small>Zero network calls yet</small>This parsing happens locally in microseconds — the browser has not even left your laptop yet.</div>"
+          },
+          {
+            "label": "2 · Find IP",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Phase 2 of 6 · Phonebook lookup</span><div class=\"rp-flow\"><code>shop.com</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">DNS → 93.184.216.34 (0–20 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Looking up a friend's <b>phone number in your contacts</b> before dialing: humans remember names like <code>shop.com</code>, while internet routers only dial numeric addresses.</div><div class=\"rp-card\" data-kind=\"what\"><small>DNS (Domain Name System) to IP (Internet Protocol)</small>The browser asks a <b>DNS (Domain Name System)</b> resolver for the server's <b>IP (Internet Protocol)</b> address (for example, <code>93.184.216.34</code>). Because DNS answers are cached in your browser, operating system, and local resolver, this step usually takes just <b>0–20 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview bonus</small>Mention that DNS caching at multiple layers is why repeat visits skip a slow worldwide lookup.</div>"
+          },
+          {
+            "label": "3 · Connect",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Phase 3 of 6 · 2 round trips before data</span><div class=\"rp-flow\"><code>TCP (SYN/SYN-ACK/ACK) + TLS 1.3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Reliable encrypted pipe</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Calling a bank: first you say <b>“Hello, can you hear me?”</b> so the line is confirmed (TCP), then you <b>verify identity and agree on a secret code</b> (TLS) before sharing your account number.</div><div class=\"rp-card\" data-kind=\"what\"><small>TCP (Transmission Control Protocol) + TLS (Transport Layer Security)</small>First, a <b>TCP (Transmission Control Protocol)</b> 3-way handshake (<code>SYN → SYN-ACK → ACK</code>) opens a reliable connection (<b>1 full round trip</b>). Next, for <b>HTTPS (Hypertext Transfer Protocol Secure)</b>, <b>TLS (Transport Layer Security)</b> 1.3 checks the server's certificate and agrees on encryption keys (<b>1 more round trip</b>).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why distance hurts here</small>Two full round trips happen before a single byte of your webpage is even requested! That is why keeping connections alive (Keep-Alive) saves huge time.</div>"
+          },
+          {
+            "label": "4 · Send Request",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Phase 4 of 6 · First real app bytes</span><div class=\"rp-flow\"><code>GET /orders + Headers + Cookies</code><span aria-hidden=\"true\">→</span><code>Travels over encrypted pipe</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing your <b>written order slip and membership card</b> across the counter once the cashier is ready to listen.</div><div class=\"rp-card\" data-kind=\"what\"><small>HTTP (Hypertext Transfer Protocol) Request</small>Only now does the browser send the <b>HTTP (Hypertext Transfer Protocol)</b> request: a method (like <code>GET</code> to read or <code>POST</code> to create), the path (<code>/orders</code>), headers (device &amp; language), and session cookies proving who is logged in.</div><div class=\"rp-card\" data-kind=\"good\"><small>Idempotency quick check</small><code>GET</code>, <code>PUT</code>, and <code>DELETE</code> are <b>idempotent</b> (safe to retry if the network blips). <code>POST</code> is not — retrying a payment <code>POST</code> without an idempotency key could charge a card twice!</div>"
+          },
+          {
+            "label": "5 · Build Reply",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Phase 5 of 6 · Fast server work (~15 ms)</span><div class=\"rp-flow\"><code>Server (~5 ms) + DB (~10 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">200 OK + HTML payload</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The kitchen checking your VIP badge, grabbing your saved order from the fridge (cache) or pantry (database), and plating it in seconds.</div><div class=\"rp-card\" data-kind=\"what\"><small>Inside the Server & DB (Database)</small>The server parses the request, checks auth and permissions (~<b>5 ms</b> illustrative), and fetches data from an in-memory cache (~<b>1 ms</b>) or the <b>DB (Database)</b> (~<b>10 ms</b>). It packs a status code — <code>2xx</code> success (<code>200 OK</code>), <code>3xx</code> redirect, <code>4xx</code> client error, or <code>5xx</code> server error — plus the response body.</div><div class=\"rp-card\" data-kind=\"why\"><small>Surprise for beginners</small>In an illustrative local request, server + database work takes just <b>15 ms</b>, while network round trips take <b>80 ms</b>. Most latency is travel time, not CPU!</div>"
+          },
+          {
+            "label": "6 · Draw Page",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Phase 6 of 6 · Pixels on screen</span><div class=\"rp-flow\"><code>200 OK + HTML</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Render + fetch CSS, JS, images (CDN)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Receiving the <b>blueprint of a room</b> first, then quickly pulling furniture and paint from the closest neighborhood warehouse instead of shipping them across the ocean.</div><div class=\"rp-card\" data-kind=\"what\"><small>Rendering & CDN (Content Delivery Network) Assets</small>The browser reads the returned <b>HTML (Hypertext Markup Language)</b>, builds the page structure, and fires parallel requests for <b>CSS (Cascading Style Sheets)</b>, <b>JS (JavaScript)</b>, and images — usually served from a nearby <b>CDN (Content Delivery Network)</b> edge node.</div><div class=\"rp-card\" data-kind=\"good\"><small>HTTP/2 bonus</small>Modern <b>HTTP/2</b> multiplexes many asset requests at once over the single open connection you already established.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Step through all 6 phases of a single web request from URL to rendered pixels."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Where Time Goes",
+      "tag": "TECHNIQUE",
+      "title": "Where the time goes — and the 3 levers that cut it",
+      "flowOverview": {
+        "buttonLabel": "View latency levers",
+        "title": "Where Request Time Goes (4 Illustrative Scenarios)",
+        "subtitle": "Compare how distance, Keep-Alive reuse, and caching change total page time",
+        "chain": [
+          "Nearby (95 ms)",
+          "Far Away (485 ms)",
+          "Reuse Pipe (165 ms)",
+          "Cached (86 ms)"
+        ],
+        "items": [
+          {
+            "label": "1 · Nearby Baseline (95 ms)",
+            "detail": "Same country (20 ms RTT): DNS 20 + TCP 20 + TLS 20 + HTTP 20 + Server 5 + DB 10 = 95 ms.",
+            "tone": "ok"
+          },
+          {
+            "label": "2 · Far Away User (485 ms)",
+            "detail": "Cross-continent (150 ms RTT): DNS 20 + TCP 150 + TLS 150 + HTTP 150 + Server 5 + DB 10 = 485 ms.",
+            "tone": "bad"
+          },
+          {
+            "label": "3 · Reuse Pipe via Keep-Alive (165 ms)",
+            "detail": "Same 150 ms continent, reusing open connection: skips DNS, TCP, and TLS (saves 320 ms!).",
+            "tone": "warn"
+          },
+          {
+            "label": "4 · Cache Hit in RAM (86 ms)",
+            "detail": "Nearby user with Redis cache hit (1 ms instead of 10 ms DB query): 80 + 5 + 1 = 86 ms.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "scene": {
+        "kind": "cs-latency",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Where Time Goes",
+        "moments": [
+          {
+            "label": "1 · Nearby (95 ms)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Baseline · 95 ms total</span><div class=\"rp-flow\"><code>DNS 20 + TCP 20 + TLS 20 + HTTP 20 + App 5 + DB 10</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">95 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Driving to a <b>coffee shop two blocks away</b>: walking in, ordering, paying, and grabbing your cup each take a tiny moment — 80% of the trip is walking back and forth, and only 15% is making the coffee.</div><div class=\"rp-card\" data-kind=\"what\"><small>Illustrative nearby breakdown</small>With a nearby server (illustrative <b>20 ms RTT — Round-Trip Time</b>): <b>DNS (Domain Name System)</b> 20 ms + <b>TCP (Transmission Control Protocol)</b> 20 ms + <b>TLS (Transport Layer Security)</b> 20 ms + <b>HTTP (Hypertext Transfer Protocol)</b> 20 ms + Server work 5 ms + <b>DB (Database)</b> query 10 ms = <b>95 ms</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Key insight</small>Even on a fast local network, <b>80 ms out of 95 ms</b> is spent crossing the wire. Count round trips first!</div>"
+          },
+          {
+            "label": "2 · Far Away (485 ms)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Distance penalty · 485 ms total</span><div class=\"rp-flow\"><code>3 round trips × 150 ms RTT + DNS 20 + Work 15</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">485 ms (5× slower!)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having a <b>back-and-forth letter exchange across an ocean</b>: every extra “Are you ready?” letter adds another full week of waiting, even if the reply takes 5 minutes to write.</div><div class=\"rp-card\" data-kind=\"what\"><small>How distance multiplies every round trip</small>Move the user to another continent (illustrative <b>150 ms RTT — Round-Trip Time</b>): local DNS stays 20 ms, server + DB stay 15 ms, but TCP (150) + TLS (150) + HTTP (150) balloon to <b>450 ms</b> — pushing total load from 95 ms to <b>485 ms</b>!</div><div class=\"rp-card\" data-kind=\"good\"><small>Lever 1: Move closer</small>Serve static files from a nearby <b>CDN (Content Delivery Network)</b> and deploy app servers in multiple regions to cut RTT dramatically.</div>"
+          },
+          {
+            "label": "3 · Reuse Pipe (165 ms)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Lever 2 · Keep-Alive saves 320 ms</span><div class=\"rp-flow\"><code>Skip DNS + TCP + TLS on open pipe</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">485 ms → 165 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Staying on the phone line</b> for your second question instead of hanging up, redialing the number, and re-verifying your security PIN every single time.</div><div class=\"rp-card\" data-kind=\"what\"><small>Connection Reuse (HTTP Keep-Alive & HTTP/2)</small>For the same far-away user (<b>150 ms RTT</b>), reusing an already-open connection drops DNS, TCP, and TLS to <b>0 ms</b>! Only 1 HTTP round trip (150 ms) + server (5 ms) + DB (10 ms) remain = <b>165 ms</b> — saving <b>320 ms</b> immediately.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviews love this</small>Cutting 2 unnecessary handshakes often beats weeks of backend code micro-optimization.</div>"
+          },
+          {
+            "label": "4 · Cached (86 ms)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Lever 3 · Cache hit saves DB disk read</span><div class=\"rp-flow\"><code>DB query (10 ms) → RAM Cache hit (1 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">95 ms → 86 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping your <b>most-used recipe taped to the fridge door</b> instead of walking down to the basement storage room to look it up every time.</div><div class=\"rp-card\" data-kind=\"what\"><small>In-Memory Caching (Redis / Memcached)</small>For a nearby user, serving the answer from an in-memory cache takes ~<b>1 ms</b> instead of a <b>10 ms</b> <b>DB (Database)</b> query: 20 + 20 + 20 + 20 + 5 + 1 = <b>86 ms</b>. Even better, caching protects your database from traffic spikes!</div><div class=\"rp-card\" data-kind=\"good\"><small>Remember the 3 speed levers</small>1. <b>Be closer</b> (CDN &amp; regions) · 2. <b>Make fewer trips</b> (Keep-Alive, TLS 1.3, HTTP/2) · 3. <b>Fetch less</b> (Cache).</div>"
+          }
+        ]
+      },
+      "text": [
+        "Compare the 4 illustrative timing waterfalls to see how distance, connection reuse, and caching reshape page load time."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Client & Push",
+      "tag": "TECHNIQUE",
+      "title": "How much work runs on the client — and how the server pushes news",
+      "flowOverview": {
+        "buttonLabel": "View client & push patterns",
+        "title": "Client Work (Thin vs Thick) & Live Updates (Pull vs Push)",
+        "subtitle": "Pick where HTML is built and how live messages reach the browser",
+        "chain": [
+          "Thin Client (SSR)",
+          "Thick Client (CSR)",
+          "Pull (Polling)",
+          "Push (SSE / WS)"
+        ],
+        "items": [
+          {
+            "label": "1 · Thin Client / SSR (Server-Side Rendering)",
+            "detail": "Server sends ready-to-display HTML: fast first load, strong SEO, easy on slow phones.",
+            "tone": "ok"
+          },
+          {
+            "label": "2 · Thick Client / CSR (Client-Side Rendering)",
+            "detail": "Browser downloads JS app once, then fetches tiny JSON: instant clicks and offline support.",
+            "tone": "info"
+          },
+          {
+            "label": "3 · Pull (Short & Long Polling)",
+            "detail": "Client asks repeatedly over standard HTTP; simple, but short polling wastes empty requests.",
+            "tone": "warn"
+          },
+          {
+            "label": "4 · Push (SSE & WebSocket)",
+            "detail": "One persistent connection: SSE (Server-Sent Events) for 1-way feeds, WebSocket for 2-way chat.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "scene": {
+        "kind": "cs-thin-thick",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Client & Push",
+        "moments": [
+          {
+            "label": "1 · Thin Client",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">SSR · Server builds ready HTML</span><div class=\"rp-flow\"><code>Browser asks GET /blog</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Server sends finished HTML page</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Ordering a <b>ready-to-eat hot meal</b>: you open the box and start eating immediately, though every extra side dish requires another trip to the kitchen.</div><div class=\"rp-card\" data-kind=\"what\"><small>Thin Client & SSR (Server-Side Rendering)</small>A <b>Thin Client</b> displays what the server sends. On the web, <b>SSR (Server-Side Rendering)</b> builds complete <b>HTML (Hypertext Markup Language)</b> on the server so the first page paints fast, search crawlers read it easily for <b>SEO (Search Engine Optimization)</b>, and weak phones do very little work.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off</small>Costs more server CPU and takes a full round trip on every new page click — best for blogs, news, and e-commerce pages.</div>"
+          },
+          {
+            "label": "2 · Thick Client",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">CSR · Browser runs the app</span><div class=\"rp-flow\"><code>Download JS once</code><span aria-hidden=\"true\">→</span><code>Clicks fetch tiny JSON → Instant UI</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stocking a <b>mini kitchen in your apartment</b>: setting it up takes a little longer on day one, but after that you can whip up snacks in seconds without calling delivery.</div><div class=\"rp-card\" data-kind=\"what\"><small>Thick Client & CSR (Client-Side Rendering)</small>A <b>Thick Client</b> runs the app locally using <b>JS (JavaScript)</b> or native mobile code and only asks the server for lightweight <b>JSON (JavaScript Object Notation)</b> data. First load is slower, but follow-up clicks feel instant and servers stay light.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best of both worlds (Hydration)</small>Most modern web apps render the first page with <b>SSR</b> for speed and SEO, then let the client take over for snappy clicks!</div>"
+          },
+          {
+            "label": "3 · Pull",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">HTTP Polling · Client asks repeatedly</span><div class=\"rp-flow\"><code>Client asks every 5s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Server: No… No… No… Yes!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A kid in the back seat asking <b>“Are we there yet?”</b> every 5 seconds — simple to understand, but exhausting for the driver when the answer is usually “No.”</div><div class=\"rp-card\" data-kind=\"what\"><small>Short Polling vs Long Polling</small>Standard <b>HTTP (Hypertext Transfer Protocol)</b> is request–response: the server cannot speak first. <b>Short polling</b> asks on a timer (easy, but creates many empty requests). <b>Long polling</b> asks once and the server holds the request open until news arrives, then reconnects.</div><div class=\"rp-card\" data-kind=\"why\"><small>When Pull is totally fine</small>Nightly reports, weather widgets, or dashboards where a 10–30 second delay is completely acceptable.</div>"
+          },
+          {
+            "label": "4 · Push",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">SSE & WebSocket · Real-time open pipe</span><div class=\"rp-flow\"><code>1 persistent connection</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Server pushes instant live events</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Radio broadcast (SSE)</b> where only the station talks to listeners, versus a <b>walkie-talkie / phone call (WebSocket)</b> where both sides talk freely at any moment.</div><div class=\"rp-card\" data-kind=\"what\"><small>SSE (Server-Sent Events) vs WebSocket</small><b>SSE (Server-Sent Events)</b> keeps one open HTTP stream from server to client — ideal for one-way live scores, stock tickers, or notifications, and it auto-reconnects. <b>WebSocket</b> opens a two-way full-duplex pipe — ideal for live chat, collaborative docs, and multiplayer games.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Scaling watch-out</small>Persistent connections are stateful, so scaling WebSockets needs sticky routing or a Pub/Sub (Publish/Subscribe) layer behind your servers.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Explore Thin vs Thick Clients and Pull vs Push to see how modern apps balance speed, interactivity, and live updates."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Pick the right Client–Server pattern for 4 real apps",
+      "scene": {
+        "kind": "cs-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Choose",
+        "moments": [
+          {
+            "label": "1 · Simple Blog",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner · Thin Client (SSR + CDN)</span><div class=\"rp-flow\"><code>Google visitor clicks article</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">CDN serves ready HTML (< 90 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing out a <b>printed newspaper at the corner stand</b> — readers start reading in a split second without assembling anything first.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Thin / SSR + CDN wins</small>Readers want instant text and search engines need readable <b>HTML (Hypertext Markup Language)</b> for <b>SEO (Search Engine Optimization)</b>. Caching server-rendered pages on a <b>CDN (Content Delivery Network)</b> keeps load times fast worldwide.</div><div class=\"rp-card\" data-kind=\"bad\"><small>When to switch later</small>If you later add an interactive in-browser code playground inside blog posts, hydrate only that widget on the client.</div>"
+          },
+          {
+            "label": "2 · Live Chat",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner · WebSocket Push</span><div class=\"rp-flow\"><code>Alice types → Server → Bob</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Two-way open pipe (instant)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening a <b>live two-way phone call</b> instead of mailing postcards back and forth every time someone says “Hey!”</div><div class=\"rp-card\" data-kind=\"good\"><small>Why WebSocket wins</small>Both sender and receiver push messages constantly. One persistent <b>WebSocket</b> connection delivers messages in milliseconds without thousands of wasteful empty <b>HTTP (Hypertext Transfer Protocol)</b> polling calls.</div><div class=\"rp-card\" data-kind=\"bad\"><small>When to switch later</small>For one-way read-only announcements or live sports tickers where users do not talk back, simpler <b>SSE (Server-Sent Events)</b> is easier to run.</div>"
+          },
+          {
+            "label": "3 · Offline Maps",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner · Thick Client</span><div class=\"rp-flow\"><code>Signal drops in tunnel</code><span aria-hidden=\"true\">→</span><code>Local app & tiles keep routing (0 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Carrying a <b>downloaded road atlas on your dashboard</b> — even when cell towers disappear in a mountain tunnel, you still see every turn immediately.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Thick Client wins</small>Downloading map tiles and routing code onto the device lets panning, zooming, and turn-by-turn guidance run with <b>0 ms</b> network latency — even completely offline.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Keep device storage and battery usage lean, and sync saved pins back to the server once connectivity returns.</div>"
+          },
+          {
+            "label": "4 · Bank Ledger",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Winner · Strict Server-Only Trust</span><div class=\"rp-flow\"><code>Transfer $50 request</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">HTTPS → Server Auth + DB + Idempotency Key</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing a withdrawal slip to a <b>bank teller behind glass</b>: you can write any number you want on the slip, but the teller always checks your ID and real ledger balance before moving cash.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Server-Only Trust wins</small>Prices, balances, permissions, and <b>DB (Database)</b> writes must run strictly on the server over <b>HTTPS (Hypertext Transfer Protocol Secure)</b>. Attach an <b>idempotency key</b> to <code>POST</code> transfers so network retries never double-charge.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Never do this</small>Never compute final checkout totals in browser <b>JS (JavaScript)</b> or ship secret payment <b>API (Application Programming Interface)</b> keys to the client.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world app to see which Client–Server pattern wins and why."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "Ace “What happens when you type a URL?” on the whiteboard",
+      "scene": {
+        "kind": "cs-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">3-Branch Whiteboard Strategy</span><div class=\"rp-flow\"><code>Client → Server Hub</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Lifecycle + Latency Levers + Client/Push</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving a <b>60-second movie trailer first</b>, then letting the interviewer pick which scene — DNS, TLS, Caching, or WebSockets — they want to zoom into.</div><div class=\"rp-card\" data-kind=\"what\"><small>How to structure your answer</small>1. Separate <b>Client</b> (asks &amp; draws) from <b>Server</b> (trusted rules &amp; DB).<br/>2. Walk the 6 hops in exact order (URL → DNS → TCP → TLS → HTTP → Render).<br/>3. Name the 3 latency levers (CDN, Keep-Alive, Cache) and ask where they want to go deeper.</div><div class=\"rp-card\" data-kind=\"good\"><small>Up next in Fundamentals</small>Next lesson: <b>DNS (Domain Name System)</b> — how a domain name becomes an IP address and why it is cached at every layer.</div>"
+          },
+          {
+            "label": "Q1 · Lifecycle",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Q1 · Hop-by-hop walkthrough</span><div class=\"rp-flow\"><code>URL → DNS → TCP → TLS → HTTP</code><span aria-hidden=\"true\">→</span><code>Server/DB → 200 OK → Render</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>6-stop relay race</b>: name each runner in order and drop one concrete optimization (like DNS cache or TLS 1.3) at every handoff.</div><div class=\"rp-card\" data-kind=\"what\"><small>Exact sequence to speak aloud</small><b>DNS (Domain Name System)</b> resolves the <b>IP (Internet Protocol)</b> address → <b>TCP (Transmission Control Protocol)</b> handshake opens the pipe → <b>TLS (Transport Layer Security)</b> 1.3 encrypts it → <b>HTTP (Hypertext Transfer Protocol)</b> GET hits the server &amp; <b>DB (Database)</b> → browser renders <b>HTML (Hypertext Markup Language)</b> and fetches assets from a <b>CDN (Content Delivery Network)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common mistake</small>Jumping straight from “browser sends HTTP” to “database replies” while skipping DNS, TCP, and TLS handshakes.</div>"
+          },
+          {
+            "label": "Q2 · Latency",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Q2 · Where time actually goes</span><div class=\"rp-flow\"><code>Network trips > Server CPU</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">CDN + Keep-Alive + Cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Shipping a package across continents: making the warehouse pack 2 seconds faster barely helps if the ship still makes <b>three ocean crossings</b>.</div><div class=\"rp-card\" data-kind=\"what\"><small>The 3 speed levers to name</small>Point out that network round trips dominate latency, then list: <b>1) Be closer</b> via a <b>CDN (Content Delivery Network)</b> or regional servers, <b>2) Cut round trips</b> via HTTP Keep-Alive, HTTP/2, and TLS 1.3, and <b>3) Fetch less</b> via in-memory caching (~1 ms vs ~10 ms DB query).</div><div class=\"rp-card\" data-kind=\"good\"><small>Senior signal</small>Saying “reusing the connection removes DNS, TCP, and TLS round trips” immediately shows practical networking depth.</div>"
+          },
+          {
+            "label": "Q3 · Thin vs Thick",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Q3 · Where UI work runs</span><div class=\"rp-flow\"><code>Content site → SSR</code><span aria-hidden=\"true\">→</span><code>Interactive / offline app → CSR</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Choosing between a <b>ready-made meal (SSR)</b> for instant first bite versus a <b>stocked kitchen (CSR)</b> for fast repeat cooking.</div><div class=\"rp-card\" data-kind=\"what\"><small>Clean trade-off to state</small><b>Thin Client / SSR (Server-Side Rendering)</b> gives fast first paint, strong <b>SEO (Search Engine Optimization)</b>, and works well on slow phones. <b>Thick Client / CSR (Client-Side Rendering)</b> gives instant follow-up clicks and offline capability. Many apps combine both via hydration.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trust reminder</small>Whether Thin or Thick, never trust client-submitted prices, roles, or permissions — always verify on the server.</div>"
+          },
+          {
+            "label": "Q4 · Pull vs Push",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Q4 · Real-time updates</span><div class=\"rp-flow\"><code>1-way live → SSE</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">2-way live → WebSocket</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Matching the tool to the conversation: <b>check mailbox later (Polling)</b>, <b>listen to live radio (SSE)</b>, or <b>open a phone call (WebSocket)</b>.</div><div class=\"rp-card\" data-kind=\"what\"><small>Exact rule to quote</small>Use <b>Polling</b> when a few seconds of delay is fine (reports), <b>SSE (Server-Sent Events)</b> for one-way server-to-client feeds (live scores, stock tickers), and <b>WebSocket</b> for two-way real-time interaction (chat, multiplayer games).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Do not suggest 1-second HTTP polling for a million-user chat app — it floods servers with empty requests.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 3-branch whiteboard, click any Q&A tab, and copy the 30-second answer to rehearse aloud."
+      ],
+      "learned": 5
+    }
+  ]
+}

@@ -1,0 +1,410 @@
+{
+  "slug": "saga-pattern-cqrs",
+  "title": "Sagas & CQRS",
+  "subtitle": "Coordinate multi-service workflows safely without locking databases using the Saga Pattern, and scale reads and writes independently with CQRS (Command Query Responsibility Segregation).",
+  "level": "Advanced",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Explain why microservices break single-database ACID (Atomicity, Consistency, Isolation, Durability) transactions and how Sagas replace blocking locks",
+    "Trace Saga happy paths, failures, and semantic compensating undo actions across Choreography and Orchestration",
+    "Split write models from fast read projections using CQRS (Command Query Responsibility Segregation) and handle eventual read lag gracefully",
+    "Distinguish Plain CQRS from CQRS + Event Sourcing, and compare 2PC (Two-Phase Commit) against Sagas in production",
+    "Pick the right pattern for travel bookings, checkout + feeds, simple admin apps, and banking audit ledgers in interviews"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Two Patterns",
+      "tag": "PROBLEM",
+      "title": "Two patterns that keep microservices reliable and fast at scale",
+      "scene": {
+        "kind": "saga-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Two core patterns",
+        "moments": [
+          {
+            "label": "1 · Saga Pattern",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Multi-service workflow safety</span><div class=\"rp-flow\"><code>Order → Pay → Inventory</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">If Step 3 fails → Run undo steps in reverse</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Booking a <b>flight, hotel, and rental car from three different companies</b>: there is no single magic undo button across all three, so if the car rental sells out, you call the hotel and airline to cancel and refund your earlier bookings!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Saga Pattern solves</small>In microservices, each service owns its own <b>DB (Database)</b>, so you lose single-database <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> transactions. A <b>Saga</b> breaks one big business workflow into a chain of small local commits; if a later step fails, earlier services run <b>compensating transactions</b> (semantic undo actions like refunding a charge or releasing stock) in reverse order.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it beats locking</small>Holding locks across multiple databases via <b>2PC (Two-Phase Commit)</b> freezes traffic whenever one service slows down; Sagas keep every service fast and independent.</div>"
+          },
+          {
+            "label": "2 · CQRS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Split writes from reads</span><div class=\"rp-flow\"><code>Commands → Write DB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Events → Fast Read DB (~5 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A busy restaurant with a <b>separate order kitchen (writes)</b> and a <b>printed menu display board (reads)</b>: 500 hungry diners can read the board in 2 seconds without crowding the chefs while they cook!</div><div class=\"rp-card\" data-kind=\"what\"><small>What CQRS (Command Query Responsibility Segregation) solves</small><b>CQRS (Command Query Responsibility Segregation)</b> separates the <b>Command side</b> (writes that validate rules and mutate normalized tables) from the <b>Query side</b> (pre-joined, read-optimized views served in a few <b>ms (milliseconds)</b>). When a command succeeds, an event updates the read store asynchronously.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why teams pair Sagas + CQRS</small>Sagas coordinate safe writes across microservices, while <b>CQRS (Command Query Responsibility Segregation)</b> stitches their events into fast dashboards and search feeds without slow cross-service joins.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pattern to see how Sagas keep multi-service writes consistent and how CQRS keeps reads blazing fast."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Saga Pattern",
+      "tag": "TECHNIQUE",
+      "title": "Saga Pattern step by step: local commits, failures, and compensating undos",
+      "scene": {
+        "kind": "saga-flows",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Saga Pattern lifecycle",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Sequence of local commits</span><div class=\"rp-flow\"><code>T1 → T2 → T3</code><span aria-hidden=\"true\">→</span><code>No global lock · Paired with Undo C2 → C1</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>relay race with a safety plan</b>: each runner finishes their own lap locally and hands off the baton, and if Runner 3 trips, Runners 2 and 1 cleanly walk back their moves instead of freezing the whole stadium!</div><div class=\"rp-card\" data-kind=\"what\"><small>What a Saga actually is</small>A <b>Saga</b> is a sequence of local <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> transactions inside separate services (<code>T1</code>, <code>T2</code>, <code>T3</code>). Each step commits to its own <b>DB (Database)</b> right away and triggers the next step, while defining a matching <b>compensating action</b> (<code>C1</code>, <code>C2</code>) to undo its business effect if a later step fails.</div><div class=\"rp-card\" data-kind=\"why\"><small>Key insight for freshers</small>A Saga does <i>not</i> give instant all-or-nothing isolation across services — instead, it guarantees <b>eventual atomicity</b>: either every step finishes, or every completed step is semantically undone.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">When monolith ACID breaks</span><div class=\"rp-flow\"><code>1 Shared DB → ACID</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3 Microservice DBs → Saga Pattern</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Moving from a <b>single family notebook</b> (where one pen strokes out a mistake cleanly) to <b>three separate company ledgers</b> (airline, hotel, bank) where no single person owns all three books!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why & where teams use Sagas</small>Inside one <b>SQL (Structured Query Language)</b> database, a single <code>BEGIN ... COMMIT</code> gives full <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> safety. Once you split into Order, Payment, and Inventory services — each with its own <b>DB (Database)</b> — a single transaction cannot span them. Sagas shine in <b>e-commerce checkouts, travel bookings, ride-hailing trips, and food delivery workflows</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Where NOT to use a Saga</small>If all your tables live inside one single database, skip Sagas completely and just use a normal local database transaction!</div>"
+          },
+          {
+            "label": "3 · Happy Path",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">All 3 services succeed</span><div class=\"rp-flow\"><code>1. Order Created → 2. Card Charged</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3. Stock Reserved → Order Confirmed</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Ordering a <b>custom pizza online</b>: the order ticket prints, your card clears, and the kitchen grabs the last box of dough — each station does its job in ~20 <b>ms (milliseconds)</b> and passes the ticket along!</div><div class=\"rp-card\" data-kind=\"what\"><small>Tracing the happy path</small><b>Step 1 (Order Service):</b> writes <code>PENDING</code> to the Order <b>DB (Database)</b>.<br/><b>Step 2 (Payment Service):</b> charges $80 and commits locally.<br/><b>Step 3 (Inventory Service):</b> reserves 1 item and commits locally.<br/>Finally, Order updates from <code>PENDING</code> to <code>CONFIRMED</code> — zero cross-database locks were ever held.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Every database commits in a few <b>ms (milliseconds)</b>, so throughput stays high even during flash sales.</div>"
+          },
+          {
+            "label": "4 · Step 3 Fails",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Partial commit problem</span><div class=\"rp-flow\"><code>Order OK · Payment $80 OK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Inventory = 0 left → FAIL!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Paying the cashier for a <b>concert T-shirt</b>, walking to the pickup counter, and hearing <b>“sorry, we just handed out the last Medium!”</b> — your money is already taken, so the store cannot just shrug and walk away!</div><div class=\"rp-card\" data-kind=\"what\"><small>What breaks when Step 3 fails</small>Order is already committed as <code>PENDING</code> and Payment already committed the $80 charge in its own <b>DB (Database)</b>. Because those local transactions finished seconds ago, you <b>cannot run a database rollback</b> — the charge is already permanent in the Payment ledger.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why naive retries aren't enough</small>Retrying an out-of-stock warehouse 10 times still returns zero items. The workflow must now actively reverse Steps 2 and 1.</div>"
+          },
+          {
+            "label": "5 · Compensating Undo",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Semantic reverse actions</span><div class=\"rp-flow\"><code>Inventory Failed</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">C2: Refund $80 → C1: Mark Order CANCELLED</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bank statement that never uses white-out</b>: instead of erasing a $80 debit line, the bank posts a brand-new <b>+$80 refund line</b> so the net balance returns to zero with a clear audit trail!</div><div class=\"rp-card\" data-kind=\"what\"><small>How compensating transactions work</small>Sagas run <b>compensating actions</b> in reverse order: Payment executes <code>C2: Refund $80</code> (a new forward write, not a row deletion), and Order executes <code>C1: Mark CANCELLED</code>. Compensations must be <b>idempotent</b> (safe to retry multiple times without refunding twice) and routed to a <b>DLQ (Dead Letter Queue)</b> for ops alerting if retries ever exhaust.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for dirty reads</small>Because Payment committed before Inventory failed, another screen briefly saw the $80 charge — mark orders <code>PENDING</code> until the final step succeeds to protect the <b>UI (User Interface)</b>.</div>"
+          },
+          {
+            "label": "6 · Choreography",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Event-driven · No central boss</span><div class=\"rp-flow\"><code>Order emits event</code><span aria-hidden=\"true\">→</span><code>Payment listens → Inventory listens</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>jazz band on stage</b>: there is no conductor waving a baton — the drummer listens to the pianist and jumps in on cue, which feels effortless with 3 players but turns chaotic with 12!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Choreography Sagas work</small>Each service publishes domain events (like <code>OrderCreated</code> or <code>PaymentCharged</code>) to a message broker such as Kafka or RabbitMQ. Downstream services subscribe and react on their own, and on failure publish <code>StockFailed</code> so upstream services trigger their own undo steps.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best fit & limit</small>Clean and loosely coupled for <b>2–4 simple steps</b>. Beyond 4 steps, the flow becomes scattered across many repos and hard to debug (cyclic event spaghetti).</div>"
+          },
+          {
+            "label": "7 · Orchestration",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Central state machine boss</span><div class=\"rp-flow\"><code>Saga Orchestrator</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Commands T1 → T2 → T3 (or Undo C2 → C1)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>airline flight coordinator with a checklist</b>: one central person tells Check-In, Baggage, and Boarding when to act, and if Baggage stalls, the coordinator knows the exact status and cancels in order!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Orchestration Sagas work</small>A dedicated <b>Saga Orchestrator</b> (often built with Temporal, Amazon Web Services Step Functions, or a stateful workflow service) owns the state machine. It sends explicit commands via <b>API (Application Programming Interface)</b> or queues to each worker service, tracks every reply, and triggers exact compensating commands on failure.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Easy to visualize, monitor, and change complex <b>5–15 step workflows</b> — just keep the orchestrator thin so it only coordinates steps and never steals business logic.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Saga Pattern Execution & Compensation Flow",
+        "subtitle": "How a multi-service workflow progresses through local commits and safely reverses when a downstream step fails.",
+        "chain": [
+          "Local Commit T1",
+          "Local Commit T2",
+          "Step T3 Fails",
+          "Compensate C2",
+          "Compensate C1"
+        ],
+        "items": [
+          {
+            "badge": "Step 1",
+            "label": "Order Service commits PENDING locally",
+            "detail": "Writes a local ACID (Atomicity, Consistency, Isolation, Durability) row in its own DB (Database) in a few ms (milliseconds) with zero cross-service locks.",
+            "tone": "info"
+          },
+          {
+            "badge": "Step 2",
+            "label": "Payment Service charges card locally",
+            "detail": "Commits the $80 charge in its own DB (Database) and signals the next step via Choreography event or Orchestrator reply.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Failure",
+            "label": "Inventory Service rejects out-of-stock item",
+            "detail": "Step 3 fails after Steps 1 and 2 already committed, so a classic database rollback is impossible.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Undo C2",
+            "label": "Payment runs idempotent Refund",
+            "detail": "Issues a semantic compensating refund transaction; retries safely and escalates stuck failures to a DLQ (Dead Letter Queue).",
+            "tone": "warn"
+          },
+          {
+            "badge": "Undo C1",
+            "label": "Order marks status CANCELLED",
+            "detail": "Closes the workflow cleanly so the user's UI (User Interface) reflects the final cancelled state with full audit history.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→7 to trace a Saga from local commits to failure, semantic undo, Choreography, and Orchestration."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "CQRS Read/Write",
+      "tag": "TECHNIQUE",
+      "title": "CQRS (Command Query Responsibility Segregation): separate write safety from read speed",
+      "scene": {
+        "kind": "saga-cqrs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "CQRS architecture",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Commands ≠ Queries</span><div class=\"rp-flow\"><code>Commands (Write Model)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Queries (Read Model · Fast Views)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>library's cataloging back-office vs its public search kiosk</b>: librarians carefully check and stamp new books in the back room (Writes), while hundreds of readers search a pre-indexed kiosk in seconds (Reads)!</div><div class=\"rp-card\" data-kind=\"what\"><small>What CQRS (Command Query Responsibility Segregation) means</small><b>CQRS (Command Query Responsibility Segregation)</b> splits your application into two distinct models: <b>Commands</b> that change state (<code>PlaceOrder</code>, <code>UpdatePrice</code>) and <b>Queries</b> that only read state (<code>GetOrderSummary</code>, <code>SearchCatalog</code>). Each side uses its own schema — and often its own <b>DB (Database)</b> — tuned strictly for its job.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why one shared schema hurts</small>Normalized <b>SQL (Structured Query Language)</b> tables keep writes clean and duplicate-free, but force heavy 6-table joins on every page load.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Asymmetric read/write workloads</span><div class=\"rp-flow\"><code>100 writes/sec · 50,000 reads/sec</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Scale Read DBs independently</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stadium ticket office vs the stadium scoreboard</b>: only a few scorekeepers update the score, while 60,000 fans glance at the scoreboard every second — you never make fans walk into the scorekeeper's booth!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where CQRS shines in real apps</small>Use <b>CQRS (Command Query Responsibility Segregation)</b> when reads vastly outnumber writes (for example, 100:1 in e-commerce feeds, analytics dashboards, or social timelines), or when a single <b>UI (User Interface)</b> screen needs data combined from 4 different microservices without slow live <b>API (Application Programming Interface)</b> fan-outs.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Where CQRS is overkill</small>For a simple internal admin panel with 500 users and basic forms, splitting into two databases adds unnecessary moving parts.</div>"
+          },
+          {
+            "label": "3 · Command Side",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Strict rules · Source of truth</span><div class=\"rp-flow\"><code>POST /orders (Command)</code><span aria-hidden=\"true\">→</span><code>Validate → Commit to Write DB (~15 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bank teller verifying your signature and balance</b> before recording a deposit in the master vault book — slow enough to be 100% accurate, never cutting corners!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the Command side works</small>The Command service receives intent-driven requests (like <code>PlaceOrder</code>), validates business invariants (stock available, valid coupon, non-negative total), and commits to a normalized <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> <b>SQL (Structured Query Language)</b> <b>DB (Database)</b>. It returns only an acknowledgement or new order reference — never a huge pre-joined view.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Because heavy dashboard queries never touch the Write <b>DB (Database)</b>, checkout writes stay fast and predictable under load.</div>"
+          },
+          {
+            "label": "4 · Event Projection",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Async sync bridge</span><div class=\"rp-flow\"><code>Write DB / Outbox → CDC</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Projector builds Read View (~50–200 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>newspaper typesetter listening to the wire</b>: the moment a reporter files a story, the typesetter formats a clean front-page summary card so readers never have to sift through raw reporter notes!</div><div class=\"rp-card\" data-kind=\"what\"><small>How writes flow to the Read side</small>After committing a write, the Command side publishes an event safely using the <b>Transactional Outbox</b> pattern or <b>CDC (Change Data Capture)</b> — streaming committed database log changes into Kafka. A <b>Projector</b> worker consumes each event, reshapes the data into a denormalized card, and upserts it into the Read store.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why Outbox / CDC matters</small>Writing to a <b>DB (Database)</b> and then calling Kafka separately can crash in between; <b>CDC (Change Data Capture)</b> or an Outbox table guarantees the event is never lost.</div>"
+          },
+          {
+            "label": "5 · Read Side",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Pre-joined · Zero-join reads</span><div class=\"rp-flow\"><code>GET /feed (Query)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 key lookup in Read DB (~5 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Grabbing a <b>pre-packed bento lunch box from the fridge</b> instead of cooking rice, grilling salmon, and slicing veggies from scratch every time a customer walks in!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the Read side achieves ~5 ms speed</small>The Query service reads from purpose-built stores — such as <b>Elasticsearch</b> for full-text search, <b>Redis</b> for hot user feeds, or a denormalized document <b>DB (Database)</b> for order history screens. Every screen reads its exact pre-shaped record in a single lookup (~<b>5 ms (milliseconds)</b>) with zero joins.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus superpower</small>You can build <b>multiple Read views</b> from the exact same event stream — one for mobile search, one for merchant analytics, and one for customer support.</div>"
+          },
+          {
+            "label": "6 · Read Lag Caveat",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Eventual consistency window</span><div class=\"rp-flow\"><code>User saves profile</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Refreshes 30 ms later → Sees old name!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Changing your <b>home address at the post office</b> and checking your mailbox 10 seconds later — the clerk accepted your form, but the delivery truck needs a moment to update the route sheet!</div><div class=\"rp-card\" data-kind=\"what\"><small>The #1 CQRS pitfall: stale read lag</small>Because the Projector updates the Read <b>DB (Database)</b> asynchronously (typically <b>50–200 ms (milliseconds)</b>, or seconds during a traffic spike), a user who immediately refreshes after clicking Save might see stale data.</div><div class=\"rp-card\" data-kind=\"good\"><small>How senior engineers fix read lag</small>Use <b>optimistic UI (User Interface) updates</b> (show the saved value instantly in the browser), return the updated state directly from the Command <b>API (Application Programming Interface)</b>, or pass a <b>version token</b> so the Read side waits briefly until its projection catches up to that exact version.</div>"
+          },
+          {
+            "label": "7 · Event Sourcing Link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Optional pair · Not mandatory</span><div class=\"rp-flow\"><code>Append-only Event Log</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Replay events → Rebuild any Read View</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a <b>bank passbook of every deposit and withdrawal ever made</b> (Event Sourcing) instead of overwriting just today's balance — you can always replay the passbook to compute any summary chart!</div><div class=\"rp-card\" data-kind=\"what\"><small>How CQRS connects to Event Sourcing</small><b>Event Sourcing</b> stores every state change as an immutable append-only event (<code>MoneyDeposited</code>, <code>MoneyWithdrawn</code>) instead of updating rows in place. Because querying an event log directly is slow, teams pair it with <b>CQRS (Command Query Responsibility Segregation)</b> so Projectors build fast Read views from the log.</div><div class=\"rp-card\" data-kind=\"why\"><small>Crucial clarification</small>You can use <b>Plain CQRS</b> with a normal <b>SQL (Structured Query Language)</b> write table + <b>CDC (Change Data Capture)</b> without Event Sourcing — only add Event Sourcing when you truly need full time-travel audits.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "CQRS Write-to-Read Projection Pipeline",
+        "subtitle": "How commands commit safely to a normalized write store and asynchronously materialize into ultra-fast read views.",
+        "chain": [
+          "Command API",
+          "Write DB (ACID)",
+          "Outbox / CDC Event",
+          "Projector Worker",
+          "Read DB (~5 ms)"
+        ],
+        "items": [
+          {
+            "badge": "Command",
+            "label": "Validate business intent",
+            "detail": "Command API (Application Programming Interface) checks invariants and rejects invalid writes before touching storage.",
+            "tone": "info"
+          },
+          {
+            "badge": "Write DB",
+            "label": "Commit normalized state",
+            "detail": "Stores authoritative rows in an ACID (Atomicity, Consistency, Isolation, Durability) SQL (Structured Query Language) DB (Database).",
+            "tone": "ok"
+          },
+          {
+            "badge": "Stream",
+            "label": "Publish reliably via Outbox or CDC",
+            "detail": "CDC (Change Data Capture) or a Transactional Outbox emits the committed event to a broker without dual-write data loss.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Project",
+            "label": "Reshape into screen-ready cards",
+            "detail": "Idempotent projector workers denormalize data into search indexes, caches, or summary tables within ~50–200 ms (milliseconds).",
+            "tone": "info"
+          },
+          {
+            "badge": "Query",
+            "label": "Serve reads in ~5 ms",
+            "detail": "Query API reads pre-joined views directly; UI (User Interface) handles brief lag via optimistic updates or version tokens.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→7 to see how CQRS splits Commands from Queries, syncs via CDC, handles read lag, and links to Event Sourcing."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Real Patterns",
+      "tag": "TECHNIQUE",
+      "title": "Real-world comparisons: 2PC vs Saga, Choreography vs Orchestration, and CQRS flavors",
+      "scene": {
+        "kind": "saga-compare",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-off comparisons",
+        "moments": [
+          {
+            "label": "1/4 · 2PC vs Saga",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Blocking locks vs async undo</span><div class=\"rp-flow\"><code>2PC: Lock all DBs until commit</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Saga: Local commit + Compensate on fail</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>2PC (Two-Phase Commit)</b> is a <b>group wedding vow</b> where everyone stands frozen at the altar until every single person says “I do,” while a <b>Saga</b> is signing contracts one by one with a clean cancellation clause!</div><div class=\"rp-card\" data-kind=\"what\"><small>2PC (Two-Phase Commit) vs Saga Pattern</small><b>2PC (Two-Phase Commit)</b> uses a coordinator to hold row locks across all databases during a <i>Prepare</i> phase before sending <i>Commit</i>. It gives strong isolation, but if the coordinator or one node hangs, every locked database stalls. A <b>Saga</b> never holds cross-service locks — it trades strict isolation for high availability and handles failures with compensating actions.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview takeaway</small><b>2PC (Two-Phase Commit)</b> does not scale across independent microservices or external payment gateways (Stripe will never let you hold a lock on their DB!) — Sagas are the standard microservice choice.</div>"
+          },
+          {
+            "label": "2/4 · Choreography vs Orch",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Decentralized vs centralized</span><div class=\"rp-flow\"><code>2–4 steps → Choreography</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">5+ steps / branching → Orchestration</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Choreography</b> is a <b>4-person roundabout</b> (no traffic light needed), while <b>Orchestration</b> is a <b>6-lane downtown intersection with a smart traffic controller</b> so cars never gridlock!</div><div class=\"rp-card\" data-kind=\"what\"><small>Choreography vs Orchestration compared</small><b>Choreography</b> has zero central coordinator: services react to events, keeping simple 2–4 step flows decoupled, but complex workflows become hard to trace and risk cyclic dependencies. <b>Orchestration</b> uses one central state machine (like Temporal) that commands each service — slightly more upfront setup, yet crystal-clear visibility, timeouts, and compensation ordering for complex flows.</div><div class=\"rp-card\" data-kind=\"good\"><small>Rule of thumb</small>Start with Choreography for tiny linear chains; switch to Orchestration the moment you need branching, retries, or more than 4 services.</div>"
+          },
+          {
+            "label": "3/4 · Plain CQRS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">90% of real CQRS apps</span><div class=\"rp-flow\"><code>Normalized SQL Write DB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">CDC → Elasticsearch / Redis Read DB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Editing your <b>master spreadsheet (Write DB)</b> and auto-exporting a <b>read-only summary dashboard (Read DB)</b> every few seconds — simple, familiar, and zero weird new storage paradigms!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Plain CQRS works without Event Sourcing</small>Most production teams run <b>Plain CQRS (Command Query Responsibility Segregation)</b>: keep a standard <b>SQL (Structured Query Language)</b> table storing current state on the write side, stream row changes via <b>CDC (Change Data Capture)</b> (like Debezium), and populate fast read stores (Elasticsearch, Redis, or read replicas).</div><div class=\"rp-card\" data-kind=\"good\"><small>Why teams love Plain CQRS</small>You get ~<b>5 ms (milliseconds)</b> read speed and independent scaling without the steep complexity of event versioning, snapshots, and log replays.</div>"
+          },
+          {
+            "label": "4/4 · CQRS + Event Sourcing",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Full audit & time-travel</span><div class=\"rp-flow\"><code>Append-Only Event Store</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Projections → Current Balance + Audit UI</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>chess game recorded move by move</b> (<code>1. e4 e5 2. Nf3...</code>): you can replay to see the board at any exact minute in history, or project a live scoreboard of captured pieces!</div><div class=\"rp-card\" data-kind=\"what\"><small>When to combine CQRS + Event Sourcing</small>Instead of updating a balance row in place, the write side appends immutable domain events to an Event Store. Projectors consume that stream to build multiple read views, and you can replay history to fix bugs, prove regulatory compliance, or spin up a brand-new analytics view months later.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for complexity</small>Changing event schemas over years requires careful upcasting, and long streams need periodic <b>snapshots</b> so replays stay fast — reserve Event Sourcing for ledgers, finance, and strict audit domains.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Pattern Selection Decision Map",
+        "subtitle": "How senior architects choose between 2PC, Sagas, Choreography, Orchestration, Plain CQRS, and Event Sourcing.",
+        "chain": [
+          "Cross-service writes?",
+          "Pick Saga style",
+          "Read/write mismatch?",
+          "Add Event Sourcing?"
+        ],
+        "items": [
+          {
+            "badge": "Writes",
+            "label": "Avoid 2PC across microservices",
+            "detail": "2PC (Two-Phase Commit) blocks under latency or external APIs; use Sagas with local commits and idempotent compensations.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Saga Style",
+            "label": "Match workflow complexity",
+            "detail": "Use Choreography for 2–4 simple linear steps; use Orchestration (state machine) for 5+ steps, branching, or strict timeouts.",
+            "tone": "info"
+          },
+          {
+            "badge": "Reads",
+            "label": "Start with Plain CQRS",
+            "detail": "Pair a SQL (Structured Query Language) Write DB (Database) with CDC (Change Data Capture) to feed fast ~5 ms (milliseconds) read views.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Audit",
+            "label": "Add Event Sourcing only when required",
+            "detail": "Upgrade to CQRS + Event Sourcing when compliance, financial double-entry history, or time-travel replay is a core product requirement.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to compare 2PC vs Sagas, Choreography vs Orchestration, Plain CQRS, and CQRS + Event Sourcing."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Choose the right pattern for 4 real-world system design scenarios",
+      "scene": {
+        "kind": "saga-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick the right architecture",
+        "moments": [
+          {
+            "label": "Flight + Hotel Booking",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: Orchestrated Saga</span><div class=\"rp-flow\"><code>Book Flight → Book Hotel → Charge Card</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Hotel full → Orchestrator cancels Flight</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>travel agent holding your whole itinerary on one clipboard</b>: if the hotel rejects your dates, the agent immediately calls the airline to cancel your seat and refunds your card in the exact right order!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why an Orchestrated Saga wins</small>Booking spans external airline, hotel, and payment <b>API (Application Programming Interface)</b> providers — none of them support <b>2PC (Two-Phase Commit)</b> locks. A central <b>Orchestrator</b> (such as Temporal) manages timeouts, retries, and exact reverse compensations (<code>CancelFlight</code>, <code>RefundCard</code>), routing stuck cancellations to a <b>DLQ (Dead Letter Queue)</b> for manual recovery.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why Choreography falls short</small>With retries, expiry timers, and partial refund rules across 3 external vendors, event-only Choreography quickly becomes impossible to trace.</div>"
+          },
+          {
+            "label": "Order Checkout + Feed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: Saga + Plain CQRS</span><div class=\"rp-flow\"><code>Saga writes Order/Pay/Stock</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">CDC → Fast Order Feed (~5 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>busy e-commerce warehouse with two doors</b>: the back door runs a careful step-by-step checklist for packing and charging (Saga), while the front window posts a live tracking board so shoppers check status in 5 seconds (CQRS)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Saga + Plain CQRS wins together</small>Checkout spans Order, Payment, and Inventory services, so a <b>Saga</b> guarantees no double-charges or stuck stock. Meanwhile, millions of shoppers refresh their “My Orders” feed and search catalog — <b>Plain CQRS (Command Query Responsibility Segregation)</b> streams committed changes via <b>CDC (Change Data Capture)</b> into a pre-joined read store served in ~<b>5 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Handling read lag cleanly</small>Show the newly placed order immediately in the checkout <b>UI (User Interface)</b> using the Command response so shoppers never see an empty order list during the ~100 <b>ms (milliseconds)</b> projection lag.</div>"
+          },
+          {
+            "label": "Single-DB Admin App",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Winner: Plain ACID SQL (Skip both!)</span><div class=\"rp-flow\"><code>1 PostgreSQL DB · Low traffic</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Local ACID Transaction · Zero lag</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Driving a <b>compact sedan to the corner grocery store</b> instead of chartering a cargo plane — simple, instant, and zero airport security lines!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why you should skip Sagas and CQRS here</small>An internal employee or inventory admin portal with 300 staff and one <b>SQL (Structured Query Language)</b> <b>DB (Database)</b> already gets instant <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> rollbacks and sub-10 <b>ms (milliseconds)</b> indexed queries. Adding Sagas, Kafka, and separate read databases would only introduce eventual consistency bugs and extra operational cost.</div><div class=\"rp-card\" data-kind=\"why\"><small>Senior interview gold</small>Knowing when <i>not</i> to use an advanced pattern proves you design for real requirements instead of resume-driven architecture.</div>"
+          },
+          {
+            "label": "Banking Audit Ledger",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: CQRS + Event Sourcing</span><div class=\"rp-flow\"><code>Append immutable ledger events</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Project live balance + compliance audit</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>accountant's ink-pen ledger book</b>: you never erase yesterday's entry — every deposit, fee, and reversal is appended forever, and you can total the column to get today's balance or inspect last Tuesday's!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why CQRS + Event Sourcing wins</small>Financial regulators demand an immutable, tamper-evident history of every penny moved. Storing every transfer as an append-only event gives exact time-travel audits, while <b>CQRS (Command Query Responsibility Segregation)</b> projectors maintain fast current-balance views and monthly statement tables (~<b>5 ms (milliseconds)</b> reads) with periodic snapshots.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus fit</small>If a transfer crosses two separate banks, wrap the cross-bank leg in an <b>Orchestrated Saga</b> that appends a compensating reversal event on failure.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see when to use Sagas, Plain CQRS, CQRS + Event Sourcing — or neither!"
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Sagas & CQRS clearly in a system design interview",
+      "scene": {
+        "kind": "saga-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second pitch</span><div class=\"rp-flow\"><code>Sagas = Safe multi-service writes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">CQRS = Fast independent reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running a <b>large restaurant smoothly</b>: a <b>step-by-step kitchen workflow with a refund policy</b> handles orders across stations (<b>Saga</b>), while a <b>separate status board</b> serves hungry customers fast (<b>CQRS</b>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“When microservices each own their own <b>DB (Database)</b>, we lose single-database <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> transactions and avoid blocking <b>2PC (Two-Phase Commit)</b> locks. I use the <b>Saga Pattern</b> to run local commits across services and reverse earlier steps with idempotent compensating actions if a downstream step fails. For read-heavy screens spanning multiple services, I pair it with <b>CQRS (Command Query Responsibility Segregation)</b> — committing validated commands to a write store and streaming events via Outbox or <b>CDC (Change Data Capture)</b> into pre-joined ~5 <b>ms (milliseconds)</b> read views.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Connects microservice boundaries, lock avoidance, compensating undos, and CQRS read projections in one crisp 30-second flow.</div>"
+          },
+          {
+            "label": "Q1 · Why Not 2PC?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Locking vs availability</span><div class=\"rp-flow\"><code>2PC holds cross-DB locks</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">1 slow node or external API → System stalls</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking <b>four busy cashiers to hold their drawers open and freeze every line</b> until a fifth store across town picks up the phone — one busy signal halts the entire mall!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<b>2PC (Two-Phase Commit)</b> is a blocking protocol: every participating <b>DB (Database)</b> locks its rows during the Prepare phase until the coordinator broadcasts Commit. If the coordinator crashes or one service lags, locks stay stuck and throughput collapses. Worse, third-party <b>API (Application Programming Interface)</b> services like payment gateways do not expose 2PC hooks at all — so Sagas with local commits and compensations are the practical choice.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you understand why distributed locks destroy microservice availability and autonomy.</div>"
+          },
+          {
+            "label": "Q2 · Semantic Undo",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Compensations ≠ DB Rollback</span><div class=\"rp-flow\"><code>Row already committed</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Issue idempotent Refund + DLQ fallback</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sending a <b>follow-up correction email</b> instead of trying to un-send a letter that was already delivered — you cannot erase history, so you issue a clean opposite action!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Once a Saga step commits locally, you cannot roll back the database. Instead, you run a <b>semantic compensating transaction</b> — like posting a new refund entry or releasing reserved stock. Every compensation must be <b>idempotent</b> using a unique request key so retries never double-refund, and we retry with backoff until it succeeds or escalates to a <b>DLQ (Dead Letter Queue)</b> for ops recovery.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus point</small>Mention using a <code>PENDING</code> state on the Order row until the final Saga step completes, preventing users from seeing half-finished state in the <b>UI (User Interface)</b>.</div>"
+          },
+          {
+            "label": "Q3 · Choreo vs Orch",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Pick by workflow size</span><div class=\"rp-flow\"><code>2–4 steps → Choreography</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">5+ steps / retries → Orchestration</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Letting <b>3 roommates coordinate dinner by text</b> (Choreography) versus hiring a <b>wedding planner with a master timeline</b> for a 10-vendor reception (Orchestration)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“For a small, linear 2-to-4 step flow, <b>Choreography</b> keeps services loosely coupled via domain events. Once a workflow grows beyond 4 steps, adds branching logic, or needs strict timeout and refund ordering, I switch to <b>Orchestration</b> with a central state machine like Temporal — giving one place to inspect state, enforce retries, and debug failures without cyclic event spaghetti.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Shows you weigh operational debuggability against loose coupling rather than blindly picking one style.</div>"
+          },
+          {
+            "label": "Q4 · CQRS Lag Fix",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Handling eventual read lag</span><div class=\"rp-flow\"><code>Write commits · Read lags ~100 ms</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Optimistic UI + Version Token / Read-Your-Writes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing a diner a <b>printed receipt right at the register</b> so they already see their order number even if the overhead TV screen takes 2 seconds to refresh!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Because <b>CQRS (Command Query Responsibility Segregation)</b> updates the read store asynchronously (~50–200 <b>ms (milliseconds)</b> lag), a user refreshing immediately could see stale data. I solve this in three ways: return the new state directly from the Command <b>API (Application Programming Interface)</b> for an <b>optimistic UI (User Interface)</b> update, attach a <b>monotonic version token</b> so the read query waits briefly until the projector reaches that version, or route that single user's immediate read-your-writes check to a short-lived cache.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Proves you anticipate real user-facing experience bugs caused by eventual consistency and know concrete fixes.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 follow-up questions on 2PC, semantic undo, Choreography vs Orchestration, and CQRS read lag."
+      ],
+      "learned": 5
+    }
+  ]
+}

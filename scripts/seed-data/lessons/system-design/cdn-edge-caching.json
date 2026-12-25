@@ -1,0 +1,2363 @@
+{
+  "slug": "cdn-edge-caching",
+  "noLegend": true,
+  "title": "CDN & Edge Caching",
+  "subtitle": "Why a nearby CDN (Content Delivery Network) edge copy is fast, what makes two requests share one cache key, how Cache-Control sets TTL (Time To Live), and what never belongs on an edge.",
+  "level": "Beginner",
+  "minutes": 10,
+  "nodes": [
+    {
+      "id": "user",
+      "label": "User",
+      "sub": "far away",
+      "shape": "laptop",
+      "color": "client",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "edge",
+      "label": "Edge PoP",
+      "sub": "near the user",
+      "shape": "hex",
+      "color": "cdn",
+      "u": 10,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "origin",
+      "label": "Origin",
+      "sub": "your servers",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 20,
+      "v": 4,
+      "size": 1
+    }
+  ],
+  "links": [
+    {
+      "a": "user",
+      "b": "edge"
+    },
+    {
+      "a": "edge",
+      "b": "origin"
+    }
+  ],
+  "metricsSpec": [
+    {
+      "id": "lat",
+      "label": "Latency",
+      "icon": "timer"
+    },
+    {
+      "id": "origin",
+      "label": "Origin load",
+      "icon": "server"
+    }
+  ],
+  "learn": [
+    "Explain what a CDN (Content Delivery Network) is: edge PoPs (Points of Presence), the origin, cache hit, and cache miss",
+    "Build a clean cache key and spot what fragments the cache hit ratio",
+    "Set freshness rules with HTTP (Hypertext Transfer Protocol) Cache-Control, TTL (Time To Live), ETag (Entity Tag), and SWR (Stale-While-Revalidate)",
+    "Ship a file change safely with an instant purge versus a versioned URL (Uniform Resource Locator)",
+    "Explain origin shield, request collapsing, and DDoS (Distributed Denial of Service) absorption at the edge",
+    "Decide what is safe to cache on a CDN and what must stay private or uncached"
+  ],
+  "steps": [
+    {
+      "short": "Watch both",
+      "tag": "PROBLEM",
+      "title": "The same photo, from Mumbai or from nearby",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Core idea · Move copies closer to users</span><div class=\"rp-flow\"><code>User in London → Mumbai (220 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">User → Local Edge PoP (8 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Instead of flying every coffee order from a single café in Mumbai, you open <b>neighborhood kiosks (Edge PoPs)</b> in London, Tokyo, and New York that keep popular menu items ready on the counter.</div><div class=\"rp-card\" data-kind=\"what\"><small>What a CDN (Content Delivery Network) actually does</small>A <b>CDN</b> places servers called <b>PoPs (Points of Presence)</b> close to users worldwide. <b>DNS (Domain Name System)</b> or anycast routes each user to the nearest PoP, cutting <b>RTT (Round-Trip Time)</b>, terminating <b>TLS (Transport Layer Security)</b> locally, and absorbing traffic spikes or <b>DDoS (Distributed Denial of Service)</b> floods before they reach your origin.</div><div class=\"rp-card\" data-kind=\"why\"><small>Explore the 5 interactive tabs on the left</small>Walk through <b>Compare</b>, <b>Edge hit or miss</b>, <b>Change a photo</b>, <b>What to cache</b>, and <b>Origin shield</b> to see both the speed boost and the staleness trade-off.</div>"
+      ],
+      "overview": {
+        "tone": "light",
+        "title": "What does a CDN (Content Delivery Network) put close to the user, and what can go stale?",
+        "context": "One food app, one photo, an origin server in Mumbai. One lane always asks the origin. The other keeps copies at nearby edge PoPs (Points of Presence).",
+        "stages": [],
+        "workflow": [
+          {
+            "name": "Compare",
+            "what": "Origin only and a CDN, same photo, same users.",
+            "scene": {
+              "kind": "cdn-wait",
+              "topic": "compare",
+              "heading": "A CDN, on one dish photo",
+              "choices": [],
+              "key": [
+                "again",
+                "change"
+              ],
+              "say": {
+                "first": {
+                  "title": "First in Delhi",
+                  "text": "A user in Delhi opens the photo. With a CDN, the edge has no copy yet (a miss). It asks Mumbai, then keeps a copy."
+                },
+                "again": {
+                  "title": "Next in Delhi",
+                  "text": "Another user in Delhi opens the same photo. The edge has the copy (a hit): 5 ms, and Mumbai is not asked."
+                },
+                "far": {
+                  "title": "New York",
+                  "text": "A user in New York. The photo must cross the world: 250 ms. With a CDN only the first user pays. Then a copy waits nearby."
+                },
+                "rush": {
+                  "title": "Rush hour",
+                  "text": "A million users open the photo. Without a CDN, all reach Mumbai. With a CDN, the edges answer almost all of them."
+                },
+                "change": {
+                  "title": "The photo changes",
+                  "text": "The restaurant uploads a new photo. Without a CDN, the next user sees it at once. The edge still holds the old copy until it expires or you purge it."
+                }
+              },
+              "out": {
+                "both": {
+                  "title": "How they differ",
+                  "why": [
+                    "Distance: a nearby edge is much faster than Mumbai, most of all for far users.",
+                    "Load: the edges take the rush, so a small origin can serve millions.",
+                    "Truth: the origin is always right. An edge copy can be old."
+                  ],
+                  "cost": "A CDN buys speed and a calm origin. It costs freshness, and one more layer to run"
+                }
+              },
+              "tools": [
+                "A CDN is a cache placed close to users. Cloudflare, CloudFront, Akamai and Fastly are CDNs.",
+                "An edge (a PoP) is one CDN site near users. The origin is your own server.",
+                "Best for files that are the same for everyone: images, video, CSS, JavaScript."
+              ]
+            }
+          },
+          {
+            "name": "Edge hit or miss",
+            "what": "Follow one request from the edge to the origin.",
+            "scene": {
+              "kind": "cdn-wait",
+              "topic": "path",
+              "heading": "One request, from the user to the edge",
+              "choices": [
+                {
+                  "id": "place",
+                  "label": "The user is in",
+                  "options": [
+                    [
+                      "del",
+                      "Delhi (near)"
+                    ],
+                    [
+                      "ny",
+                      "New York (far)"
+                    ]
+                  ],
+                  "start": "ny"
+                },
+                {
+                  "id": "edge",
+                  "label": "The edge",
+                  "options": [
+                    [
+                      "miss",
+                      "Has no copy"
+                    ],
+                    [
+                      "hit",
+                      "Has a copy"
+                    ]
+                  ],
+                  "start": "miss"
+                }
+              ],
+              "say": {
+                "ask": {
+                  "title": "User asks",
+                  "text": "The user opens the photo. The request goes to the nearest edge, not to Mumbai."
+                },
+                "edge": {
+                  "title": "Edge looks",
+                  "text": "The edge checks its own shelf for the photo. Found is a hit. Not found is a miss."
+                },
+                "origin": {
+                  "title": "Edge asks Mumbai",
+                  "text": "On a miss, the edge asks the origin. This trip is the slow part, and only one user pays for it."
+                },
+                "reply": {
+                  "title": "User gets it",
+                  "text": "The user gets the photo. On a miss, the edge also keeps a copy for the next user."
+                }
+              },
+              "out": {
+                "path-hit": {
+                  "title": "A hit is close, fast and free for the origin",
+                  "why": [
+                    "The photo comes from the edge, not from across the world.",
+                    "The origin does not even know the user came."
+                  ],
+                  "cost": "The copy may be old until it expires"
+                },
+                "path-miss": {
+                  "title": "The first user pays, the rest do not",
+                  "why": [
+                    "One trip to the origin fills the edge for everyone nearby.",
+                    "The origin decides how long a copy may live (Cache-Control)."
+                  ],
+                  "cost": "The first request at each edge is slower, and each edge keeps its own copy"
+                }
+              },
+              "tools": [
+                "DNS or anycast sends each user to a nearby edge.",
+                "The cache key decides what counts as the same file (the URL, and sometimes headers)."
+              ]
+            }
+          },
+          {
+            "name": "Change a photo",
+            "what": "Wait, purge, or rename. Which one is never stale?",
+            "scene": {
+              "kind": "cdn-wait",
+              "topic": "fresh",
+              "heading": "The photo changes. How do users see the new one?",
+              "choices": [
+                {
+                  "id": "fix",
+                  "label": "To show the new photo",
+                  "options": [
+                    [
+                      "wait",
+                      "Wait for it to expire"
+                    ],
+                    [
+                      "purge",
+                      "Purge the old copy"
+                    ],
+                    [
+                      "rename",
+                      "New file name"
+                    ]
+                  ],
+                  "start": "wait"
+                }
+              ],
+              "key": [
+                "ask"
+              ],
+              "say": {
+                "cached": {
+                  "title": "Edge has it",
+                  "text": "The edge keeps the photo for a set time, here 1 day. The origin has the same photo."
+                },
+                "change": {
+                  "title": "You change it",
+                  "text": "The origin now has the new photo. The edge does not know yet."
+                },
+                "ask": {
+                  "title": "A user asks",
+                  "text": "A user opens the photo. What the edge does decides what the user sees."
+                },
+                "later": {
+                  "title": "A little later",
+                  "text": "The edge now serves the new photo to everyone nearby."
+                }
+              },
+              "out": {
+                "fresh-wait": {
+                  "title": "Waiting is free, but slow",
+                  "why": [
+                    "Nothing to do. The old copy dies by itself.",
+                    "A short time means less stale time, but more trips to the origin."
+                  ],
+                  "cost": "Users may see the old photo for as long as the time you set"
+                },
+                "fresh-purge": {
+                  "title": "Purge is fast, but you must ask",
+                  "why": [
+                    "You tell the CDN to delete the copy, so the next user gets the new one.",
+                    "Purging every edge takes a few seconds, and it is easy to forget."
+                  ],
+                  "cost": "An extra step each time, and a rush of misses right after"
+                },
+                "fresh-rename": {
+                  "title": "A new name is never stale",
+                  "why": [
+                    "A new file name is a new object. No edge has it, so everyone fetches the new photo.",
+                    "The old copy is never asked for again and expires by itself."
+                  ],
+                  "cost": "Your page must point to the new name, so every change touches your build"
+                }
+              },
+              "tools": [
+                "Cache-Control: max-age sets how long an edge may keep a copy.",
+                "Purge or invalidate is an API call on the CDN. Fingerprinted names (dish.4f2a.jpg) are the usual default for static files."
+              ]
+            }
+          },
+          {
+            "name": "What to cache",
+            "what": "Photo, menu or cart: what is safe at the edge?",
+            "scene": {
+              "kind": "cdn-wait",
+              "topic": "kind",
+              "heading": "What is safe to keep at the edge?",
+              "choices": [
+                {
+                  "id": "file",
+                  "label": "The user opens",
+                  "options": [
+                    [
+                      "photo",
+                      "A dish photo"
+                    ],
+                    [
+                      "menu",
+                      "The menu page"
+                    ],
+                    [
+                      "cart",
+                      "Their own cart"
+                    ]
+                  ],
+                  "start": "cart"
+                }
+              ],
+              "say": {
+                "ask": {
+                  "title": "User asks",
+                  "text": "A user in Delhi opens something. Before the edge keeps it, ask: is it the same for everyone?"
+                },
+                "edge": {
+                  "title": "Edge decides",
+                  "text": "Same for everyone: keep it, for as long as it stays true. Private to one user: never keep it."
+                },
+                "reply": {
+                  "title": "User gets it",
+                  "text": "Kept items come from the edge next time. Private items always come from the origin."
+                }
+              },
+              "out": {
+                "kind-photo": {
+                  "title": "Photos: keep for a long time",
+                  "why": [
+                    "The same for everyone, and it rarely changes.",
+                    "Give the file a new name when it changes."
+                  ],
+                  "cost": "Almost none"
+                },
+                "kind-menu": {
+                  "title": "Menu page: keep for a short time",
+                  "why": [
+                    "The same for everyone, but it changes, such as prices.",
+                    "A short time (for example 60 seconds) keeps it fresh enough."
+                  ],
+                  "cost": "Prices can be old for up to 60 seconds"
+                },
+                "kind-cart": {
+                  "title": "Cart: never keep it at the edge",
+                  "why": [
+                    "It belongs to one user. A shared copy could show it to someone else.",
+                    "Send it to the origin every time, and mark it private."
+                  ],
+                  "cost": "Slower: every request goes to Mumbai"
+                }
+              },
+              "tools": [
+                "Cache-Control: private tells shared caches such as a CDN not to keep a response.",
+                "Static files and public pages go on the CDN. Logged-in pages and APIs usually do not."
+              ]
+            }
+          },
+          {
+            "name": "Origin shield",
+            "what": "A viral photo makes every edge miss at once.",
+            "scene": {
+              "kind": "cdn-wait",
+              "topic": "shield",
+              "heading": "A viral photo: many edges miss at once",
+              "choices": [
+                {
+                  "id": "shield",
+                  "label": "Origin shield",
+                  "options": [
+                    [
+                      "off",
+                      "Off"
+                    ],
+                    [
+                      "on",
+                      "On"
+                    ]
+                  ],
+                  "start": "off"
+                }
+              ],
+              "key": [
+                "miss"
+              ],
+              "say": {
+                "viral": {
+                  "title": "It goes viral",
+                  "text": "A new photo is shared everywhere. Every edge is empty, and users arrive at all of them."
+                },
+                "miss": {
+                  "title": "Every edge misses",
+                  "text": "Each edge asks for the photo at the same moment. Without a shield, each one asks Mumbai. A real CDN has hundreds of edges. With a shield, they ask one shared layer, and it asks Mumbai once."
+                },
+                "filled": {
+                  "title": "Edges are filled",
+                  "text": "Every edge now has a copy, and the origin is calm again."
+                }
+              },
+              "out": {
+                "shield-off": {
+                  "title": "Without a shield, every edge asks Mumbai",
+                  "why": [
+                    "Two edges here is two asks. With 200 edges, it is 200 asks for one photo.",
+                    "A new popular file can still hurt the origin."
+                  ],
+                  "cost": "A burst of requests at the origin each time a file is new"
+                },
+                "shield-on": {
+                  "title": "With a shield, Mumbai is asked once",
+                  "why": [
+                    "The edges ask a shield layer first. It asks the origin once and shares the answer.",
+                    "This is also called request collapsing."
+                  ],
+                  "cost": "One extra hop for a miss, and one more layer to pay for"
+                }
+              },
+              "tools": [
+                "Cloudflare Tiered Cache, CloudFront Origin Shield and Fastly shielding do this.",
+                "Request collapsing: many users want the same missing file, and only one request goes to the origin."
+              ]
+            }
+          }
+        ]
+      },
+      "learned": 1
+    },
+    {
+      "short": "Cache key",
+      "tag": "TECHNIQUE",
+      "title": "What makes two requests the same object?",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Lookup rule · Same key = shared copy</span><div class=\"rp-flow\"><code>URL + chosen headers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache Key → HIT or MISS</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A coat-check ticket number: if two people hold the exact same label, they share the same shelf slot. Add a random sticker to the label and the clerk thinks it is a brand-new coat.</div><div class=\"rp-card\" data-kind=\"what\"><small>How the Edge PoP (Point of Presence) finds a file</small>Every cached file is stored under a <b>cache key</b> — usually the <b>URL (Uniform Resource Locator)</b> plus selected <b>HTTP (Hypertext Transfer Protocol)</b> headers. Press <b>Next</b> to watch marketing query tags shatter the hit ratio, then see how cleaning the key fixes it.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for cache fragmentation</small>Unneeded query strings (like <code>?utm=a</code>), session cookies, or wide <code>Vary</code> headers multiply copies of the exact same file and send misses straight back to your origin.</div>"
+      ],
+      "scene": {
+        "kind": "cdn-key",
+        "fill": true,
+        "moments": [
+          {
+            "label": "Whole URL: first link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Cache miss · First copy stored</span><div class=\"rp-flow\"><code>dish.jpg?utm=a</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Miss → Fetch Mumbai → Store under full URL</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Filing a recipe under the label <b>dish.jpg + from Instagram ad</b> instead of just <b>dish.jpg</b>. The photo is stored, but only someone holding that exact ad ticket will find it.</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens at the Edge PoP (Point of Presence)</small>The first shopper opens <code>dish.jpg?utm=a</code>. The edge has no copy yet (a <b>cache miss</b>), fetches the file from Mumbai over <b>HTTP (Hypertext Transfer Protocol)</b>, and saves it under the full <b>URL (Uniform Resource Locator)</b> including the tracking tag.</div>",
+            "n": 1,
+            "utm": true
+          },
+          {
+            "label": "Whole URL: second link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Cache miss · Duplicate copy #2</span><div class=\"rp-flow\"><code>dish.jpg?utm=b</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Key mismatch → Another Mumbai trip</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A second friend asks for the exact same burger photo using a newsletter coupon — the clerk sees a different coupon code on the folder label and walks all the way back to the Mumbai kitchen.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why the hit ratio stays 0%</small>Even though the image bytes are identical, <code>utm=b</code> changes the cache key string. The <b>CDN (Content Delivery Network)</b> treats it as a brand-new object, triggering another slow <b>RTT (Round-Trip Time)</b> to your origin server.</div>",
+            "n": 2,
+            "utm": true
+          },
+          {
+            "label": "Whole URL: third link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Cache fragmented · 0% hit ratio</span><div class=\"rp-flow\"><code>3 marketing links</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">3 identical copies · 3 origin hits</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Printing three identical copies of the same menu and locking each one in a separate locker just because three customers walked in through different doors.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why this hurts in production</small>Your <b>CDN (Content Delivery Network)</b> burns memory storing duplicates, your hit ratio collapses to <b>0%</b>, and your origin still pays the full traffic bill — making the cache useless during a viral campaign.</div>",
+            "n": 3,
+            "utm": true
+          },
+          {
+            "label": "Path only: first link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clean key · Path only</span><div class=\"rp-flow\"><code>dish.jpg?utm=a</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Strip query → Store as dish.jpg</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tossing the marketing flyer in the bin at the counter and filing the recipe simply as <b>dish.jpg</b>. Now every customer asking for that dish looks in the same folder.</div><div class=\"rp-card\" data-kind=\"what\"><small>How key normalization works</small>We configure the <b>CDN (Content Delivery Network)</b> to ignore tracking query parameters and build the cache key from the clean path <code>/dish.jpg</code>. Only the very first request is a miss.</div>",
+            "n": 1,
+            "utm": false
+          },
+          {
+            "label": "Path only: second link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Cache hit · Origin untouched</span><div class=\"rp-flow\"><code>dish.jpg?utm=b</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Key = dish.jpg → Edge HIT (5 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The second customer arrives with an email link, the clerk ignores the coupon stamp, pulls <b>dish.jpg</b> straight from the front shelf, and hands it over in a blink.</div><div class=\"rp-card\" data-kind=\"good\"><small>What you gain immediately</small>The nearby <b>PoP (Point of Presence)</b> answers in ~5 ms (milliseconds) with zero trip to Mumbai. Your origin server stays cool and your user sees the photo almost instantly.</div>",
+            "n": 2,
+            "utm": false
+          },
+          {
+            "label": "Path only: third link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">One copy serves all · 67% hits and climbing</span><div class=\"rp-flow\"><code>3 links → 1 clean key</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 origin fetch · 2 fast edge hits</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>One master photo on the neighborhood counter serving the whole street — after 1,000 requests, 999 are instant hits (99.9%).</div><div class=\"rp-card\" data-kind=\"good\"><small>The golden rule for cache keys</small>Include <b>only</b> parameters or headers that actually change the response bytes (like <code>?width=400</code> or image format). Strip analytics tags, random session cookies, and overly broad <code>Vary</code> headers.</div>",
+            "n": 3,
+            "utm": false
+          }
+        ]
+      },
+      "note": {
+        "type": "warn",
+        "title": "LOW HIT RATIO? LOOK AT THE KEY",
+        "text": "Query strings, cookies, and Vary headers split the cache into duplicate copies. Keep in the cache key only what truly changes the response."
+      },
+      "learned": 2
+    },
+    {
+      "short": "Cache-Control",
+      "tag": "TECHNIQUE",
+      "title": "How long may a copy live, and where?",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Freshness rules · Browser vs Edge</span><div class=\"rp-flow\"><code>Origin Cache-Control header</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Who caches + TTL (Time To Live)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A freshness label on food: it tells <b>where</b> you may store it (your home fridge, the corner store, or nowhere) and <b>how long</b> before you must check with the kitchen again.</div><div class=\"rp-card\" data-kind=\"what\"><small>Controlling every layer with one HTTP header</small>Your origin sets freshness using the <b>HTTP (Hypertext Transfer Protocol)</b> <code>Cache-Control</code> header — choosing between <code>max-age</code>, <code>s-maxage</code>, <code>private</code>, <code>no-store</code>, <b>ETag (Entity Tag)</b> checks, and <b>SWR (Stale-While-Revalidate)</b>. Press <b>Next</b> to test each setting.</div><div class=\"rp-card\" data-kind=\"good\"><small>Production sweet spot</small>Combine a short browser <code>max-age</code> with a longer <b>CDN (Content Delivery Network)</b> <code>s-maxage</code> so users stay fast while you still keep central control over updates.</div>"
+      ],
+      "scene": {
+        "kind": "cdn-ttl",
+        "fill": true,
+        "moments": [
+          {
+            "label": "First load",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Setting TTL (Time To Live) rules</span><div class=\"rp-flow\"><code>Origin HTTP response</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">max-age=0, s-maxage=3600</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stamping two expiry dates on a carton of milk: <b>do not keep at home (0 s)</b>, but <b>the corner store may keep it chilled for 1 hour (3,600 s)</b>.</div><div class=\"rp-card\" data-kind=\"what\"><small>How Cache-Control splits browser vs CDN</small>Your origin attaches an <b>HTTP (Hypertext Transfer Protocol)</b> <code>Cache-Control</code> header. Here <code>max-age=0</code> tells the phone browser not to store it, while <code>s-maxage=3600</code> gives the shared <b>CDN (Content Delivery Network)</b> edge a 1-hour <b>TTL (Time To Live)</b>.</div>",
+            "stage": "first",
+            "header": "smaxage"
+          },
+          {
+            "label": "A reload: s-maxage",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Edge hit · 5 ms (milliseconds)</span><div class=\"rp-flow\"><code>Phone reload (30 s later)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Edge PoP HIT · Mumbai untouched</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking your fridge (empty), walking 30 seconds to the corner store, and grabbing the chilled bottle — no need to drive to the factory in Mumbai.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why s-maxage is so useful</small><code>s-maxage</code> applies <b>only</b> to shared caches like a <b>CDN (Content Delivery Network)</b> <b>PoP (Point of Presence)</b>. You can purge the edge in seconds if a photo changes, without worrying about stale copies stuck on users' phones.</div>",
+            "stage": "again",
+            "header": "smaxage"
+          },
+          {
+            "label": "A reload: max-age",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Browser hit · 0 ms (milliseconds)</span><div class=\"rp-flow\"><code>public, max-age=60</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Phone cache HIT · 0 network trips</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Reaching straight into your own kitchen fridge — zero walking, zero network packets leaving the phone.</div><div class=\"rp-card\" data-kind=\"good\"><small>Fastest possible reload</small>With <code>public, max-age=60</code>, both the browser and the edge cache the file for 60 seconds. A reload within that minute costs <b>0 ms</b> and zero bandwidth.</div>",
+            "stage": "again",
+            "header": "maxage"
+          },
+          {
+            "label": "A reload: private",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">User-only cache · Edge skips it</span><div class=\"rp-flow\"><code>Cache-Control: private</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Browser keeps it · CDN stores nothing</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A personal bank receipt you can keep in your own wallet, but the neighborhood shop is forbidden from pinning a copy on its public noticeboard.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common misconception</small><code>private</code> stops shared <b>CDN (Content Delivery Network)</b> nodes from caching personal data (like a shopping cart or profile), so every new user hits the origin. Remember: <code>private</code> is a caching rule, <b>not</b> encryption — always use <b>TLS (Transport Layer Security)</b> for secrecy.</div>",
+            "stage": "again",
+            "header": "private"
+          },
+          {
+            "label": "A reload: no-store",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Zero caching · Always origin</span><div class=\"rp-flow\"><code>Cache-Control: no-store</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Browser & Edge skip → Origin every time</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A one-time password spoken over the counter that nobody — neither you nor the store clerk — is allowed to write down anywhere.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to use no-store</small>Use <code>no-store</code> for highly sensitive responses like banking balances, checkout tokens, or medical records. Every single request pays the full <b>RTT (Round-Trip Time)</b> to the origin.</div>",
+            "stage": "again",
+            "header": "nostore"
+          },
+          {
+            "label": "Much later",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">TTL expired · Revalidate or SWR</span><div class=\"rp-flow\"><code>2 hours later (TTL expired)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Check ETag (304) or serve SWR copy</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>When the milk carton passes its printed date, the clerk calls the factory to ask if the recipe changed — or hands you the existing bottle immediately while a fresh crate is already on the delivery truck.</div><div class=\"rp-card\" data-kind=\"why\"><small>Keeping reloads smooth after expiry</small>Once <b>TTL (Time To Live)</b> runs out, the edge can send an <b>ETag (Entity Tag)</b> fingerprint to the origin and get a tiny <code>304 Not Modified</code> if unchanged. Better yet, <b>SWR (Stale-While-Revalidate)</b> serves the slightly old copy in 5 ms while refreshing silently in the background.</div>",
+            "stage": "after",
+            "header": "smaxage"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "THE CLASSIC MIX",
+        "text": "public, max-age=60, s-maxage=3600 lets browsers keep a copy for 1 minute and the CDN (Content Delivery Network) keep it for 1 hour."
+      },
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {
+        "lat": [
+          "—"
+        ],
+        "origin": [
+          "—"
+        ]
+      },
+      "short": "Decide",
+      "tag": "TECHNIQUE",
+      "title": "Pick the fix",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"warn\">4 real incidents · Diagnose & fix</span><div class=\"rp-flow\"><code>Production symptom</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Root cause → Right CDN fix</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Being the on-call doctor for your <b>CDN (Content Delivery Network)</b>: each alert gives you a clear clue — stale files, low hit rate, an overloaded origin, or a private data leak.</div><div class=\"rp-card\" data-kind=\"what\"><small>How this walkthrough works</small>Press <b>Next</b> to step through four real-world stories — first the <b>Problem</b>, then <b>Why</b> it happened, and finally the exact <b>Fix</b> interviewers expect you to name.</div><div class=\"rp-card\" data-kind=\"why\"><small>Quick mental map</small><b>Stale file</b> → versioned <b>URL (Uniform Resource Locator)</b> · <b>Origin melt</b> → origin shield + request collapsing · <b>Low hits</b> → clean cache key · <b>Data leak</b> → <code>private</code> or <code>no-store</code>.</div>"
+      ],
+      "scene": {
+        "kind": "decide",
+        "fill": true,
+        "moments": [
+          {
+            "label": "Old JS after a deploy: The problem",
+            "text": "Purging everything sends every user to the origin at once: a miss storm."
+          },
+          {
+            "label": "Old JS after a deploy: Why it happens",
+            "text": "The old and the new file are both called app.js, so the edge cannot tell them apart."
+          },
+          {
+            "label": "Old JS after a deploy: The fix",
+            "text": "A fingerprint in the file name makes the new file a different file. Only it is fetched."
+          },
+          {
+            "label": "Viral video overloads the origin: The problem",
+            "text": "Every edge asks the origin for the same new video. A bigger origin does not remove those asks."
+          },
+          {
+            "label": "Viral video overloads the origin: Why it happens",
+            "text": "Each edge works alone, so all of them ask the origin at the same moment."
+          },
+          {
+            "label": "Viral video overloads the origin: The fix",
+            "text": "A shield turns many asks into one ask to the origin."
+          },
+          {
+            "label": "Hit ratio stuck at 30%: The problem",
+            "text": "The same photo is kept 4 times, once per tracking tag, and a longer TTL does not help."
+          },
+          {
+            "label": "Hit ratio stuck at 30%: Why it happens",
+            "text": "The tag is part of the cache key, so each tag looks like a new file."
+          },
+          {
+            "label": "Hit ratio stuck at 30%: The fix",
+            "text": "Drop the tag from the key. One copy serves every link."
+          },
+          {
+            "label": "Account JSON on the edge: The problem",
+            "text": "Ann's private data is stored at the edge and Bob receives it: a leak."
+          },
+          {
+            "label": "Account JSON on the edge: Why it happens",
+            "text": "The origin did not say private, so the edge assumes the page is the same for everyone."
+          },
+          {
+            "label": "Account JSON on the edge: The fix",
+            "text": "Purge the copy, then send private so the edge keeps nothing."
+          }
+        ],
+        "cases": [
+          {
+            "id": "stale",
+            "incident": "Old JS after a deploy",
+            "icon": "file",
+            "tempting": "Purge everything on each deploy",
+            "better": "Fingerprinted URLs; short TTL on the HTML",
+            "verdict": "Version the file name; do not fight the cache.",
+            "steps": [
+              "Purging everything sends every user to the origin at once: a miss storm.",
+              "The old and the new file are both called app.js, so the edge cannot tell them apart.",
+              "A fingerprint in the file name makes the new file a different file. Only it is fetched."
+            ],
+            "story": {
+              "problem": [
+                {
+                  "cap": "Before the deploy the edge holds every file, so users get them in about 5 ms and the origin is quiet. This is the healthy state.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "app.js",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "logo.png",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "style.css",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "font.woff",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.05
+                  },
+                  "badge": "Hit ratio 95%",
+                  "marks": [
+                    {
+                      "on": "pop",
+                      "text": "All 4 files kept here"
+                    }
+                  ]
+                },
+                {
+                  "cap": "You deploy and press Purge everything. Every copy at the edge is thrown away.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "app.js",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "logo.png",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "style.css",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "font.woff",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.05
+                  },
+                  "marks": [
+                    {
+                      "on": "pop",
+                      "text": "Purge: all 4 deleted"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The problem: the next users find nothing at the edge, so all of them ask the origin at once. This is a miss storm.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "app.js",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "logo.png",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "style.css",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "font.woff",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 1
+                  },
+                  "badge": "Hit ratio 0%",
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "Every user asks here at once"
+                    }
+                  ]
+                },
+                {
+                  "cap": "Everything is slow until the edge fills up again, and the next deploy does it all again.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "app.js",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "logo.png",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "style.css",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "font.woff",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.6
+                  },
+                  "badge": "Hit ratio 25%",
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 1,
+                      "j": 3,
+                      "text": "Still empty, still slow"
+                    }
+                  ]
+                }
+              ],
+              "why": [
+                {
+                  "cap": "Why it happens: the old file and the new file are both called app.js. To the edge they are the same file.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "app.js = old",
+                          "tone": "old"
+                        },
+                        {
+                          "t": "app.js = new",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.05
+                  },
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "j": 1,
+                      "text": "Same name, so no way to tell"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The edge cannot tell which file changed, so the only safe move is to delete everything, even the files that did not change.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "app.js",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "logo.png",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "style.css",
+                          "tone": "empty"
+                        },
+                        {
+                          "t": "font.woff",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.05
+                  },
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 1,
+                      "j": 3,
+                      "text": "Unchanged, but deleted too"
+                    }
+                  ]
+                }
+              ],
+              "fix": [
+                {
+                  "cap": "The fix: put a fingerprint, a hash of the content, in the file name: app.7c21.js. Each file can be cached for a year. The HTML page is cached for only 1 minute.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "index.html",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "app.7c21.js",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.05
+                  },
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 1,
+                      "text": "Hash of the content in the name"
+                    }
+                  ]
+                },
+                {
+                  "cap": "You deploy. The changed file gets a new fingerprint, so a new name: app.9e4b.js. To the cache it is a different file. Nothing is purged.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "index.html",
+                          "tone": "old"
+                        },
+                        {
+                          "t": "app.7c21.js",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "app.9e4b.js",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.05
+                  },
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 2,
+                      "text": "New name = a different file"
+                    }
+                  ]
+                },
+                {
+                  "cap": "After 1 minute the edge fetches the HTML again. It now points to app.9e4b.js. Only this one new file comes from the origin.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "index.html",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "app.7c21.js",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "app.9e4b.js",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "text": "HTML now points to 9e4b"
+                    },
+                    {
+                      "on": "origin",
+                      "text": "Only 1 file asked"
+                    }
+                  ]
+                },
+                {
+                  "cap": "Old and new files live side by side. Pages that still use the old name keep working. No miss storm, and nobody runs stale JS.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "index.html",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "app.7c21.js",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "app.9e4b.js",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.05
+                  },
+                  "badge": "Hit ratio 95%",
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 1,
+                      "j": 2,
+                      "text": "Both kept, nothing purged"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "viral",
+            "incident": "Viral video overloads the origin",
+            "icon": "fanout",
+            "tempting": "Buy a bigger origin",
+            "better": "Turn on origin shield and request collapsing",
+            "verdict": "Cut the number of origin requests, not just their cost.",
+            "steps": [
+              "Every edge asks the origin for the same new video. A bigger origin does not remove those asks.",
+              "Each edge works alone, so all of them ask the origin at the same moment.",
+              "A shield turns many asks into one ask to the origin."
+            ],
+            "story": {
+              "problem": [
+                {
+                  "cap": "A new video goes viral. Fans in three cities ask for it, and no edge has it yet.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "pops",
+                      "text": "No edge has it yet",
+                      "at": [
+                        310,
+                        28
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "cap": "The problem: every edge misses and asks the origin for the same video. Here 3 asks; a real CDN has hundreds of edges.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 1
+                  },
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "Same video, asked again and again"
+                    }
+                  ]
+                },
+                {
+                  "cap": "You buy a bigger origin. It copes a little better, but it still gets one ask from every edge, and it costs more.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.7,
+                    "big": true
+                  },
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "Bigger box, same asks"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The next viral video does the same again. A bigger box only moves the limit.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.9,
+                    "big": true
+                  },
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "The limit only moved"
+                    }
+                  ]
+                }
+              ],
+              "why": [
+                {
+                  "cap": "Why it happens: each edge works alone. It does not know that another edge has already asked.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "pops",
+                      "text": "Edges do not talk to each other",
+                      "at": [
+                        320,
+                        28
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "cap": "So all of them ask the origin for the same video at the same moment.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 1
+                  },
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "3 asks, 1 video, same moment"
+                    }
+                  ]
+                }
+              ],
+              "fix": [
+                {
+                  "cap": "The fix: put a shield between the edges and the origin. It is one shared layer that the edges ask first.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "none",
+                  "shield": true,
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "shield",
+                      "text": "One shared layer",
+                      "at": [
+                        317,
+                        28
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "cap": "Every edge misses, so each asks the shield, not the origin.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "shield",
+                  "shield": true,
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "shield",
+                      "text": "All 3 edges ask here",
+                      "at": [
+                        317,
+                        28
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "cap": "The shield sends one ask to the origin for all of them. This is request collapsing.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "empty"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "origin",
+                  "shield": true,
+                  "origin": {
+                    "load": 0.15
+                  },
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "Only 1 ask arrives"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The video now sits at every edge. The origin saw one request, not hundreds.",
+                  "pops": [
+                    {
+                      "name": "Delhi",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "good"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Paris",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "good"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "New York",
+                      "chips": [
+                        {
+                          "t": "new video",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    },
+                    {
+                      "name": "Fans"
+                    }
+                  ],
+                  "flow": "edge",
+                  "shield": true,
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "pops",
+                      "text": "Every edge has a copy",
+                      "at": [
+                        320,
+                        28
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "ratio",
+            "incident": "Hit ratio stuck at 30%",
+            "icon": "ratio",
+            "tempting": "Raise the TTL",
+            "better": "Fix the cache key: drop tracking params",
+            "verdict": "Check the cache key first.",
+            "steps": [
+              "The same photo is kept 4 times, once per tracking tag, and a longer TTL does not help.",
+              "The tag is part of the cache key, so each tag looks like a new file.",
+              "Drop the tag from the key. One copy serves every link."
+            ],
+            "story": {
+              "problem": [
+                {
+                  "cap": "The problem: the same photo is kept 4 times, once for each tracking tag. Only 30% of asks are hits.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "dish.jpg?utm=a",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=b",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=c",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=d",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.7
+                  },
+                  "badge": "Hit ratio 30%",
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "j": 3,
+                      "text": "4 copies of one photo"
+                    }
+                  ]
+                },
+                {
+                  "cap": "You raise the TTL to 1 day. Each copy now stays much longer, but there are still 4 of them.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "dish.jpg?utm=a",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=b",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=c",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=d",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.7
+                  },
+                  "badge": "TTL 1 day",
+                  "marks": [
+                    {
+                      "on": "badge",
+                      "text": "Copies live longer"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The next link has a new tag. A new tag is a new key, so it is a miss again. The ratio stays near 30%.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "dish.jpg?utm=a",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=b",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=c",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=d",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=e",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.7
+                  },
+                  "badge": "Hit ratio 30%",
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 4,
+                      "text": "New tag, new miss"
+                    }
+                  ]
+                }
+              ],
+              "why": [
+                {
+                  "cap": "Why it happens: the cache key is the whole URL, tag included. ?utm=a and ?utm=b look like different files, although the photo is the same.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "dish.jpg?utm=a",
+                          "tone": "bad"
+                        },
+                        {
+                          "t": "dish.jpg?utm=b",
+                          "tone": "bad"
+                        },
+                        {
+                          "t": "dish.jpg?utm=c",
+                          "tone": "bad"
+                        },
+                        {
+                          "t": "dish.jpg?utm=d",
+                          "tone": "bad"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.7
+                  },
+                  "badge": "4 keys, 1 photo",
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "j": 3,
+                      "text": "The tag is part of the key"
+                    }
+                  ]
+                }
+              ],
+              "fix": [
+                {
+                  "cap": "The same 4 links make 4 copies and 30% hits.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "dish.jpg?utm=a",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=b",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=c",
+                          "tone": "good"
+                        },
+                        {
+                          "t": "dish.jpg?utm=d",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.7
+                  },
+                  "badge": "Hit ratio 30%",
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "j": 3,
+                      "text": "Before: 4 keys"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The fix: drop the tracking tag from the cache key. Every tag now means the same key.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "dish.jpg",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.3
+                  },
+                  "badge": "Key = path only",
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "text": "One key for every tag"
+                    }
+                  ]
+                },
+                {
+                  "cap": "One copy serves every link. Most asks are hits and the origin is quiet.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "dish.jpg",
+                          "tone": "good"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Users"
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "badge": "Hit ratio 90%",
+                  "marks": [
+                    {
+                      "on": "badge"
+                    },
+                    {
+                      "on": "origin",
+                      "text": "Quiet origin"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "private",
+            "incident": "Account JSON on the edge",
+            "icon": "lock",
+            "tempting": "Wait for the TTL to end",
+            "better": "Purge it, then send private or no-store",
+            "verdict": "Stop the leak now, then fix the header.",
+            "steps": [
+              "Ann's private data is stored at the edge and Bob receives it: a leak.",
+              "The origin did not say private, so the edge assumes the page is the same for everyone.",
+              "Purge the copy, then send private so the edge keeps nothing."
+            ],
+            "story": {
+              "problem": [
+                {
+                  "cap": "Ann opens her account page. The origin answers with her private JSON.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": []
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "Answers Ann with her data"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The edge keeps a copy, because nobody told it not to.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "Ann's data",
+                          "tone": "bad"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "text": "Ann's data is stored here"
+                    }
+                  ]
+                },
+                {
+                  "cap": "The problem: Bob asks for the same URL, and the edge hands him Ann's data. This is a leak.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "Ann's data",
+                          "tone": "bad"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob",
+                      "bad": true
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "user",
+                      "i": 1
+                    },
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "text": "Bob receives Ann's data"
+                    }
+                  ]
+                },
+                {
+                  "cap": "If you only wait for the TTL, the copy stays for the whole hour and the leak goes on.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "Ann's data",
+                          "tone": "bad"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob",
+                      "bad": true
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "badge": "TTL 1 hour",
+                  "marks": [
+                    {
+                      "on": "badge",
+                      "text": "Leaks until this ends"
+                    }
+                  ]
+                }
+              ],
+              "why": [
+                {
+                  "cap": "Why it happens: the origin did not say private. Its answer has no Cache-Control: private header.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "Ann's data",
+                          "tone": "bad"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "badge": "No private header",
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "Sent no private header"
+                    }
+                  ]
+                },
+                {
+                  "cap": "With no instruction, the edge assumes the page is the same for everyone, and serves the stored copy to the next user.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "Ann's data",
+                          "tone": "bad"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob",
+                      "bad": true
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "badge": "No private header",
+                  "marks": [
+                    {
+                      "on": "pop",
+                      "text": "Assumes the same for everyone"
+                    }
+                  ]
+                }
+              ],
+              "fix": [
+                {
+                  "cap": "Ann's data is on the edge, and other users can get it. First stop the leak.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": [
+                        {
+                          "t": "Ann's data",
+                          "tone": "bad"
+                        }
+                      ]
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob",
+                      "bad": true
+                    }
+                  ],
+                  "flow": "edge",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "chip",
+                      "i": 0,
+                      "text": "The leaking copy"
+                    }
+                  ]
+                },
+                {
+                  "cap": "Purge it. The edge copy is deleted now, so the leak stops.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": []
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob"
+                    }
+                  ],
+                  "flow": "none",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "marks": [
+                    {
+                      "on": "pop",
+                      "text": "Copy deleted, leak stopped"
+                    }
+                  ]
+                },
+                {
+                  "cap": "Then fix the header: the origin sends Cache-Control: private (or no-store). The edge will keep nothing of this page.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": []
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "badge": "Cache-Control: private",
+                  "marks": [
+                    {
+                      "on": "origin",
+                      "text": "Now sends: private"
+                    }
+                  ]
+                },
+                {
+                  "cap": "Bob's request goes to the origin and he gets his own data. Nothing shared is stored.",
+                  "pops": [
+                    {
+                      "name": "Edge",
+                      "chips": []
+                    }
+                  ],
+                  "users": [
+                    {
+                      "name": "Ann"
+                    },
+                    {
+                      "name": "Bob"
+                    }
+                  ],
+                  "flow": "origin",
+                  "origin": {
+                    "load": 0.1
+                  },
+                  "badge": "Cache-Control: private",
+                  "marks": [
+                    {
+                      "on": "user",
+                      "i": 1
+                    },
+                    {
+                      "on": "pop",
+                      "text": "Keeps nothing"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "THE PATTERN",
+        "text": "Match the symptom to the lever: stale means the URL, overload means misses hitting the origin, low hits means the cache key, and a leak means Cache-Control headers."
+      },
+      "learned": 6
+    },
+    {
+      "show": [],
+      "metrics": {
+        "lat": [
+          "—"
+        ],
+        "origin": [
+          "—"
+        ]
+      },
+      "short": "Say it",
+      "tag": "RECAP",
+      "title": "Say it in an interview",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">Interview ready · 6 flip cards</span><div class=\"rp-flow\"><code>Tap a card</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Check your 30-second answer + numbers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Rehearsing your elevator pitch before stepping into the room — crisp <b>RTT (Round-Trip Time)</b> numbers and exact header names immediately signal senior-level clarity.</div><div class=\"rp-card\" data-kind=\"what\"><small>What these 6 cards cover</small>Cards 1–4 summarize the full <b>CDN (Content Delivery Network)</b> story (edge <b>PoPs (Points of Presence)</b>, cache keys, <b>TTL (Time To Live)</b> freshness, and origin shield). Cards 5–6 prep you for the two most common interviewer follow-ups.</div><div class=\"rp-card\" data-kind=\"good\"><small>Pro tip for the whiteboard</small>Always quote concrete numbers — e.g., <b>5–10 ms (milliseconds)</b> edge hit vs <b>40–250 ms</b> origin fetch — and mention how <b>DNS (Domain Name System)</b> failover protects availability.</div>"
+      ],
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each card to turn it over",
+        "cards": [
+          {
+            "id": "a1",
+            "text": "1. What a CDN does",
+            "sub": "PoP, origin",
+            "back": "A CDN (Content Delivery Network) keeps cached copies at edge PoPs (Points of Presence) near users. A cache hit takes ~5–10 ms (milliseconds) instead of 40–250 ms RTT (Round-Trip Time) to the origin, terminates TLS (Transport Layer Security) locally, absorbs DDoS (Distributed Denial of Service) spikes, and lets the origin see only misses (a pull CDN fetches on first miss)."
+          },
+          {
+            "id": "a2",
+            "text": "2. Cache key",
+            "sub": "why the ratio is low",
+            "back": "The cache key is the URL (Uniform Resource Locator) plus chosen HTTP (Hypertext Transfer Protocol) headers. Marketing query strings, cookies, and wide Vary headers fragment it into duplicate copies. Dropping anything that does not change the response bytes restores a high hit ratio."
+          },
+          {
+            "id": "a3",
+            "text": "3. Freshness and updates",
+            "sub": "s-maxage, versioning",
+            "back": "max-age sets TTL (Time To Live) for everyone; s-maxage targets only the CDN. private keeps personal data off the edge, and no-store disables all caching. Use ETag (Entity Tag) or SWR (Stale-While-Revalidate) for smooth refreshes. For static assets use fingerprinted URLs with a 1-year TTL; reserve purges for emergencies and HTML (HyperText Markup Language)."
+          },
+          {
+            "id": "a4",
+            "text": "4. Shield and limits",
+            "sub": "what not to cache",
+            "back": "An origin shield collapses simultaneous misses from many PoPs into a single origin request. Cache public, repeated reads — never per-user pages, write requests, or responses tied to a session cookie."
+          },
+          {
+            "id": "n1",
+            "text": "Mention next: Redis",
+            "sub": "distributed-caching-redis",
+            "back": "Behind the origin sits your app-side shared cache (like Redis) for dynamic database queries, clustering, replication, and invalidation. See distributed-caching-redis."
+          },
+          {
+            "id": "n2",
+            "text": "If the edge fails",
+            "sub": "the fall-through",
+            "back": "DNS (Domain Name System) or anycast routes users to the next healthy PoP (Point of Presence), which starts cold so cache misses spike briefly. If the entire CDN fails, traffic falls through to the origin — an origin shield, autoscaling, and cache warm-up keep it alive."
+          }
+        ]
+      },
+      "note": {
+        "type": "next",
+        "title": "INTERVIEW CHECKLIST",
+        "text": "PoP (Point of Presence) and origin · cache key · Cache-Control, TTL (Time To Live), ETag (Entity Tag), SWR (Stale-While-Revalidate) · fingerprinted URLs vs purge · origin shield · what not to cache."
+      },
+      "learned": 6
+    }
+  ]
+}

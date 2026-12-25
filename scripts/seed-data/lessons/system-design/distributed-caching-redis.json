@@ -1,0 +1,371 @@
+{
+  "slug": "distributed-caching-redis",
+  "title": "Distributed Caching: Redis, Strategies, Eviction & Invalidation",
+  "subtitle": "Learn caching patterns, TTL & eviction, failure fixes, and Redis Cluster — and how to keep your database safe.",
+  "level": "Intermediate",
+  "minutes": 12,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Compare Cache-Aside, Write-Through, Write-Behind, and delete-after-commit + TTL in plain English",
+    "Fix cache stampede, penetration, avalanche, and hot keys before they crush your database",
+    "Pick the right eviction policy (allkeys-lfu vs noeviction) and keep user sessions safe",
+    "Tell Redis Sentinel (failover only) apart from Redis Cluster (16,384 hash slots)",
+    "Explain async replication loss and how to protect your database when Redis goes down"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "3 Pillars",
+      "tag": "PROBLEM",
+      "title": "Why apps add Redis — and the 3 pillars you must master",
+      "scene": {
+        "kind": "caching-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "3 caching pillars",
+        "moments": [
+          {
+            "label": "1 · Caching Patterns",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">How reads & writes move</span><div class=\"rp-flow\"><code>App</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Check Redis → DB fallback → Save copy</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping your <b>most-checked phone numbers on a sticky note</b> on your desk instead of walking to the basement filing room (your database) 20,000 times a second!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it solves</small>Decides <b>who fills the cache</b> and <b>how updates stay fresh</b> — using Cache-Aside, Write-Through, Write-Behind, and deleting old keys after saving to the database.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>A fast cache that shows the wrong price is worse than a slow database — always know how stale a copy can get.</div>"
+          },
+          {
+            "label": "2 · Failures & Fixes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Protect the database</span><div class=\"rp-flow\"><code>Key expires / RAM full</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Stampede, hot keys, or eviction</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>popular bakery running out of croissants at 9:00 AM</b> — if 500 hungry customers rush the kitchen at once (a <i>cache stampede</i>), the kitchen shuts down!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it solves</small>Handles expiry timers (<i>TTL</i>), full-memory cleanups (<i>eviction</i>), and the four classic cache storms: <b>stampede</b>, <b>penetration</b>, <b>avalanche</b>, and <b>hot keys</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Simple guards like single-flight locks, random timer jitter, and smart eviction keep your database calm even during spikes.</div>"
+          },
+          {
+            "label": "3 · Redis Scale (HA)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">High availability & sharding</span><div class=\"rp-flow\"><code>1 Redis box → Many shards (slices)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sentinel (HA) or Cluster (16,384 slots)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having a <b>backup cashier ready to step in</b> if one gets sick (<i>Sentinel</i>), or opening <b>3 checkout lanes split by last name</b> when one lane gets too busy (<i>Cluster</i>).</div><div class=\"rp-card\" data-kind=\"what\"><small>What it solves</small>Keeps your cache alive when a server crashes and splits huge datasets across multiple Redis machines so memory and traffic scale smoothly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Redis copies data to backups in the background (<i>async replication</i>), so a sudden crash can lose the last few writes — never treat Redis as the only home for money.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to see how caching patterns, failure guards, and Redis scaling work together."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Write Patterns",
+      "tag": "TECHNIQUE",
+      "title": "Caching patterns: how reads and writes stay in sync",
+      "scene": {
+        "kind": "caching-patterns",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Caching patterns",
+        "moments": [
+          {
+            "label": "Pattern 1: Cache-Aside (Check Cache First)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Most common · Default pick</span><div class=\"rp-flow\"><code>App → Check Redis</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Miss → Load DB → Save + TTL</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking your <b>desk sticky note first</b>. If the price is there, answer in 1 ms! If not, walk to the filing room (the database), grab the price, and write a new sticky note with an expiry time.</div><div class=\"rp-card\" data-kind=\"what\"><small>How it works</small>In <b>Cache-Aside</b> (lazy loading), your app controls both Redis and the database. Only data people actually ask for gets cached, saving memory.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Zero lost writes (every write goes safely to the database) and if Redis restarts empty, the app simply falls back to the database.</div>"
+          },
+          {
+            "label": "Pattern 2: Write-Through (Update Both Together)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Always fresh · Slower writes</span><div class=\"rp-flow\"><code>App writes price</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Update Redis + DB together</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating both the <b>front-desk whiteboard AND the master ledger</b> before telling the customer “done!” — nobody reads an old number, but every update takes two stops.</div><div class=\"rp-card\" data-kind=\"what\"><small>How it works</small>Every write passes through the cache layer, which updates Redis and the database synchronously before returning <code>OK</code>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Writes are slower, you waste RAM caching items nobody ever reads, and two simultaneous writers can still interleave.</div>"
+          },
+          {
+            "label": "Pattern 3: Write-Behind (Fast Cache, Batched DB)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Ultra-fast writes · Loss risk!</span><div class=\"rp-flow\"><code>App writes counter</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Redis OK now → Flush DB every 5 s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tallying <b>coffee shop visitors on a clicker counter</b> all minute and writing the total in the logbook once every 5 minutes — super fast, but if the clicker breaks you lose the last few taps!</div><div class=\"rp-card\" data-kind=\"what\"><small>How it works</small>In <b>Write-Behind</b> (write-back), the app writes straight to Redis and gets an instant <code>OK</code>. A background worker batches updates to the database every few seconds.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>If Redis crashes before flushing, those queued writes are gone forever. Great for YouTube view counts; <b>never</b> use it for bank balances or orders.</div>"
+          },
+          {
+            "label": "Pattern 4: Delete After Commit + TTL (Stop Update Races)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Golden invalidation rule</span><div class=\"rp-flow\"><code>DB COMMIT price 15</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">DEL product:42 (never SET!)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Tearing off the old sticky note</b> after updating the master ledger instead of writing over it — if two coworkers race to edit the note, tearing it off guarantees the next reader fetches the real final price!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why delete beats set</small>If slow Writer A (price 12) overwrites fast Writer B (price 15) in Redis, shoppers see the wrong price for minutes. Saving to the DB first and running <code>DEL</code> avoids that race, and a short <b>TTL</b> (time-to-live expiry) catches any rare slow reader.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Knowing <i>commit → delete + TTL</i> immediately separates real production experience from textbook guessing.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Cache-Aside Read & Safe Invalidation Flow",
+        "subtitle": "How an app serves fast reads from Redis, falls back safely on a miss, and keeps prices fresh.",
+        "chain": [
+          "App",
+          "Check Redis",
+          "DB fallback",
+          "Populate + TTL"
+        ],
+        "items": [
+          {
+            "badge": "App",
+            "label": "App receives GET product:42",
+            "detail": "Instead of hitting the database directly, it asks the shared Redis cache first.",
+            "tone": "info"
+          },
+          {
+            "badge": "Cache",
+            "label": "Check Redis for the key",
+            "detail": "A cache hit answers in ~1–2 ms; a cache miss moves to the database.",
+            "tone": "ok"
+          },
+          {
+            "badge": "DB",
+            "label": "Load authoritative row from DB",
+            "detail": "The database remains the single source of truth for prices and orders.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Refill",
+            "label": "Populate Redis with a TTL",
+            "detail": "Store the value with an expiry timer (and DEL on writes) so stale data never lives forever.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to compare Cache-Aside, Write-Through, Write-Behind, and delete-after-commit + TTL."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "TTL & Eviction",
+      "tag": "TECHNIQUE",
+      "title": "TTL, eviction & the 4 cache failures that crush databases",
+      "scene": {
+        "kind": "caching-eviction",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "TTL, eviction & failures",
+        "moments": [
+          {
+            "label": "Failure 1: Cache Stampede → Single-Flight Lock",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Thundering herd fix</span><div class=\"rp-flow\"><code>Hot key expires</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 loader fetches DB · 99 wait</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sending <b>one teammate to grab coffee for the whole table</b> instead of 100 people cramming through the doorway at the exact same second!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens & how to fix it</small>When a popular key's timer (<i>TTL</i>) expires, hundreds of requests miss at once and slam the database. A <b>single-flight lock</b> (request coalescing) lets just 1 request query the DB and refill Redis while the others wait a few milliseconds for its answer.</div><div class=\"rp-card\" data-kind=\"good\"><small>Extra win</small>Refreshing hot keys slightly <i>before</i> their timer hits zero avoids even that brief wait.</div>"
+          },
+          {
+            "label": "Failure 2: Penetration & Avalanche → Null Cache + Jitter",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Missing IDs & mass expiry</span><div class=\"rp-flow\"><code>Fake ID / 100k expire</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache 'not found' + TTL ±10%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting a <b>“Sold Out” sign on the door</b> so people stop asking for items that don't exist (<i>penetration</i>), and staggering shop closing times so all 100,000 alarms don't ring at once (<i>avalanche</i>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Two simple fixes</small>For <b>Penetration</b> (requests for non-existent IDs that always miss), cache a short <code>null</code> / “not found” marker (or check a fast yes/no <i>Bloom filter</i>). For <b>Avalanche</b> (thousands of keys expiring together), add random <b>TTL jitter</b> (e.g. 600 s ±10% = 540–660 s) to spread refills out.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why a bigger Redis won't help</small>Adding more RAM does not stop fake IDs or synced timers — you must fix the access pattern.</div>"
+          },
+          {
+            "label": "Failure 3: Hot Key → Local Near-Cache or Key Copies",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">1 viral key melts 1 shard</span><div class=\"rp-flow\"><code>100k req/s on 1 key</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 s app near-cache or price#0..#7</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>celebrity flash sale</b> where everyone asks for the exact same sneaker — instead of one cashier answering 100,000 times, print 8 copies of the price tag across 8 counters!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to spread the load</small>Even in a multi-node Redis Cluster, one viral key lives on just one shard. Keep a tiny <b>1-second in-app cache</b> (near-cache) on each web server, or split the key into 8 copies (<code>price#0..#7</code>) so reads spread evenly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Key copies make updates slightly trickier because you must delete or expire all 8 copies.</div>"
+          },
+          {
+            "label": "Eviction: When Redis RAM Is Full (LFU vs LRU vs Noeviction)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Time = TTL · RAM = Eviction</span><div class=\"rp-flow\"><code>RAM hits maxmemory (memory cap)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache: allkeys-lfu · Sessions: noeviction</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Cleaning out a <b>full bookshelf</b>: <i>LRU (Least Recently Used)</i> tosses the book you haven't opened lately, while <i>LFU (Least Frequently Used)</i> tosses the book you've read the fewest times overall — so one giant catalog scan doesn't kick out your bestsellers!</div><div class=\"rp-card\" data-kind=\"what\"><small>Pick the right policy</small><b>Expiry (TTL)</b> removes a key because time ran out; <b>Eviction</b> drops keys because memory is full. Use <code>allkeys-lfu</code> for caches with stable popular items, and put user <b>sessions</b> in their own Redis with <code>noeviction</code> so a full cache never logs shoppers out.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Never mix disposable cache keys and login sessions in the same evicting Redis instance!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Stampede Protection & Safe Refill Flow",
+        "subtitle": "How single-flight locking stops 100 simultaneous cache misses from crashing your database.",
+        "chain": [
+          "Key expires",
+          "100 requests rush DB",
+          "Single-flight lock",
+          "Safe refill"
+        ],
+        "items": [
+          {
+            "badge": "Expire",
+            "label": "Popular key's TTL hits zero",
+            "detail": "The key vanishes from Redis while heavy traffic is still arriving.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Rush",
+            "label": "100 concurrent requests miss",
+            "detail": "Without protection, all 100 queries stampede straight into the database.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Lock",
+            "label": "Single-flight picks 1 loader",
+            "detail": "One request acquires a short key lock and queries the database while 99 wait.",
+            "tone": "info"
+          },
+          {
+            "badge": "Refill",
+            "label": "Redis refills with jittered TTL",
+            "detail": "The single DB result populates Redis and unblocks all waiting callers safely.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see how single-flight, null caching, TTL jitter, hot-key copies, and LFU eviction protect your DB."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Redis Cluster",
+      "tag": "TECHNIQUE",
+      "title": "Scaling Redis: Sentinel, 16,384 hash slots & outages",
+      "scene": {
+        "kind": "caching-cluster",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Redis scale & HA",
+        "moments": [
+          {
+            "label": "Scale 1: Redis Sentinel (Backup Failover, 1 Dataset)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">High availability · No sharding</span><div class=\"rp-flow\"><code>Primary crashes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3 Sentinels promote Replica</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Three lifeguards watching one head cashier and a backup</b>. If the head cashier faints, 2 of the 3 lifeguards agree and instantly point customers to the backup!</div><div class=\"rp-card\" data-kind=\"what\"><small>When to use Sentinel</small>Use <b>Redis Sentinel</b> when all your data fits comfortably on <b>one machine's RAM</b>, and you just want automatic failover if that machine crashes. Sentinel monitors and fails over — it does <b>not</b> split data.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Once your dataset or write traffic outgrows one server, Sentinel alone cannot scale horizontally.</div>"
+          },
+          {
+            "label": "Scale 2: Redis Cluster (16,384 Fixed Hash Slots)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Sharded RAM + built-in HA</span><div class=\"rp-flow\"><code>CRC16(key) mod 16384 (fast hash)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Routes straight to owning Shard</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>16,384 numbered mailboxes split across 3 post offices</b> (Office 1 owns 0–5460, Office 2 owns 5461–10922, Office 3 owns 10923–16383). Every key's name deterministically picks its mailbox!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Cluster routes keys</small><b>Redis Cluster</b> splits keys across <b>16,384 fixed hash slots</b> (simple numbered buckets mapped by a fast hash). If a client asks the wrong shard, Redis replies with a <code>MOVED</code> redirect. Need multi-key commands? Wrap a shared prefix in curly braces like <code>{user:42}:cart</code> (<i>hash tags</i>) so both keys land in the same slot.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Each master shard has its own replica, so you get both horizontal RAM scaling and automatic failover.</div>"
+          },
+          {
+            "label": "Scale 3: Async Replication & Failover Write Loss",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Fast OK · Small loss window</span><div class=\"rp-flow\"><code>Primary answers OK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Crash before copy → Write lost</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A cashier handing you a <b>receipt before photocopying it</b> for the backup binder — if a fire starts two milliseconds later, the backup binder doesn't have your latest update!</div><div class=\"rp-card\" data-kind=\"what\"><small>How replication works</small>Both Sentinel and Cluster copy writes to replicas in the background (<i>async replication</i>) to stay blazingly fast. Using <code>WAIT 1</code> tells Redis to wait for 1 replica copy, narrowing the risk window — but never shrinking it to zero.</div><div class=\"rp-card\" data-kind=\"why\"><small>Rule to remember</small>Redis is a speed layer, <b>not</b> a durable source of truth for money or orders.</div>"
+          },
+          {
+            "label": "Scale 4: When Redis Dies Completely (Protect the DB!)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Outage survival plan</span><div class=\"rp-flow\"><code>Redis down (20k/s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Coalesce + Shed to 1.8k/s → Warm restart</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>When the <b>express checkout lane shuts down</b>, a store manager holds a velvet rope at the back counter so 20,000 shoppers don't crush a kitchen built for 2,000!</div><div class=\"rp-card\" data-kind=\"what\"><small>3 steps to survive a cache outage</small>1) <b>Coalesce</b> repeated misses (single-flight), 2) <b>Rate-limit / shed</b> excess traffic at your DB's safe cap with a degraded default answer, and 3) <b>Warm restart</b> (pre-load hot keys or restore a replica) so an empty Redis doesn't cause a second crash.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview gold</small>A degraded answer for 11% of users always beats a completely dead database for 100% of users.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Redis Cluster Slot Routing & Failover Flow",
+        "subtitle": "How an app hashes a key to one of 16,384 slots, hits the right shard, and survives a node crash.",
+        "chain": [
+          "App",
+          "Hash slot",
+          "Redis Shard",
+          "Replica failover"
+        ],
+        "items": [
+          {
+            "badge": "App",
+            "label": "App requests key product:42",
+            "detail": "Smart Redis client caches the cluster slot map locally.",
+            "tone": "info"
+          },
+          {
+            "badge": "Slot",
+            "label": "Compute CRC16(key) mod 16384",
+            "detail": "Deterministically maps the key to one of 16,384 fixed slots.",
+            "tone": "info"
+          },
+          {
+            "badge": "Shard",
+            "label": "Route directly to owning Master",
+            "detail": "Master serves the read/write in ~1–2 ms and replicates asynchronously.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Failover",
+            "label": "Promote Replica if Master dies",
+            "detail": "Remaining masters vote to promote the replica automatically with zero manual intervention.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to compare Sentinel vs Cluster, understand async failover loss, and plan for a Redis outage."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Match each real-world workload to the right caching setup",
+      "scene": {
+        "kind": "caching-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "When to pick which",
+        "moments": [
+          {
+            "label": "Case 1: Read-Heavy Product Catalogue → Cache-Aside + TTL Jitter",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Pick Cache-Aside + Jitter</span><div class=\"rp-flow\"><code>20k reads/s · Rare edits</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache-Aside + 60 s TTL ±10%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Printing a <b>daily café menu</b> — customers read it thousands of times a day, and waiting 60 seconds for a typo fix is totally fine!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Simple, zero write-loss risk, and random TTL jitter stops 100,000 catalogue keys from expiring in the same second (avalanche).</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If edits must appear within a second, add delete-after-commit on writes.</div>"
+          },
+          {
+            "label": "Case 2: Flash-Sale Prices → Delete-After-Commit + Single-Flight",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Pick Delete-After-Commit</span><div class=\"rp-flow\"><code>DB COMMIT → DEL key</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Next read refills via Single-Flight</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Tearing down the old sale sign</b> the instant the price changes, and letting one clerk check the new price sheet while everyone else waits a split second.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Avoids the two-writer update race, bounds any rare slow-reader refill with a short TTL, and prevents a stampede right after each delete.</div><div class=\"rp-card\" data-kind=\"what\"><small>Watch out</small>Always commit to the database <i>before</i> deleting the Redis key — deleting first lets a concurrent reader refill the old price.</div>"
+          },
+          {
+            "label": "Case 3: High-Write View Counters → Write-Behind (Batched)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Pick Write-Behind</span><div class=\"rp-flow\"><code>100k increments/s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">INCR in Redis → Flush DB every 5 s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Using a <b>tally clicker at a concert gate</b> and recording the total every 5 minutes — losing 3 seconds of clicks during a power blip won't hurt anyone!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Batching collapses 100,000 tiny writes into a handful of fast database updates while keeping user latency at ~1 ms.</div><div class=\"rp-card\" data-kind=\"bad\"><small>When NOT to use it</small>Never use Write-Behind for payments, inventory, or anything audited — switch to synchronous database writes there.</div>"
+          },
+          {
+            "label": "Case 4: User Sessions & Carts at Scale → Cluster + Noeviction",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Pick Cluster + noeviction</span><div class=\"rp-flow\"><code>Exceeds 1 node RAM</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">16,384 slots + Replicas + noeviction</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving <b>checked luggage its own dedicated, spacious locker room</b> instead of mixing suitcases into a coat rack that throws old coats away when full!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Redis Cluster shards memory across nodes with automatic replica failover, and <code>noeviction</code> (with memory alerts) ensures active shoppers are never randomly logged out.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If all sessions fit comfortably on one machine, Redis Sentinel is simpler. If carts must never lose a single item on failover, back them with your primary DB.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each workload to see which caching pattern, eviction policy, and Redis topology fits best."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Distributed Caching & Redis in an interview",
+      "scene": {
+        "kind": "caching-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>Caching Patterns</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Failures/TTL + Sentinel/Cluster</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Sticky notes on your desk</b> (Caching Patterns), with a <b>bouncer and staggered timers</b> (Stampede & TTL guards), backed by <b>multiple checkout lanes</b> (Sentinel or Cluster)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“For caching patterns, I default to shared Redis with <b>Cache-Aside</b> (commit to the DB, then delete the key, plus a TTL backstop). I protect against failures using <b>single-flight</b> for stampedes, <b>TTL jitter</b> for avalanches, <b>null caching</b> for penetration, and <code>allkeys-lfu</code> for cache eviction (keeping sessions in a separate <code>noeviction</code> store). I start with <b>Sentinel</b> for failover and move to <b>Redis Cluster</b> (16,384 slots) when data outgrows one node.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Covers all three pillars — Caching Patterns, Failures/TTL, and Sentinel/Cluster — in 30 crisp, jargon-free seconds.</div>"
+          },
+          {
+            "label": "Q1 · Cache-Aside",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Caching Patterns</span><div class=\"rp-flow\"><code>Cache-Aside vs Write-Through</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Safe default · Write-Behind for counters</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Only writing sticky notes for numbers people actually ask for</b> (Cache-Aside) instead of copying every page of the phonebook upfront (Write-Through).</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Among caching patterns, <b>Cache-Aside</b> is my default for read-heavy data like prices because it only caches hot keys, has zero write-loss risk, and pairs cleanly with a TTL backstop and stampede lock. I pick <b>Write-Behind</b> only for high-write counters where losing a few seconds on a Sentinel or Cluster crash is acceptable — never for money.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Checks whether you choose patterns by stale window and loss window rather than guessing.</div>"
+          },
+          {
+            "label": "Q2 · Stampede",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Failures · Stampede & TTL</span><div class=\"rp-flow\"><code>Hot TTL expires</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Single-flight lock + TTL jitter</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Sending one person into the kitchen</b> when a popular dish runs out instead of letting 500 diners rush the stove at once!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“When a popular key's <b>TTL</b> expires, hundreds of Cache-Aside misses cause a <b>stampede</b> on the database. I add a <b>single-flight lock</b> so only 1 request queries the DB while others wait, add <b>±10% TTL jitter</b> to prevent mass avalanches, and use a 1-second local near-cache or key copies if a single hot key pins one Redis Cluster shard.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “I'll just add more Redis RAM or Sentinel replicas” — bigger RAM never fixes a stampede or a hot key!</div>"
+          },
+          {
+            "label": "Q3 · Stale data",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Invalidation · Update race</span><div class=\"rp-flow\"><code>DB COMMIT → DEL key</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">TTL backstop bounds rare race</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Ripping off the old price tag</b> after updating the register instead of letting two clerks overwrite each other's handwriting!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“In Cache-Aside caching patterns, two writers calling <code>SET</code> can finish out of order and leave a stale price stuck until the <b>TTL</b> expires. Instead, I always <b>commit to the database first, then <code>DEL</code> the key</b> in Redis, and keep a short TTL as a safety net for any slow reader — even across Sentinel or Cluster failovers.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Never delete the cache <i>before</i> committing to the DB — a concurrent read will immediately refill the old value!</div>"
+          },
+          {
+            "label": "Q4 · Redis down?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Outage · Sentinel & Cluster</span><div class=\"rp-flow\"><code>Redis dies (10x DB load)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Coalesce + Shed + Warm restart</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Putting up a velvet rope at the kitchen door</b> when the express counter closes — serving fewer people slowly beats burning down the whole restaurant!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“If Redis Sentinel or Cluster goes down completely, Cache-Aside traffic jumps straight to the database (a 10x stampede!). First I <b>coalesce</b> repeated in-flight misses, then I <b>rate-limit and shed</b> excess requests below the DB's safe cap with a degraded fallback, and finally I do a <b>warm restart</b> with jittered TTLs so an empty cache doesn't re-trigger the crash.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Separates senior-thinking engineers who protect the database first from candidates who assume the cache never dies.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions covering Caching Patterns, Stampede/TTL, and Redis Cluster."
+      ],
+      "learned": 5
+    }
+  ]
+}

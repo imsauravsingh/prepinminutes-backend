@@ -1,0 +1,1019 @@
+{
+  "slug": "ecommerce-platform",
+  "title": "Design an E-Commerce Platform (Amazon)",
+  "subtitle": "Design a planet-scale online store like Amazon: serve 100K peak browse QPS (Queries Per Second) via CDN (Content Delivery Network) and Elasticsearch, hold carts in Redis RAM (Random Access Memory), stop overselling with ACID (Atomicity, Consistency, Isolation, Durability) stock reservations, and prevent double charges with idempotent payments.",
+  "level": "Practice",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Shoppers",
+      "caption": "100K browse/s peak",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "cdn",
+      "label": "CDN",
+      "sub": "images + pages",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "globe",
+      "u": 0,
+      "v": -3,
+      "size": 0.88
+    },
+    {
+      "id": "lb",
+      "label": "API Gateway\n& LB",
+      "sub": "TLS + limits",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "route",
+      "u": 5.5,
+      "v": 4,
+      "size": 0.94
+    },
+    {
+      "id": "catalog",
+      "label": "Catalog\nService",
+      "sub": "NoSQL + cache",
+      "shape": "hex",
+      "color": "server",
+      "icon": "book",
+      "u": 11,
+      "v": -2,
+      "size": 0.9
+    },
+    {
+      "id": "search",
+      "label": "Search\nEngine",
+      "sub": "Elasticsearch",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "layers",
+      "u": 16.5,
+      "v": -2,
+      "size": 0.88
+    },
+    {
+      "id": "cart",
+      "label": "Cart\nService",
+      "sub": "Redis RAM",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 11,
+      "v": 4,
+      "size": 0.92
+    },
+    {
+      "id": "order",
+      "label": "Order &\nStock Svc",
+      "sub": "ACID + reserve",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 11,
+      "v": 10,
+      "size": 0.92
+    },
+    {
+      "id": "pay",
+      "label": "Payment\nGateway",
+      "sub": "idempotent",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "key",
+      "u": 5.5,
+      "v": 10,
+      "size": 0.88
+    },
+    {
+      "id": "db",
+      "label": "Order & Stock\nSQL DB",
+      "sub": "ACID rows",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 16.5,
+      "v": 10,
+      "size": 0.84
+    }
+  ],
+  "links": [
+    {
+      "a": "users",
+      "b": "cdn"
+    },
+    {
+      "a": "users",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "catalog",
+      "via": [
+        [
+          5.5,
+          -2
+        ]
+      ]
+    },
+    {
+      "a": "catalog",
+      "b": "search",
+      "dash": true
+    },
+    {
+      "a": "lb",
+      "b": "cart"
+    },
+    {
+      "a": "lb",
+      "b": "order",
+      "via": [
+        [
+          8.2,
+          4
+        ],
+        [
+          8.2,
+          10
+        ]
+      ]
+    },
+    {
+      "a": "cart",
+      "b": "order"
+    },
+    {
+      "a": "order",
+      "b": "pay"
+    },
+    {
+      "a": "order",
+      "b": "db"
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Split the 200:1 read-heavy Browse path (~100K peak QPS) from the strict transactional Buy path (~500 orders/s)",
+    "Pair NoSQL (Not Only SQL) catalogs, CDN (Content Delivery Network) media caching, and Elasticsearch inverted indexes for sub-200 ms (milliseconds) search",
+    "Store fast-changing shopping carts in Redis RAM (Random Access Memory) with TTL (Time To Live) expiry, then reserve stock atomically inside an ACID (Atomicity, Consistency, Isolation, Durability) SQL (Structured Query Language) DB (Database)",
+    "Eliminate double charges on network retries using idempotency keys and Saga compensation rollbacks",
+    "Absorb 10× flash-sale spikes with virtual waiting queues and answer the top 4 senior e-commerce interview follow-ups"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, feel what an online store does for everyday shoppers",
+      "scene": {
+        "kind": "shop-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · End-user view</span><div class=\"rp-flow\"><code>1 item left · 2 shoppers tap Buy</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Oversold stock or double charge!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two shoppers grabbing the <b>last pair of sneakers on a store shelf at the exact same second</b> while the checkout register freezes and charges a card twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why running a giant online store is tricky</small>Millions of shoppers browse product photos and search for deals all day, yet the moment a popular item drops to <b>1 left in stock</b>, a sloppy store either sells the same item to two people or charges a buyer twice when Wi-Fi hiccups. Press <b>Next</b> to watch a smooth checkout!</div>"
+          },
+          {
+            "label": "2 · Add to Cart",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">User action · Fast & effortless</span><div class=\"rp-flow\"><code>Search sneakers → Tap Add to Cart</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Saved in basket instantly (across devices)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tossing a box of shoes into a <b>rolling shopping basket</b> while you keep browsing the aisles — you have not paid yet, and you can swap sizes or change your mind anytime!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens when you add an item</small>Product photos load instantly, search narrows down millions of items in a blink, and tapping <b>Add to Cart</b> remembers your picks even if you close your phone and open your laptop later.</div>"
+          },
+          {
+            "label": "3 · Checkout & Pay",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Critical moment · Hold stock & charge once</span><div class=\"rp-flow\"><code>Tap Place Order → Hold last unit</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Charge card exactly once safely</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A cashier setting the <b>last box behind the counter with a 10-minute “Held for you” sticker</b> while your card swipe goes through — so nobody else can snatch it mid-payment!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the store prevents overselling & double charges</small>When you tap <b>Pay Now</b>, the store briefly reserves that exact unit for you and attaches a unique receipt tag so even if you accidentally tap Pay twice on spotty Wi-Fi, your card is only charged once.</div>"
+          },
+          {
+            "label": "4 · Order Confirmed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">End payoff · Guaranteed delivery</span><div class=\"rp-flow\"><code>Payment OK → Order #AMZ-9042</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Receipt emailed · Warehouse packs box</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Walking out of the shop with a <b>printed receipt in hand</b> while the stockroom clerk already starts packing your box for the delivery van!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens after confirmation</small>Your order number appears right away, inventory permanently drops from 1 to 0 (so the next shopper sees <b>Out of Stock</b> instead of a broken promise), and real apps like <code>Amazon</code>, <code>Flipkart</code>, <code>Shopify</code>, and <code>eBay</code> run this exact journey billions of times.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to experience what an e-commerce store solves for shoppers before diving into backend architecture."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two completely different worlds inside one store: Browse vs Buy",
+      "scene": {
+        "kind": "shop-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Catalog & Search (Browse)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Read-heavy world · 200:1 reads</span><div class=\"rp-flow\"><code>GET /search?q=shoes · GET /products/42</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">CDN + Cache + Search (< 200 ms p99)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Walking through a <b>bright department store showroom</b> with thousands of printed catalogs and glowing signs — 200 window-shoppers browse for every 1 person who walks up to the cash register!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Browse path does</small>Shoppers search keywords, filter by price or rating, and open rich product pages packed with images, specs, and reviews. We serve static product photos from a global <b>CDN (Content Delivery Network)</b>, flexible product attributes from a <b>NoSQL (Not Only SQL)</b> catalog store, and full-text keyword queries from <b>Elasticsearch</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why eventual consistency is totally fine here</small>If a seller fixes a typo in a product description or updates a review score and shoppers see it 2 seconds later, nobody loses money — so we optimize Browse for <b>HA (High Availability)</b> and blazing speed under <b>200 ms (milliseconds)</b> at <b>p99 (99th percentile)</b>.</div>"
+          },
+          {
+            "label": "2 · Cart, Stock & Order (Buy)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Transactional world · Zero mistakes</span><div class=\"rp-flow\"><code>POST /orders + Idempotency-Key</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">ACID stock decrement + single charge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stepping up to the <b>locked bank-grade cash register</b> at the front of the store: here, speed never excuses losing track of the last item or charging a customer twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Buy path does</small>Active shopping carts live in fast <b>Redis</b> <b>RAM (Random Access Memory)</b> for quick edits. The instant a shopper checks out, the Order Service switches to a strongly consistent <b>SQL (Structured Query Language)</b> <b>DB (Database)</b> with <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> guarantees to reserve inventory, charge the Payment Gateway once, and record the order permanently.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why splitting Browse from Buy is the #1 interview insight</small>Browse needs massive read scale and tolerates 1–2 seconds of staleness; Buy has 200× less traffic but demands <b>zero overselling</b> and <b>zero double charges</b>. Using one single database or consistency rule for both breaks the store!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click Browse vs Buy to see why every e-commerce platform splits fast, eventually consistent browsing from strict transactional checkout."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Sizing",
+      "tag": "TECHNIQUE",
+      "title": "Size shoppers, browse QPS, order rate, storage, and flash spikes",
+      "scene": {
+        "kind": "shop-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Sizing",
+        "moments": [
+          {
+            "label": "1 · Scope",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify scope first</span><div class=\"rp-flow\"><code>Browse + Search + Cart + Checkout + Pay</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Target: Browse < 200 ms · 0 oversell</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Agreeing on the <b>floor plan of a supermarket</b> before ordering bricks — focus on the aisles, baskets, and checkout lanes first, not the employee cafeteria!</div><div class=\"rp-card\" data-kind=\"what\"><small>Functional & non-functional scope</small><b>In scope:</b> product catalog & search, persistent shopping cart, inventory reservation, order creation, and idempotent payment.<br/><b>Out of scope for MVP (Minimum Viable Product):</b> seller ad auctions, warehouse robotics, and personalized ML recommendations.<br/><b>SLA (Service Level Agreement):</b> Browse & search under <b>200 ms (milliseconds)</b> <b>p99 (99th percentile)</b> with <b>99.99% HA (High Availability)</b>; Checkout strictly <b>ACID (Atomicity, Consistency, Isolation, Durability)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this framing</small>Calling out different consistency targets for Browse (eventual) vs Checkout (strong) immediately signals senior system design judgment.</div>"
+          },
+          {
+            "label": "2 · 100K Browse/s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Read traffic · 200:1 browse-to-buy</span><div class=\"rp-flow\"><code>50M DAU × ~40 page/search views</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">~23K avg · 100K peak browse QPS</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>busy holiday mall</b> where 50 million visitors stroll past store windows all day — evening peak hours bring 4× the normal foot traffic!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope browse QPS (Queries Per Second)</small>• <b>Active shoppers:</b> <b>50M DAU (Daily Active Users)</b> viewing ~40 pages/searches each = <b>2 billion reads/day</b>.<br/>• <b>Average read rate:</b> 2B ÷ 86,400 seconds ≈ <b>23,000 QPS (Queries Per Second)</b>.<br/>• <b>Peak traffic (~4× evening rush):</b> plan for <b>~100,000 QPS</b> across product pages and search.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this number decides</small>No single relational <b>DB (Database)</b> can serve 100,000 rich product queries/s — we need a <b>CDN (Content Delivery Network)</b> for images, a <b>Redis</b> cache for hot product <b>JSON (JavaScript Object Notation)</b>, and dedicated search nodes.</div>"
+          },
+          {
+            "label": "3 · 500 Orders/s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Write traffic · Strict ACID checkout</span><div class=\"rp-flow\"><code>10M orders/day (~20% of DAU)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~115 avg · ~500 peak orders/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A huge megastore where <b>thousands browse the aisles, while a steady line of 500 buyers per second</b> actually swipes a credit card at checkout!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope order QPS (Queries Per Second)</small>• <b>Daily orders:</b> roughly 1 in 5 daily shoppers buys an item → <b>10M orders/day</b>.<br/>• <b>Average checkout rate:</b> 10M ÷ 86,400 seconds ≈ <b>115 orders/s</b>.<br/>• <b>Peak checkout (~4×):</b> <b>~500 orders/s</b> (rising to 5,000/s during flash sales).</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this is great news for SQL (Structured Query Language)</small>500 <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> transactions per second is very comfortable for a properly indexed and partitioned <b>SQL (Structured Query Language)</b> <b>DB (Database)</b> — meaning we never have to sacrifice accuracy to handle normal checkout volume!</div>"
+          },
+          {
+            "label": "4 · 10 TB Catalog",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Storage sizing · Text vs Media</span><div class=\"rp-flow\"><code>100M products × 5 KB JSON = 500 GB</code><span aria-hidden=\"true\">→</span><code>100M × 5 photos (100 KB) = 50 TB CDN</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping <b>lightweight index cards in a filing cabinet</b> while storing all the <b>heavy framed photographs in a warehouse right next to every neighborhood</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Separating catalog data from heavy product images</small>• <b>Catalog text & specs:</b> 100M products × ~5 KB <b>JSON (JavaScript Object Notation)</b> = <b>~500 GB (gigabytes)</b> raw (~1.5 <b>TB (terabytes)</b> with 3× replication).<br/>• <b>5-year order history:</b> 10M orders/day × 1,825 days × ~500 bytes ≈ <b>~9–10 TB (terabytes)</b> across shards.<br/>• <b>Product photos:</b> 100M products × 5 images × 100 KB = <b>~50 TB (terabytes)</b> stored in Object Storage (S3) and served through a <b>CDN (Content Delivery Network)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>What this number decides</small>Never store product images inside a database! Keeping media in S3 + <b>CDN (Content Delivery Network)</b> offloads >95% of bandwidth from your backend servers.</div>"
+          },
+          {
+            "label": "5 · 50 GB Cache",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Hot-set math · Products + Carts</span><div class=\"rp-flow\"><code>Top 5M hot items (25 GB) + 10M active carts (25 GB)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">≈ 50 GB in Redis RAM</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping the <b>store's top-selling items on an endcap right by the front door</b> plus a rack of active shopping baskets — 90% of shoppers never have to wait for the back room!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing Redis RAM (Random Access Memory)</small>• <b>Hot catalog (80/20 rule):</b> top 5M popular products × 5 KB ≈ <b>25 GB (gigabytes)</b>.<br/>• <b>Active carts:</b> 10M live shopping carts × ~2.5 KB ≈ <b>25 GB (gigabytes)</b> with a 30-day <b>TTL (Time To Live)</b>.<br/>• <b>Total hot RAM (Random Access Memory):</b> <b>~50 GB (gigabytes)</b> — easily served by a replicated Redis cluster in ~1–2 <b>ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Massive payoff</small>Caching hot products and carts in 50 <b>GB (gigabytes)</b> of <b>RAM (Random Access Memory)</b> cuts database read load by ~10× during evening shopping peaks.</div>"
+          },
+          {
+            "label": "6 · 10× Flash Spike",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Hot-SKU (Stock Keeping Unit) stress · Black Friday</span><div class=\"rp-flow\"><code>500K shoppers click 1 limited SKU</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Single DB row locks → Queue + Token</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening the doors on <b>Black Friday for 1,000 concert tickets</b>: if 500,000 people rush one single checkout counter at once, the door jams — so you set up a neat velvet-rope line outside!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why a flash sale breaks normal math</small>Normal traffic spreads across 100M products, so database shards stay balanced. During a flash sale, <b>500,000 shoppers target 1 single product row</b> at the exact same second (a hot-key storm). Direct <b>SQL (Structured Query Language)</b> row locks collapse under that contention.</div><div class=\"rp-card\" data-kind=\"good\"><small>How we design for it upfront</small>Use a <b>Redis atomic counter</b> (<code>DECR</code>) or a <b>virtual waiting queue</b> in front of checkout so only the winning buyers ever reach the Order <b>DB (Database)</b>!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From 50M DAU sizing to a split Browse + Buy architecture",
+        "subtitle": "How 200:1 read ratios, 10 TB storage, 50 GB cache, and flash spikes shape every component",
+        "chain": [
+          "50M DAU (100K Browse/s)",
+          "CDN + 50 GB Redis RAM",
+          "500 Peak Orders/s",
+          "10 TB Sharded Orders",
+          "Flash Sale Queue"
+        ],
+        "items": [
+          {
+            "badge": "Browse",
+            "label": "100,000 peak browse QPS (Queries Per Second)",
+            "detail": "200:1 read-to-write ratio proves images belong on a CDN and hot product JSON belongs in Redis RAM.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Orders",
+            "label": "500 peak checkout orders/s",
+            "detail": "Low enough for strict ACID SQL transactions so we never oversell inventory or double-charge cards.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Storage",
+            "label": "50 TB media + 10 TB 5-year orders",
+            "detail": "Media lives in S3 + CDN; product specs live in NoSQL; orders live in partitioned SQL.",
+            "tone": "info"
+          },
+          {
+            "badge": "Flash",
+            "label": "10× single-SKU flash-sale spikes",
+            "detail": "Hot-row lock storms are absorbed by Redis atomic decrements and a virtual checkout queue.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size daily shoppers, browse QPS, checkout orders, storage, Redis cache, and flash-sale spikes."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "users",
+        "cdn",
+        "lb",
+        "catalog",
+        "search",
+        "cart",
+        "order",
+        "pay",
+        "db"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every service exists & what breaks without it",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "users",
+          "to": "cdn",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "photos"
+        },
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.52,
+          "label": "HTTPS"
+        },
+        {
+          "from": "lb",
+          "to": "catalog",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.5,
+          "label": "browse"
+        },
+        {
+          "from": "catalog",
+          "to": "search",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.35,
+          "label": "index"
+        },
+        {
+          "from": "lb",
+          "to": "cart",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.48,
+          "label": "cart"
+        },
+        {
+          "from": "cart",
+          "to": "order",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.42,
+          "label": "checkout"
+        },
+        {
+          "from": "order",
+          "to": "pay",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.38,
+          "label": "charge"
+        },
+        {
+          "from": "order",
+          "to": "db",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.44,
+          "label": "ACID"
+        }
+      ],
+      "captions": {
+        "cdn": "edge media",
+        "db": "ACID orders"
+      },
+      "explains": "search",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "full",
+          "label": "1 · Map",
+          "title": "Full E-Commerce Architecture — Browse & Buy End to End",
+          "html": true,
+          "view": {
+            "explains": "search",
+            "show": [
+              "users",
+              "cdn",
+              "lb",
+              "catalog",
+              "search",
+              "cart",
+              "order",
+              "pay",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "cdn",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "photos"
+              },
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.52,
+                "label": "HTTPS"
+              },
+              {
+                "from": "lb",
+                "to": "catalog",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.5,
+                "label": "browse"
+              },
+              {
+                "from": "catalog",
+                "to": "search",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.35,
+                "label": "index"
+              },
+              {
+                "from": "lb",
+                "to": "cart",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "cart"
+              },
+              {
+                "from": "cart",
+                "to": "order",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.42,
+                "label": "checkout"
+              },
+              {
+                "from": "order",
+                "to": "pay",
+                "kind": "heavy",
+                "count": 1,
+                "speed": 0.38,
+                "label": "charge"
+              },
+              {
+                "from": "order",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.44,
+                "label": "ACID"
+              }
+            ],
+            "captions": {
+              "cdn": "edge media",
+              "db": "ACID orders"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · 100K Browse / 500 Orders</span><div class=\"rp-flow\"><code>Shoppers → CDN + API Gateway</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Catalog/Search (Fast) · Cart/Order/Pay/SQL (Strict)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A giant department store split into two zones: bright display posters right by the street (<b>CDN</b>), a fast aisle guide (<b>Catalog & Search</b>), rolling baskets (<b>Cart</b>), and a locked checkout counter (<b>Order, Payment, SQL DB</b>) where every receipt is double-checked!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to explore this system map</small>Press <b>Next point →</b> (or click any pill below) to isolate each service one by one. For every box, you will see <b>why we added it</b> and <b>what drawback or trade-off</b> it introduces.</div>"
+        },
+        {
+          "id": "cdn",
+          "label": "2 · CDN",
+          "title": "CDN (Content Delivery Network) — Edge Media & Page Speed",
+          "html": true,
+          "view": {
+            "explains": "cdn",
+            "show": [
+              "users",
+              "cdn",
+              "lb"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "cdn",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.6,
+                "label": "images · ~15 ms"
+              },
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45,
+                "label": "dynamic API"
+              }
+            ],
+            "captions": {
+              "cdn": "50 TB photos cached"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Edge Layer · 95% Bandwidth Offload</span><div class=\"rp-flow\"><code>Shopper opens product page</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">CDN serves photos in ~15 ms from nearby city</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Printing glossy product catalogs in <b>every local neighborhood post office</b> instead of flying a courier from headquarters every time someone flips a page!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a CDN (Content Delivery Network)</small>Product images, videos, and static storefront bundles make up <b>50 TB (terabytes)</b> and >95% of page bytes. Serving them from edge nodes near the shopper slashes page load time to ~15 <b>ms (milliseconds)</b> and shields our origin <b>API (Application Programming Interface)</b> Gateway from massive bandwidth bills.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Cached edge assets can look <b>stale</b> if a seller uploads a new product photo before the <b>TTL (Time To Live)</b> expires — fixed by versioned image URLs (e.g., <code>shoe-v2.jpg</code>) and never caching live stock counts or prices at the edge.</div>"
+        },
+        {
+          "id": "search",
+          "label": "3 · Search",
+          "title": "Catalog & Search Engine — Millisecond Keyword Filtering",
+          "html": true,
+          "view": {
+            "explains": "search",
+            "show": [
+              "lb",
+              "catalog",
+              "search"
+            ],
+            "flows": [
+              {
+                "from": "lb",
+                "to": "catalog",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "GET /products"
+              },
+              {
+                "from": "catalog",
+                "to": "search",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.45,
+                "label": "sync index"
+              }
+            ],
+            "captions": {
+              "catalog": "NoSQL specs",
+              "search": "inverted index"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Discovery Layer · Sub-200 ms Search</span><div class=\"rp-flow\"><code>Catalog changes → Async stream</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Elasticsearch inverted index + facets</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>alphabetical index at the back of a 10,000-page encyclopedia</b>: instead of flipping every single page for “running shoes size 10”, you jump straight to the exact matching pages in milliseconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we pair a NoSQL Catalog with Elasticsearch</small>Products have wildly different attributes (laptops have <b>RAM (Random Access Memory)</b> and screen size; shirts have fabric and fit), so a flexible <b>NoSQL (Not Only SQL)</b> document store fits cleanly. Whenever a seller updates an item, an async change stream updates <b>Elasticsearch</b> so keyword search, typo tolerance, and price filters stay under <b>200 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>The search index is <b>eventually consistent</b> (lagging 1–3 seconds behind catalog edits), and running a separate search cluster adds extra infrastructure cost and sync monitoring.</div>"
+        },
+        {
+          "id": "cart",
+          "label": "4 · Cart",
+          "title": "Cart Service — Fast, Cross-Device Shopping Baskets in Redis",
+          "html": true,
+          "view": {
+            "explains": "cart",
+            "show": [
+              "users",
+              "lb",
+              "cart"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.55,
+                "label": "Add to Cart"
+              },
+              {
+                "from": "lb",
+                "to": "cart",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.58,
+                "label": "Redis ~2 ms"
+              }
+            ],
+            "captions": {
+              "cart": "25 GB RAM · 30d TTL"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Basket Layer · High-Write Ephemeral State</span><div class=\"rp-flow\"><code>POST /cart/items (user_id → items)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Redis hash in ~2 ms · 30-day TTL</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>lightweight sticky note clipped to your shopping basket</b>: you scribble items on and cross them off ten times before checkout, without ever bothering the store's main accounting ledger!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Carts live in Redis RAM (Random Access Memory)</small>Shoppers add, remove, and tweak quantities constantly — and ~70% of carts are abandoned without buying. Storing active carts in a replicated <b>Redis</b> cluster (or DynamoDB) gives ~2 <b>ms (milliseconds)</b> reads/writes, syncs seamlessly between phone and laptop, and automatically expires forgotten baskets via a 30-day <b>TTL (Time To Live)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Adding to cart does <b>not</b> lock store inventory (otherwise bots could empty the store without paying). That means an item sitting in your cart can sell out before you click Checkout — we re-verify real stock at checkout!</div>"
+        },
+        {
+          "id": "order",
+          "label": "5 · Order Svc",
+          "title": "Order & Stock Service — Atomic Reservation & Checkout Saga",
+          "html": true,
+          "view": {
+            "explains": "order",
+            "show": [
+              "cart",
+              "order",
+              "pay",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "cart",
+                "to": "order",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "checkout"
+              },
+              {
+                "from": "order",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.46,
+                "label": "reserve stock"
+              },
+              {
+                "from": "order",
+                "to": "pay",
+                "kind": "heavy",
+                "count": 1,
+                "speed": 0.4,
+                "label": "charge"
+              }
+            ],
+            "captions": {
+              "order": "Saga coordinator"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Checkout Brain · Zero Overselling</span><div class=\"rp-flow\"><code>1. Reserve stock (10-min TTL) → 2. Charge card</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Confirm order or release stock on failure</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>careful wedding planner</b> who confirms the venue first, pays the caterer second, and immediately releases the venue reservation if the payment bounces!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we separate the Order & Stock Service</small>Checkout spans multiple steps (validate cart, reserve inventory, charge external bank, notify warehouse). The Order Service runs a <b>state machine</b> (<code>PENDING → RESERVED → PAID → CONFIRMED</code>) so if any step fails, a <b>Saga compensation</b> automatically releases the held stock back to other shoppers.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Multi-step Sagas are harder to debug than one local transaction: if a shopper abandons checkout mid-payment, inventory stays temporarily held until the <b>10-minute reservation TTL (Time To Live)</b> expires.</div>"
+        },
+        {
+          "id": "pay",
+          "label": "6 · Payment",
+          "title": "Payment Gateway — Idempotent Charges Without Double Billing",
+          "html": true,
+          "view": {
+            "explains": "pay",
+            "show": [
+              "order",
+              "pay"
+            ],
+            "flows": [
+              {
+                "from": "order",
+                "to": "pay",
+                "kind": "heavy",
+                "count": 2,
+                "speed": 0.42,
+                "label": "Idempotency-Key"
+              }
+            ],
+            "captions": {
+              "pay": "exactly-once charge"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Money Layer · Exactly-Once Safety</span><div class=\"rp-flow\"><code>POST /charge + key=ord_9042</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Retry returns cached receipt · 0 double charge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a <b>unique check number (#9042)</b> on your payment slip: if the postal truck delivers a duplicate copy of check #9042, the bank recognizes the number and refuses to deduct the money twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Payment runs through an Idempotent Gateway</small>External card networks (Stripe, Visa, UPI) can time out after charging a shopper's card. By sending a unique <b>idempotency key</b> (like the order ID) on every charge request, safe retries return the original payment outcome instead of billing the customer a second time.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>External payment networks are outside our control (200–1,500 <b>ms (milliseconds)</b> latency and occasional outages) — so we must never hold a <b>DB (Database)</b> row lock open while waiting on the bank, and we reconcile late webhooks asynchronously.</div>"
+        },
+        {
+          "id": "db",
+          "label": "7 · Order DB",
+          "title": "Order & Stock SQL DB — ACID Source of Truth",
+          "html": true,
+          "view": {
+            "explains": "db",
+            "show": [
+              "order",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "order",
+                "to": "db",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.45,
+                "label": "UPDATE stock >= qty"
+              }
+            ],
+            "captions": {
+              "db": "ACID · sharded by user"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Truth Layer · Strict ACID Ledger</span><div class=\"rp-flow\"><code>UPDATE stock = stock - 1 WHERE stock >= 1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">0 rows affected → Out of Stock (no oversell)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>engraved bank vault ledger</b> where every deposit and withdrawal is checked atomically — two tellers can never hand out the same last dollar!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Orders & Stock use an ACID SQL DB (Database)</small>Orders, ledger entries, and inventory counts require <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> transactions. A single atomic conditional update (<code>WHERE available_stock >= qty</code>) guarantees that when 2 shoppers race for the last sneaker, exactly 1 succeeds and the other gets a clean <b>Out of Stock</b> message. Over 5 years (~10 <b>TB (terabytes)</b>), we shard historical orders by <code>user_id</code> with multi-zone replicas to eliminate any <b>SPOF (Single Point of Failure)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Relational <b>SQL (Structured Query Language)</b> databases do not scale effortlessly to 500,000 writes/s on a single hot flash-sale SKU — which is why we pair them with Redis atomic counters and queues for viral drops.</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end E-Commerce platform system diagram",
+        "subtitle": "Every component from shopper tap to ACID order ledger — why it exists and what trade-off it brings",
+        "chain": [
+          "Shoppers (100K/s)",
+          "CDN + API Gateway",
+          "Catalog & Elasticsearch",
+          "Redis Cart Service",
+          "Order & Stock Saga",
+          "Idempotent Pay + SQL DB"
+        ],
+        "items": [
+          {
+            "badge": "Edge",
+            "label": "CDN + API Gateway & Load Balancer",
+            "detail": "CDN caches 50 TB of product images near shoppers; API Gateway enforces TLS, auth, and bot rate limits.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Browse",
+            "label": "NoSQL Catalog + Elasticsearch Index",
+            "detail": "Stores flexible product JSON and serves sub-200 ms keyword/filter searches asynchronously.",
+            "tone": "info"
+          },
+          {
+            "badge": "Cart",
+            "label": "Redis Cart Service (50 GB RAM)",
+            "detail": "Fast ~2 ms cross-device basket edits with 30-day TTL; never locks inventory before checkout.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Checkout",
+            "label": "Order Saga + Idempotent Payment + ACID SQL DB",
+            "detail": "Atomic stock reservation stops overselling; idempotency keys stop double charges on retries.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Build the store layer by layer: browse speed, stock safety, flash scale",
+      "scene": {
+        "kind": "shop-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · Browse & CDN",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Layer 1 · Fast product pages</span><div class=\"rp-flow\"><code>Shopper → CDN (photos) + Redis (hot JSON)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">< 50 ms page load · 95% offload</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Placing <b>pre-printed menus right at every table</b> instead of making waiters walk into the kitchen to ask what dishes exist!</div><div class=\"rp-card\" data-kind=\"what\"><small>Serving 100K browse QPS (Queries Per Second) effortlessly</small>Split every product page into two parts: heavy photos/videos come straight from the <b>CDN (Content Delivery Network)</b> edge (~15 <b>ms (milliseconds)</b>), while structured product details (title, specs, seller info) come from a <b>Redis</b> cache in front of a <b>NoSQL (Not Only SQL)</b> Catalog <b>DB (Database)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why price & stock stay separate</small>Keep fast-changing price and live inventory counts on a tiny, short-<b>TTL (Time To Live)</b> endpoint so you never have to flush 50 <b>TB (terabytes)</b> of cached product pages when 1 item sells.</div>"
+          },
+          {
+            "label": "2 · Search Index",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Layer 2 · Inverted index + CDC (Change Data Capture)</span><div class=\"rp-flow\"><code>Catalog write → Kafka / CDC → Elasticsearch</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sub-200 ms keyword + filter search</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A bookstore clerk updating a <b>card catalog organized by keyword and genre</b> every time a new shipment arrives, so shoppers never scan every shelf by hand!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why SQL LIKE queries die at 100M products</small>Running <code>WHERE title LIKE '%running shoes%'</code> scans millions of rows and melts your database. Instead, stream catalog updates asynchronously through Kafka into <b>Elasticsearch</b>, which builds an <b>inverted index</b> mapping every word (<code>running</code>, <code>shoes</code>, <code>nike</code>) directly to matching product IDs, complete with typo tolerance and faceted price filters.</div><div class=\"rp-card\" data-kind=\"why\"><small>Clean failure isolation</small>Even if a seller bulk-uploads 100,000 new items, Kafka buffers the indexing work so live shopper searches stay fast under <b>200 ms (milliseconds)</b>.</div>"
+          },
+          {
+            "label": "3 · Redis Cart",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Layer 3 · Ephemeral basket state</span><div class=\"rp-flow\"><code>HSET cart:u42 sku_9 2 (TTL 30 days)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~2 ms edits · Auto-merges on login</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>magnetic shopping list on the fridge</b> that syncs to your phone when you walk into the store — fast to scribble on and automatically tossed if untouched for a month!</div><div class=\"rp-card\" data-kind=\"what\"><small>How persistent cross-device carts work</small>Logged-out guests get a browser cookie ID; logged-in shoppers key by <code>user_id</code> in a replicated <b>Redis</b> cluster (backed by DynamoDB for durability). On sign-in, the Cart Service merges guest items into the user's cart. Each cart carries a <b>TTL (Time To Live)</b> of 30 days so abandoned baskets never bloat storage.</div><div class=\"rp-card\" data-kind=\"good\"><small>Crucial checkout rule</small>Never trust prices stored inside the cart — at checkout, always re-fetch the live price and stock count from the authoritative Pricing & Inventory services.</div>"
+          },
+          {
+            "label": "4 · Stock Reserve",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Layer 4 · Atomic inventory hold</span><div class=\"rp-flow\"><code>UPDATE stock = stock - 1 WHERE stock >= 1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">10-min reservation row + TTL reaper</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Booking a <b>movie theater seat</b>: the moment you click Checkout, the seat turns yellow (“Held for 10 minutes”) so nobody else can buy it while you enter your card — and turns green again if you close the tab!</div><div class=\"rp-card\" data-kind=\"what\"><small>Stopping overselling without long database locks</small>Never hold a database transaction open while waiting on a bank! Instead, run one fast <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> statement: deduct <code>available_stock</code> only if <code>available_stock >= qty</code> and insert a <code>stock_reservations</code> row with a <b>10-minute TTL (Time To Live)</b>. If payment succeeds, mark the reservation <code>COMMITTED</code>; if payment fails or times out, a background sweeper releases the units back to <code>available_stock</code>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Zero overselling guaranteed</small>Because the conditional decrement runs atomically in the <b>SQL (Structured Query Language)</b> <b>DB (Database)</b>, two concurrent shoppers racing for the final unit can never both succeed.</div>"
+          },
+          {
+            "label": "5 · Idempotent Pay",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Layer 5 · Exactly-once billing</span><div class=\"rp-flow\"><code>POST /payments { idempotency_key: ord_9042 }</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Network retry → Same receipt, 0 double charge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stamping a <b>unique invoice number</b> on a utility bill: if you accidentally mail the payment stub twice, the billing desk sees the invoice is already paid and shreds the duplicate!</div><div class=\"rp-card\" data-kind=\"what\"><small>How idempotency keys eliminate double charges</small>Suppose the shopper's phone loses signal right after the bank approves the charge, so the app retries <code>POST /checkout</code>. The Order Service passes a deterministic <code>idempotency_key</code> (e.g., <code>order_id</code>) to the Payment Service and external Payment Gateway. The gateway checks its unique key table: if already processed, it immediately returns the saved <b>HTTP (Hypertext Transfer Protocol)</b> <code>200 OK</code> receipt without charging the card again.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Never forget webhooks & reconciliation</small>Always pair synchronous payment responses with asynchronous gateway webhooks plus a nightly ledger reconciliation job to catch rare split-second timeouts.</div>"
+          },
+          {
+            "label": "6 · Flash Sale Queue",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Layer 6 · Surviving 10× viral drops</span><div class=\"rp-flow\"><code>500K clicks → Redis DECR + Waiting Queue</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Only 1,000 winners hit Order SQL DB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing out <b>1,000 numbered wristbands outside a sneaker store</b> before opening the doors: the 1,000 wristband holders walk calmly to the register, while everyone else learns immediately that the drop is sold out without crushing the cashiers!</div><div class=\"rp-card\" data-kind=\"what\"><small>Defending the Order DB (Database) during a flash sale</small>When 500,000 users click Buy on a 1,000-unit limited drop, direct database updates cause massive row-lock pileups. Instead, pre-load the 1,000 stock count into <b>Redis</b> <b>RAM (Random Access Memory)</b> and run an atomic Lua script / <code>DECR</code>. Requests 1–1,000 receive a short-lived checkout token and enter a bounded Kafka/<b>SQS (Simple Queue Service)</b> checkout queue; request 1,001 gets an instant <b>Sold Out</b> response in 2 <b>ms (milliseconds)</b> without ever touching SQL!</div><div class=\"rp-card\" data-kind=\"good\"><small>The rest of the store stays 100% healthy</small>Isolating flash-sale traffic in its own Redis counter and queue ensures a viral sneaker drop never slows down everyday grocery or book orders.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Full E-Commerce architecture from browse to flash-sale resilience",
+        "subtitle": "How CDN, Elasticsearch, Redis Carts, ACID Stock Reservations, Idempotent Payments, and Flash Queues fit together",
+        "chain": [
+          "CDN + Redis Browse",
+          "CDC → Elasticsearch",
+          "Redis Cart (TTL)",
+          "ACID Stock Reserve",
+          "Idempotent Payment",
+          "Flash Sale Queue"
+        ],
+        "items": [
+          {
+            "badge": "Browse",
+            "label": "CDN Edge + Redis Product Cache + Elasticsearch",
+            "detail": "Serves 100K peak QPS under 200 ms with async Change Data Capture keeping search fresh.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Cart",
+            "label": "Replicated Redis Carts with 30-Day TTL",
+            "detail": "Fast ~2 ms cross-device basket edits that re-verify price and stock at checkout.",
+            "tone": "info"
+          },
+          {
+            "badge": "Checkout",
+            "label": "Atomic SQL Reservation + Idempotent Payment",
+            "detail": "10-minute stock holds prevent overselling; unique idempotency keys stop double charges.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Flash",
+            "label": "Redis Atomic Counter + Bounded Checkout Queue",
+            "detail": "Absorbs 500K-user single-SKU drops in RAM so the Order SQL DB never melts down.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to assemble the complete architecture from CDN browsing and Elasticsearch to ACID reservations, idempotent payments, and flash-sale queues."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Trade-offs & Scale",
+      "tag": "TECHNIQUE",
+      "title": "Four core e-commerce trade-offs interviewers always test",
+      "scene": {
+        "kind": "shop-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-offs & Scale",
+        "moments": [
+          {
+            "label": "1/4 · SQL vs NoSQL",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Polyglot storage · Right DB per job</span><div class=\"rp-flow\"><code>Catalog = NoSQL (flexible JSON)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Orders & Stock = SQL (strict ACID)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Using a <b>scrapbook for diverse product brochures</b> (every item has a different layout) and a <b>ruled accounting ledger for cash receipts</b> (every cent must balance)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Amazon uses both NoSQL and SQL</small>• <b>Catalog → NoSQL (Not Only SQL) document store (e.g., MongoDB / DynamoDB):</b> a toaster has wattage, a shirt has sleeve length, a book has an ISBN — rigid SQL columns turn into messy sparse tables.<br/>• <b>Orders, Inventory & Payments → SQL (Structured Query Language) (e.g., PostgreSQL / MySQL):</b> multi-row <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> transactions guarantee that stock deduction and order creation never get out of sync.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview bonus</small>Never pick one database for the entire store — matching the data model and consistency requirement per microservice is a textbook senior signal.</div>"
+          },
+          {
+            "label": "2/4 · Reserve vs Lock",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Concurrency control · Avoid DB stalls</span><div class=\"rp-flow\"><code>Pessimistic long lock → Blocked checkout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">TTL Stock Reservation → Fast & safe</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Comparing <b>locking the entire store door while one shopper hunts for their wallet</b> (pessimistic lock) versus <b>putting a 10-minute “Held” tag on just their box</b> so everyone else keeps shopping!</div><div class=\"rp-card\" data-kind=\"what\"><small>Pessimistic Lock vs Optimistic Lock vs TTL Reservation</small>• <b>Pessimistic row lock (<code>SELECT FOR UPDATE</code>):</b> safe under high contention, but never hold it across a slow external payment call.<br/>• <b>Optimistic concurrency (<code>WHERE version = v</code>):</b> lock-free for normal SKUs, but retries thrash during a flash sale.<br/>• <b>TTL (Time To Live) Reservation pattern (Best):</b> execute one instant atomic SQL decrement into a <code>reserved</code> state, call the Payment Gateway outside the DB lock, and release automatically if payment fails or times out.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best of both worlds</small>You get zero overselling AND zero database connection-pool exhaustion even when external banks are slow.</div>"
+          },
+          {
+            "label": "3/4 · Sync vs Saga",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Distributed checkout · Compensation</span><div class=\"rp-flow\"><code>2PC (Two-Phase Commit) across microservices → Slow & brittle</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Saga steps + Rollback events → Resilient</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Booking a <b>flight + hotel + rental car</b> online: instead of freezing all three companies' computers together, you book each step in order and automatically cancel earlier bookings if the final payment declines!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why checkout uses a Saga instead of Two-Phase Commit</small>Inventory, Payment, Order, and Notification live in separate microservices (and Payment calls an external bank that does not support distributed 2PC locks). A <b>Saga</b> breaks checkout into local <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> steps: <code>Reserve Stock → Charge Card → Confirm Order → Emit Ship Event</code>. If charging fails, the Saga runs a <b>compensating action</b> (<code>Release Stock</code>) so inventory is never leaked.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for partial failures</small>Use the <b>Transactional Outbox</b> pattern when emitting order events to Kafka so you never save an order in SQL and forget to notify the warehouse if the server crashes mid-step.</div>"
+          },
+          {
+            "label": "4/4 · Strong vs Eventual",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Consistency spectrum · By feature</span><div class=\"rp-flow\"><code>Browse/Search/Reviews = Eventual (HA)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Stock/Checkout/Ledger = Strong (ACID)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant's outdoor menu board vs the kitchen ticket rail</b>: if the outdoor sign takes 5 seconds to cross off today's special, that is fine — but the kitchen must know <i>exactly</i> how many steaks are left before charging a diner!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where to trade strict consistency for speed</small>• <b>Eventual consistency (1–3 s lag OK):</b> product descriptions, star ratings, search index, and “Only 4 left” badge on browse cards — unlocks massive caching and <b>HA (High Availability)</b>.<br/>• <b>Strong consistency (0 lag allowed):</b> final stock reservation at checkout, order status transitions, and payment ledger balances — protects revenue and shopper trust.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why shoppers rarely notice the split</small>Even if a cached browse page shows “1 left” for 2 seconds after it sells out, the authoritative <b>SQL (Structured Query Language)</b> reservation check at Checkout catches it cleanly before any card is charged!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Four architectural trade-offs that define production e-commerce",
+        "subtitle": "Choosing storage, stock concurrency, distributed checkout orchestration, and consistency boundaries",
+        "chain": [
+          "NoSQL Catalog + SQL Orders",
+          "10-Min TTL Stock Reserve",
+          "Checkout Saga + Outbox",
+          "Eventual Browse / Strong Buy"
+        ],
+        "items": [
+          {
+            "badge": "Storage",
+            "label": "Polyglot NoSQL (Catalog) + SQL (Orders)",
+            "detail": "Flexible JSON for 100M diverse products; ACID transactions for money and stock.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Stock",
+            "label": "Atomic TTL Reservation over Long Locks",
+            "detail": "Never holds a SQL row lock across slow external bank calls while guaranteeing 0 overselling.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Workflow",
+            "label": "Saga Orchestration + Transactional Outbox",
+            "detail": "Compensates failed payments cleanly and guarantees reliable warehouse events.",
+            "tone": "info"
+          },
+          {
+            "badge": "Sync",
+            "label": "Eventual Browse vs Strong Checkout",
+            "detail": "Maximizes 100K QPS browse speed while enforcing strict accuracy when money moves.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Compare SQL vs NoSQL, Stock Reservations vs Locks, Sagas vs 2PC, and Strong vs Eventual consistency one trade-off at a time."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Pick the right e-commerce setup for 4 real-world business models",
+      "scene": {
+        "kind": "shop-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "Flash Sale Drop",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Best fit: Redis Atomic Counter + Queue</span><div class=\"rp-flow\"><code>500K users → Redis DECR + Token Queue</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">0 oversell · SQL DB protected</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>numbered ticket dispenser at a limited sneaker drop</b>: only the first 1,000 ticket holders enter the checkout room, while everyone else sees Sold Out in 2 milliseconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why sneaker & concert drops need a Redis gatekeeper</small>When 500,000 buyers hit 1 single product at 12:00:00, direct <b>SQL (Structured Query Language)</b> locks serialize into timeouts. Pre-load stock in <b>Redis</b> <b>RAM (Random Access Memory)</b>, run an atomic decrement script, hand winners a short-lived checkout token, and drain winners steadily through a message queue into the Order <b>DB (Database)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Never let unthrottled flash-sale clicks hit the primary checkout database directly — one viral drop will take down normal checkout for the entire store.</div>"
+          },
+          {
+            "label": "Global Marketplace",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Best fit: Multi-Region CDN + Geo-Shards</span><div class=\"rp-flow\"><code>Shopper → Nearest Region (US / EU / IN)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Local catalog cache + regional order DB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Operating <b>regional fulfillment hubs in New York, London, and Mumbai</b> so local shoppers browse and buy from the store down the street instead of waiting on a transatlantic call!</div><div class=\"rp-card\" data-kind=\"what\"><small>Scaling Amazon-style across continents</small>Replicate read-only catalog data, <b>CDN (Content Delivery Network)</b> images, and Elasticsearch indexes into every geographic region for sub-200 <b>ms (milliseconds)</b> browsing worldwide. Keep each warehouse's inventory authoritative in its <b>home region's SQL (Structured Query Language) primary</b> so cross-ocean network latency never stalls checkout.</div><div class=\"rp-card\" data-kind=\"good\"><small>When to switch later</small>Start in a single multi-AZ (Availability Zone) region for simplicity; expand to geo-sharded regional primaries once international traffic exceeds ~20% or data-residency laws require local order storage.</div>"
+          },
+          {
+            "label": "Digital Goods Store",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Idempotent Pay + Instant License</span><div class=\"rp-flow\"><code>No finite stock → Payment → Grant License</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero stock lock · Instant download</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Selling <b>e-books or video game downloads</b>: you can never run out of digital copies on a shelf, so the only rule that matters is charging the buyer once and unlocking their download immediately!</div><div class=\"rp-card\" data-kind=\"what\"><small>How infinite inventory simplifies checkout</small>For e-books, courses, or software keys, there is no scarce physical stock to oversell — you can drop the 10-minute inventory reservation table completely! Focus on <b>idempotent payment processing</b>, an <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> entitlements ledger (<code>user_id → product_id</code>), and signed <b>CDN (Content Delivery Network)</b> download links with a short <b>TTL (Time To Live)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Great interview pivot</small>Removing unnecessary inventory locking when stock is infinite shows you design for the actual business constraints instead of copy-pasting boilerplate.</div>"
+          },
+          {
+            "label": "Grocery Same-Day",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Best fit: Store-Level Stock + Slot Reserve</span><div class=\"rp-flow\"><code>Geo-lookup local store → Reserve delivery slot</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Per-store inventory + substitution flow</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Ordering from your <b>neighborhood corner market with a 4–5 PM delivery van</b>: you must check what is actually on <i>that</i> store's shelf right now AND reserve a spot on the van!</div><div class=\"rp-card\" data-kind=\"what\"><small>Two scarce resources instead of one</small>Same-day grocery delivery (like Amazon Fresh or Instacart) shards inventory by <code>(store_id, sku_id)</code> rather than a global warehouse count, and must reserve a <b>delivery time-slot capacity</b> alongside items. Because in-store shoppers can grab the last avocado off the shelf physically, support an async <b>substitution approval</b> step in the Order Saga.</div><div class=\"rp-card\" data-kind=\"good\"><small>Key architecture tweak</small>Keep delivery-slot counters in <b>Redis</b> with a 10-minute <b>TTL (Time To Live)</b> hold during checkout so van capacity never overbooks.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world e-commerce scenario to see how inventory, caching, queues, and regional routing adapt."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "The 30-second pitch and 4 follow-up questions interviewers ask",
+      "scene": {
+        "kind": "shop-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second whiteboard pitch</span><div class=\"rp-flow\"><code>100K Browse/s (CDN + Search + Redis)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">500 Orders/s (ACID SQL + Idempotent Pay)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Explaining a megastore in one breath</b>: glossy posters by the street (CDN) and a fast aisle guide (Elasticsearch + Redis) serve 100K window-shoppers, while a locked bank-grade register (ACID SQL + Idempotent Payment) handles 500 checkouts/s with zero mistakes!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“An e-commerce platform splits cleanly into a 200:1 read-heavy Browse path and a strict transactional Buy path. For Browse (~100K peak <b>QPS (Queries Per Second)</b>), a <b>CDN (Content Delivery Network)</b> serves 50 <b>TB (terabytes)</b> of product images, a <b>NoSQL (Not Only SQL)</b> catalog with a <b>Redis</b> hot cache serves product <b>JSON (JavaScript Object Notation)</b>, and async streams keep <b>Elasticsearch</b> updated for sub-200 <b>ms (milliseconds)</b> search. For Buy (~500 peak orders/s), carts live in Redis <b>RAM (Random Access Memory)</b> with a 30-day <b>TTL (Time To Live)</b>; at checkout, an Order Saga atomically reserves stock in an <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> <b>SQL (Structured Query Language)</b> <b>DB (Database)</b> and charges the Payment Gateway using an idempotency key so retries never double-charge.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>It immediately nails polyglot persistence, consistency boundaries, overselling prevention, and idempotent payments in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · Overselling",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 1 · Last-item race condition</span><div class=\"rp-flow\"><code>UPDATE stock = stock - qty WHERE stock >= qty</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">10-min TTL reservation + sweeper</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Putting a 10-minute “Held” sticker on the last pair of sneakers</b> inside a single atomic motion before swiping the card — two shoppers can never claim the same box!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Adding to cart never locks inventory. At checkout, I run a single atomic conditional update in our <b>ACID (Atomicity, Consistency, Isolation, Durability)</b> <b>SQL (Structured Query Language)</b> inventory table: <code>UPDATE inventory SET available = available - qty WHERE sku_id = ? AND available >= qty</code>, and insert a reservation row with a 10-minute <b>TTL (Time To Live)</b>. Only 1 concurrent buyer can match <code>available >= qty</code>; the other immediately sees Out of Stock. Because we release the DB lock before calling the bank, slow payments never stall the database, and a Saga compensation or TTL sweeper returns stock if payment fails.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Reading <code>stock</code> in application code (<code>if (stock > 0)</code>) and then running a separate <code>UPDATE</code> — two concurrent servers both read <code>1</code> and sell the same item twice!</div>"
+          },
+          {
+            "label": "Q2 · Double Charge",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 2 · Safe payment retries</span><div class=\"rp-flow\"><code>Idempotency-Key = order_id</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Retry returns saved receipt · 0 double bill</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Writing a unique check number on every payment</b>: if the network delivers the same request twice, the bank recognizes the number and returns the original receipt without charging again!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Network timeouts between our Order Service and the Payment Gateway are inevitable. To guarantee at-most-once charging, the client generates a unique <b>idempotency key</b> (or we derive it from the <code>order_id</code>) and passes it on every payment call. Both our Payment Service and the external gateway enforce a <code>UNIQUE</code> index on that key: if a retry arrives after the first charge succeeded, it immediately returns the cached result instead of billing the card twice. We also consume async gateway webhooks and run nightly ledger reconciliation.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus senior signal</small>Mentioning async webhooks + reconciliation proves you handle the edge case where the server crashes right after the bank charges the card.</div>"
+          },
+          {
+            "label": "Q3 · Search Speed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 3 · 100M products < 200 ms</span><div class=\"rp-flow\"><code>Catalog NoSQL → Kafka CDC → Elasticsearch</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Inverted index + typo/facet filters</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Looking up a word in a book's alphabetical index</b> instead of reading every page from cover to cover — you find all matching items in milliseconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Relational <code>LIKE '%query%'</code> scans cannot search 100M products under 200 <b>ms (milliseconds)</b>. I decouple search into a sharded <b>Elasticsearch</b> cluster powered by an inverted index for instant keyword lookup, typo fuzziness, and price/brand facets. Whenever a seller updates the <b>NoSQL (Not Only SQL)</b> catalog, a Change Data Capture stream through Kafka updates Elasticsearch asynchronously within 1–2 seconds, while hot search queries and product pages are cached in <b>Redis</b> <b>RAM (Random Access Memory)</b>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you decouple write-heavy catalog updates from read-heavy full-text search using async pipelines.</div>"
+          },
+          {
+            "label": "Q4 · Flash Sale",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up 4 · Hot-SKU 10× spike</span><div class=\"rp-flow\"><code>500K clicks → Redis Lua DECR + Waiting Queue</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Only winners touch Order SQL DB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Handing out numbered wristbands at the door</b> before letting anyone near the cash register — the first 1,000 people check out calmly while everyone else gets an instant Sold Out notice!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“In a flash sale, 500,000 shoppers hammer 1 single SKU row, which causes severe <b>SQL (Structured Query Language)</b> lock contention. I put a <b>CDN (Content Delivery Network)</b> + rate limiter in front of the static promo page, pre-load the limited stock count into <b>Redis</b> <b>RAM (Random Access Memory)</b>, and gate checkout with an atomic Redis Lua <code>DECR</code> script. Only requests that win a unit get a short-lived token and enter a bounded Kafka/SQS queue that drains into the Order <b>DB (Database)</b> at a safe steady pace — everyone else receives an instant Sold Out in ~2 <b>ms (milliseconds)</b>.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “just add more SQL read replicas” — read replicas do not help when 500,000 concurrent <i>writes</i> fight over one single inventory row!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second Amazon pitch and all 4 interview follow-up questions on overselling, double charges, search speed, and flash sales."
+      ],
+      "learned": 5
+    }
+  ]
+}

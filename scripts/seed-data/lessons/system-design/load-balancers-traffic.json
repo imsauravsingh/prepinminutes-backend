@@ -1,1363 +1,335 @@
 {
   "slug": "load-balancers-traffic",
   "title": "Load Balancers",
-  "subtitle": "One server can't take the rush. Spread the traffic, survive failures, and keep users logged in.",
+  "subtitle": "One server cannot handle rush hour alone. Spread traffic fairly, skip crashed servers, and keep every user logged in.",
   "level": "Beginner",
-  "minutes": 10,
-  "nodes": [
-    {
-      "id": "users",
-      "label": "Users",
-      "caption": "3,600 req/s at peak",
-      "captionIcon": "users",
-      "shape": "crowd",
-      "color": "crowd",
-      "u": 0,
-      "v": 4,
-      "size": 1
-    },
-    {
-      "id": "lb",
-      "shape": "hex",
-      "label": "Load\nBalancer",
-      "color": "lb",
-      "icon": "split",
-      "u": 7,
-      "v": 4,
-      "size": 1
-    },
-    {
-      "id": "lb2",
-      "shape": "hex",
-      "label": "Standby LB",
-      "caption": "takes over if needed",
-      "color": "lb",
-      "icon": "split",
-      "u": 7,
-      "v": 10.5,
-      "size": 0.9
-    },
-    {
-      "id": "s1",
-      "label": "App 1",
-      "shape": "hex",
-      "color": "server",
-      "icon": "server",
-      "u": 14,
-      "v": -1,
-      "size": 1
-    },
-    {
-      "id": "s2",
-      "label": "App 2",
-      "shape": "hex",
-      "color": "server",
-      "icon": "server",
-      "u": 14,
-      "v": 4,
-      "size": 1
-    },
-    {
-      "id": "s3",
-      "label": "App 3",
-      "shape": "hex",
-      "color": "server",
-      "icon": "server",
-      "u": 14,
-      "v": 9,
-      "size": 1
-    },
-    {
-      "id": "s4",
-      "label": "App 4",
-      "shape": "hex",
-      "color": "server",
-      "icon": "server",
-      "u": 14,
-      "v": 14,
-      "size": 1
-    },
-    {
-      "id": "db",
-      "label": "Database",
-      "caption": "orders · users",
-      "shape": "cyl",
-      "color": "db",
-      "icon": "db",
-      "u": 21,
-      "v": 4,
-      "size": 1
-    },
-    {
-      "id": "store",
-      "shape": "hex",
-      "label": "Sessions",
-      "sub": "Redis",
-      "color": "cache",
-      "icon": "key",
-      "u": 21,
-      "v": -3,
-      "size": 0.95
-    }
-  ],
-  "links": [
-    {
-      "a": "users",
-      "b": "s1",
-      "via": [
-        [
-          0,
-          -1
-        ]
-      ],
-      "until": 1
-    },
-    {
-      "a": "users",
-      "b": "lb"
-    },
-    {
-      "a": "lb",
-      "b": "s1",
-      "via": [
-        [
-          10.5,
-          4
-        ],
-        [
-          10.5,
-          -1
-        ]
-      ]
-    },
-    {
-      "a": "lb",
-      "b": "s2"
-    },
-    {
-      "a": "lb",
-      "b": "s3",
-      "via": [
-        [
-          10.5,
-          4
-        ],
-        [
-          10.5,
-          9
-        ]
-      ]
-    },
-    {
-      "a": "s1",
-      "b": "db",
-      "via": [
-        [
-          17.5,
-          -1
-        ],
-        [
-          17.5,
-          4
-        ]
-      ]
-    },
-    {
-      "a": "s2",
-      "b": "db"
-    },
-    {
-      "a": "s3",
-      "b": "db",
-      "via": [
-        [
-          17.5,
-          9
-        ],
-        [
-          17.5,
-          4
-        ]
-      ]
-    },
-    {
-      "a": "s1",
-      "b": "store",
-      "via": [
-        [
-          17.5,
-          -1
-        ],
-        [
-          17.5,
-          -3
-        ]
-      ]
-    },
-    {
-      "a": "s2",
-      "b": "store",
-      "via": [
-        [
-          16,
-          4
-        ],
-        [
-          16,
-          -3
-        ]
-      ]
-    },
-    {
-      "a": "lb",
-      "b": "s4",
-      "via": [
-        [
-          10.5,
-          4
-        ],
-        [
-          10.5,
-          14
-        ]
-      ]
-    },
-    {
-      "a": "s4",
-      "b": "db",
-      "via": [
-        [
-          17.5,
-          14
-        ],
-        [
-          17.5,
-          4
-        ]
-      ]
-    },
-    {
-      "a": "lb",
-      "b": "lb2",
-      "dash": true
-    }
-  ],
-  "config": {
-    "rules": "load-balancers",
-    "controls": [
-      {
-        "id": "traffic",
-        "kind": "slider",
-        "label": "Traffic",
-        "help": "More users at once. Watch which server fills up first.",
-        "values": [
-          1200,
-          2400,
-          3600,
-          4800,
-          6000,
-          7200
-        ],
-        "unit": "req/s"
-      },
-      {
-        "id": "servers",
-        "kind": "stepper",
-        "label": "Servers",
-        "help": "More servers: more room, more cost.",
-        "min": 2,
-        "max": 4
-      },
-      {
-        "id": "algo",
-        "kind": "choice",
-        "label": "Algorithm",
-        "help": "How the balancer picks a server.",
-        "options": [
-          {
-            "value": "rr",
-            "label": "Round robin"
-          },
-          {
-            "value": "least",
-            "label": "Least connections"
-          }
-        ]
-      },
-      {
-        "id": "hc",
-        "kind": "toggle",
-        "label": "Health checks",
-        "help": "Ping each server every 5 s; take dead ones out."
-      },
-      {
-        "id": "crash",
-        "kind": "event",
-        "label": "Crash a server",
-        "icon": "warn"
-      },
-      {
-        "id": "spike",
-        "kind": "event",
-        "label": "Traffic spike ×3",
-        "icon": "activity"
-      }
-    ]
-  },
-  "metricsSpec": [
-    {
-      "id": "rps",
-      "label": "Requests/s",
-      "icon": "activity"
-    },
-    {
-      "id": "p95",
-      "label": "p95 latency",
-      "icon": "timer"
-    },
-    {
-      "id": "err",
-      "label": "Errors",
-      "icon": "alert"
-    },
-    {
-      "id": "healthy",
-      "label": "Healthy servers",
-      "icon": "heart"
-    }
-  ],
+  "minutes": 15,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
   "learn": [
-    "Why one server stops being enough",
-    "What a load balancer does",
-    "Round robin vs least connections",
-    "Why servers should be stateless",
-    "How health checks remove dead servers",
-    "Keeping the load balancer itself safe"
+    "The two core jobs of a LB (Load Balancer): splitting traffic & checking health",
+    "L4 TCP (Transmission Control Protocol) vs L7 HTTP (Hypertext Transfer Protocol) routing",
+    "Choosing between Round Robin, Weighted, Least Connections, and IP (Internet Protocol) Hash",
+    "Why sticky sessions fail and how shared Redis keeps app servers stateless",
+    "Using GET /health probes, connection draining, and an Active-Passive LB backup",
+    "Explaining load balancing clearly in a 30-second system design interview pitch"
   ],
   "steps": [
     {
-      "short": "Rush hour",
+      "short": "Two Jobs",
       "tag": "PROBLEM",
-      "title": "One server, too many users",
-      "show": [
-        "users",
-        "s1",
-        "db"
+      "title": "What Does a Load Balancer Actually Do?",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "When a flash sale hits, one app server quickly drowns. A LB (Load Balancer) sits in front with one public address and does two essential jobs."
       ],
-      "state": {
-        "s1": "busy"
-      },
-      "flows": [
-        {
-          "from": "users",
-          "to": "s1",
-          "kind": "slow",
-          "count": 6,
-          "speed": 0.25,
-          "label": "3,600 req/s",
-          "labelIcon": "users",
-          "labelAt": 0.3
-        },
-        {
-          "from": "s1",
-          "to": "db",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.5
-        }
-      ],
-      "badges": {
-        "s1": {
-          "text": "1,600 queued",
-          "tone": "bad",
-          "icon": "warn"
-        }
-      },
-      "meters": {
-        "s1": 100
-      },
-      "metrics": {
-        "rps": [
-          "3,600",
-          "bad"
-        ],
-        "p95": [
-          "2.4 s",
-          "bad"
-        ],
-        "err": [
-          "6%",
-          "bad"
-        ],
-        "healthy": [
-          "1/1",
-          "warn"
+      "scene": {
+        "kind": "lbal-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "1 · Split Traffic",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Job 1 · Traffic Splitting</span><div class=\"rp-flow\"><code>3,600 req/s → 1 LB IP</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3 Apps × 1,200 req/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A friendly restaurant host standing at one front door. Instead of crowding every guest onto Table 1, the host guides each new group to an open table so nobody waits.</div><div class=\"rp-card\" data-kind=\"what\"><small>One public address, many servers behind</small>DNS (Domain Name System) points your domain to one LB (Load Balancer) IP (Internet Protocol) address. In an example 3,600 req/s rush, one 2,000 req/s server queues and times out — putting an LB in front fans traffic evenly across 3 servers (1,200 req/s each).</div><div class=\"rp-card\" data-kind=\"why\"><small>Layer 4 vs Layer 7 routing</small>An L4 LB routes super fast using only TCP (Transmission Control Protocol) IP and port. An L7 LB reads HTTP (Hypertext Transfer Protocol) paths like <code>/api</code> or <code>/images</code> and handles TLS (Transport Layer Security) encryption.</div>"
+          },
+          {
+            "label": "2 · Health Checks",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Job 2 · Health Checks</span><div class=\"rp-flow\"><code>GET /health → Timeout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">App 3 removed · 0 errors</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A coach checking runners before a relay race. If Runner 3 twists an ankle, the coach immediately hands the baton only to Runner 1 and Runner 2 so the team never stops.</div><div class=\"rp-card\" data-kind=\"what\"><small>Skip crashed machines silently</small>Every 5 seconds, the LB (Load Balancer) sends an HTTP (Hypertext Transfer Protocol) <code>GET /health</code> ping. If App 3 misses 2–3 pings, the LB stops sending users there so nobody sees an HTTP 502 (Bad Gateway) error page.</div><div class=\"rp-card\" data-kind=\"good\"><small>Automatic recovery & N+1 headroom</small>Once App 3 restarts and returns HTTP 200 (OK) again, the LB smoothly puts it back in rotation. Always keep N+1 spare capacity so remaining servers handle the load while one machine recovers.</div>"
+          }
         ]
       },
-      "text": [
-        "A sale starts and traffic jumps to <b class='k'>3,600 requests a second</b>. One app server can handle about 2,000.",
-        "Extra requests wait in a queue. Pages take seconds, some time out, and if this one machine crashes the whole shop is gone."
-      ],
-      "note": {
-        "type": "warn",
-        "title": "WATCH OUT",
-        "text": "A bigger machine (vertical scaling) helps for a while, but it has a ceiling and it is still one machine."
-      },
-      "changed": [
-        "~ Traffic spike: 3,600 req/s",
-        "~ App 1 overloaded"
-      ],
       "learned": 1
     },
     {
-      "short": "More servers",
+      "short": "Routing Rules",
       "tag": "TECHNIQUE",
-      "title": "Add two more servers",
-      "show": [
-        "users",
-        "s1",
-        "s2",
-        "s3",
-        "db"
-      ],
-      "state": {
-        "s1": "busy"
-      },
-      "flows": [
-        {
-          "from": "users",
-          "to": "s1",
-          "kind": "slow",
-          "count": 6,
-          "speed": 0.25
-        }
-      ],
-      "badges": {
-        "s1": {
-          "text": "still queuing",
-          "tone": "bad",
-          "icon": "warn"
-        },
-        "s2": {
-          "text": "idle"
-        },
-        "s3": {
-          "text": "idle"
-        }
-      },
-      "meters": {
-        "s1": 100,
-        "s2": 0,
-        "s3": 0
-      },
-      "metrics": {
-        "rps": [
-          "3,600",
-          "bad"
-        ],
-        "p95": [
-          "2.4 s",
-          "bad"
-        ],
-        "err": [
-          "6%",
-          "bad"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
-        ]
-      },
+      "title": "How Does the Load Balancer Pick the Next Server?",
+      "show": [],
+      "metrics": {},
       "text": [
-        "Copying the app onto <b class='k'>three servers</b> gives 6,000 req/s of capacity — in theory.",
-        "But users only know one address, and it points at App 1. The two new servers sit idle while App 1 keeps drowning."
+        "Not all servers are the same size, and not all requests take the same time. Pick the routing rule that matches your workload."
       ],
-      "changed": [
-        "+ App 2 and App 3 added",
-        "~ Capacity unused: no way to reach them"
-      ],
-      "learned": 1
-    },
-    {
-      "short": "Load balancer",
-      "tag": "SOLUTION",
-      "title": "Put a load balancer in front",
-      "state": {
-        "s1": "ok",
-        "s2": "ok",
-        "s3": "ok"
-      },
-      "show": [
-        "users",
-        "lb",
-        "s1",
-        "s2",
-        "s3",
-        "db"
-      ],
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 5,
-          "speed": 0.4
-        },
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s3",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        }
-      ],
-      "badges": {
-        "lb": {
-          "text": "1 address → 3 servers",
-          "tone": "good"
-        }
-      },
-      "meters": {
-        "s1": 60,
-        "s2": 60,
-        "s3": 60
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "How a Request Picks Its Backend Server",
+        "subtitle": "Trace one user request from DNS (Domain Name System) through the LB (Load Balancer) routing rule to a healthy app server.",
+        "chain": [
+          "User hits DNS",
+          "LB picks rule",
+          "Route to healthy App",
+          "Return fast reply"
         ],
-        "p95": [
-          "120 ms",
-          "good"
-        ],
-        "err": [
-          "0.1%",
-          "good"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
-        ]
-      },
-      "text": [
-        "A <b class='k'>load balancer</b> owns the public address. Every request goes to it, and it forwards each one to a healthy server behind it.",
-        "Now all three servers share the work: about 1,200 req/s each, 60% busy. Users never see the servers directly."
-      ],
-      "note": {
-        "type": "insight",
-        "title": "KEY INSIGHT",
-        "text": "Layer 4 balancers route by IP and port (fast, blind). Layer 7 balancers read the HTTP request, so they can route /api and /images differently."
-      },
-      "changed": [
-        "+ Load balancer added",
-        "~ p95 2.4 s → 120 ms"
-      ],
-      "learned": 2
-    },
-    {
-      "short": "Round robin",
-      "tag": "PROBLEM",
-      "title": "Equal turns, unequal work",
-      "show": [
-        "users",
-        "lb",
-        "s1",
-        "s2",
-        "s3",
-        "db"
-      ],
-      "state": {
-        "s2": "busy"
-      },
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 5,
-          "speed": 0.4
-        },
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "heavy",
-          "count": 2,
-          "speed": 0.2,
-          "label": "round robin",
-          "labelIcon": "rotate",
-          "labelAt": 0.5
-        },
-        {
-          "from": "lb",
-          "to": "s3",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "s2",
-          "to": "db",
-          "kind": "heavy",
-          "count": 3,
-          "speed": 0.2
-        }
-      ],
-      "badges": {
-        "s2": {
-          "text": "14 queued",
-          "tone": "bad",
-          "icon": "warn"
-        }
-      },
-      "meters": {
-        "s1": 40,
-        "s2": 98,
-        "s3": 40
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
-        ],
-        "p95": [
-          "900 ms",
-          "bad"
-        ],
-        "err": [
-          "0.5%",
-          "warn"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
-        ]
-      },
-      "text": [
-        "The simplest rule is <b class='k'>round robin</b>: App 1, App 2, App 3, repeat. Every server gets the same number of requests.",
-        "But requests aren't equal. A few slow report exports pile up on App 2 while the others are half idle."
-      ],
-      "changed": [
-        "~ Round robin hands App 2 the slow requests",
-        "~ p95 120 ms → 900 ms"
-      ],
-      "config": {
-        "set": {
-          "traffic": 3600,
-          "servers": 3,
-          "algo": "rr",
-          "hc": false,
-          "slow": true,
-          "crashed": ""
-        },
-        "lock": [
-          "hc"
-        ],
-        "try": {
-          "control": "algo",
-          "text": "Switch to Least connections and watch App 2 cool down."
-        }
-      },
-      "learned": 2
-    },
-    {
-      "short": "Least conn.",
-      "tag": "SOLUTION",
-      "title": "Send work to the least busy",
-      "state": {
-        "s1": "ok",
-        "s3": "ok"
-      },
-      "show": [
-        "users",
-        "lb",
-        "s1",
-        "s2",
-        "s3",
-        "db"
-      ],
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 5,
-          "speed": 0.4
-        },
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 3,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "heavy",
-          "count": 1,
-          "speed": 0.3,
-          "label": "least connections",
-          "labelIcon": "gauge"
-        },
-        {
-          "from": "lb",
-          "to": "s3",
-          "kind": "request",
-          "count": 3,
-          "speed": 0.45
-        }
-      ],
-      "badges": {},
-      "meters": {
-        "s1": 66,
-        "s2": 72,
-        "s3": 64
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
-        ],
-        "p95": [
-          "130 ms",
-          "good"
-        ],
-        "err": [
-          "0.1%",
-          "good"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
-        ]
-      },
-      "text": [
-        "With <b class='k'>least connections</b>, the balancer counts open requests per server and picks the one with the fewest.",
-        "App 2 is still busy with reports, so new requests go to App 1 and App 3 until it catches up."
-      ],
-      "callout": {
-        "pos": "tl",
-        "title": "COMMON ALGORITHMS",
         "items": [
-          "Round robin — take turns",
-          "Weighted — bigger servers get more",
-          "Least connections — fewest open requests",
-          "IP / key hash — same user, same server"
-        ],
-        "hot": 2
+          {
+            "label": "1. DNS resolves to LB",
+            "detail": "The browser asks DNS (Domain Name System) for your site and gets the LB (Load Balancer) public IP (Internet Protocol) address."
+          },
+          {
+            "label": "2. TLS & HTTP inspect",
+            "detail": "An L7 LB decrypts TLS (Transport Layer Security) and reads the HTTP (Hypertext Transfer Protocol) path to pick the target server pool."
+          },
+          {
+            "label": "3. Apply routing algorithm",
+            "detail": "The LB applies Round Robin, Weighted, Least Connections, or IP (Internet Protocol) Hash against only healthy servers."
+          },
+          {
+            "label": "4. Forward & stream reply",
+            "detail": "The chosen app server computes the response and streams it back through the LB to the user in milliseconds."
+          }
+        ]
       },
-      "changed": [
-        "~ Algorithm: round robin → least connections",
-        "~ Busiest CPU 98% → 65%"
-      ],
-      "config": {
-        "set": {
-          "traffic": 3600,
-          "servers": 3,
-          "algo": "least",
-          "hc": false,
-          "slow": true,
-          "crashed": ""
-        },
-        "lock": [
-          "hc"
-        ],
-        "try": {
-          "control": "traffic",
-          "text": "Raise the traffic. When does even least connections run out of room?"
-        }
+      "scene": {
+        "kind": "lbal-algos",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "1 · Round Robin",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Rule 1 · Round Robin</span><div class=\"rp-flow\"><code>Req 1 → 2 → 3 → 4</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">App 1 → 2 → 3 → 1</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dealing playing cards around a table: one card to Player 1, one to Player 2, one to Player 3, then back to Player 1.</div><div class=\"rp-card\" data-kind=\"what\"><small>Simple, fast, zero guesswork</small>Round Robin hands requests out in strict rotation. It needs almost zero CPU (Central Processing Unit) tracking on the LB (Load Balancer) and works great when every server is identical and every request is fast.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for unequal work</small>If App 2 catches a slow 12-second report export, Round Robin still keeps dealing it new clicks — causing a queue while App 1 and App 3 sit half idle.</div>"
+          },
+          {
+            "label": "2 · Weighted",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Rule 2 · Weighted</span><div class=\"rp-flow\"><code>Weights 3 : 2 : 1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">App 1 gets 50% of traffic</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Carrying grocery bags home with friends: the strongest friend carries 3 bags, the medium friend carries 2, and the smallest friend carries 1.</div><div class=\"rp-card\" data-kind=\"what\"><small>Match traffic to server hardware</small>When your pool mixes large and small machines (for example during a hardware upgrade), you assign weights like <code>3x</code>, <code>2x</code>, and <code>1x</code> so the LB (Load Balancer) sends proportionally more requests to the stronger server.</div><div class=\"rp-card\" data-kind=\"good\"><small>Great for canary deploys too</small>Teams also use weights to send 5% of traffic to a brand-new code version while 95% stays on the proven version.</div>"
+          },
+          {
+            "label": "3 · Least Conn.",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Rule 3 · Least Connections</span><div class=\"rp-flow\"><code>App 2 busy (7 open)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Route to App 3 (1 open)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Picking the shortest supermarket checkout line. If Lane 2 has someone with a giant full cart, you walk straight to Lane 3 instead.</div><div class=\"rp-card\" data-kind=\"what\"><small>Counts live open requests</small>Instead of blind turns, the LB (Load Balancer) tracks how many active TCP (Transmission Control Protocol) or HTTP (Hypertext Transfer Protocol) connections each server currently holds, and picks the lowest number.</div><div class=\"rp-card\" data-kind=\"good\"><small>Protects fast clicks from slow exports</small>When slow report exports or long chat sockets pile up on one server, Least Connections automatically steers quick user clicks to the cooler servers.</div>"
+          },
+          {
+            "label": "4 · IP Hash",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Rule 4 · IP Hash</span><div class=\"rp-flow\"><code>hash(client IP) % 3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">User A → always App 1</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sorting airport check-in desks by last name: A–H always walk to Desk 1, I–P to Desk 2, Q–Z to Desk 3.</div><div class=\"rp-card\" data-kind=\"what\"><small>Deterministic routing from client IP</small>The LB (Load Balancer) computes a hash of the user's IP (Internet Protocol) address modulo the number of servers so the same client lands on the same backend machine every time.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Corporate Wi-Fi hotspot trap</small>If 500 employees share one office IP (Internet Protocol) address, IP Hash dumps all 500 onto one server while the other servers stay empty — and adding a server reshuffles almost everyone.</div>"
+          }
+        ]
       },
       "learned": 3
     },
     {
-      "short": "Logged out",
-      "tag": "PROBLEM",
-      "title": "Users keep getting logged out",
-      "show": [
-        "users",
-        "lb",
-        "s1",
-        "s2",
-        "s3",
-        "db"
+      "short": "Sessions",
+      "tag": "TECHNIQUE",
+      "title": "Why Users Keep Getting Logged Out (and How to Fix It)",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Adding more servers behind a LB (Load Balancer) creates a classic beginner bug: login sessions trapped inside one server's memory."
       ],
-      "flows": [
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 1,
-          "speed": 0.45,
-          "label": "login",
-          "labelAt": 0.6
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "slow",
-          "count": 2,
-          "speed": 0.35,
-          "label": "next click",
-          "labelAt": 0.45
-        }
-      ],
-      "badges": {
-        "s1": {
-          "text": "session in memory"
-        },
-        "s2": {
-          "text": "who are you?",
-          "tone": "bad",
-          "icon": "warn"
-        }
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Stateless Login Flow With a Shared Session Store",
+        "subtitle": "See how moving sessions to Redis lets any server handle any user click without random logouts.",
+        "chain": [
+          "Login on App 1",
+          "Save sid in Redis",
+          "Next click → App 2",
+          "App 2 reads Redis ✓"
         ],
-        "p95": [
-          "130 ms",
-          "good"
-        ],
-        "err": [
-          "2 in 3 logged out",
-          "bad"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
+        "items": [
+          {
+            "label": "1. User logs in on App 1",
+            "detail": "App 1 verifies the password and generates a random session ID cookie (for example <code>sid=42</code>)."
+          },
+          {
+            "label": "2. Write session to shared Redis",
+            "detail": "Instead of keeping <code>sid=42</code> in App 1's local RAM (Random Access Memory), App 1 saves it in a shared Redis store."
+          },
+          {
+            "label": "3. Next click lands on App 2",
+            "detail": "The LB (Load Balancer) routes the user's next HTTP (Hypertext Transfer Protocol) click to App 2 with the same cookie."
+          },
+          {
+            "label": "4. App 2 verifies in ~1 ms",
+            "detail": "App 2 looks up <code>sid=42</code> in shared Redis in ~1 ms and serves the page — zero logouts even if App 1 restarts!"
+          }
         ]
       },
-      "text": [
-        "A user logs in on App 1, which keeps their <b class='k'>session in its own memory</b>. Their next click lands on App 2, which has never heard of them.",
-        "With three servers, two out of three clicks hit a server that doesn't know the user."
-      ],
-      "note": {
-        "type": "warn",
-        "title": "WATCH OUT",
-        "text": "Sticky sessions (always send a user to the same server) hide this, but load becomes uneven and a crash still logs those users out."
-      },
-      "changed": [
-        "~ Session stored on one server only",
-        "− Logins lost on 2 of 3 requests"
-      ],
-      "learned": 3
-    },
-    {
-      "short": "Stateless",
-      "tag": "SOLUTION",
-      "title": "Move sessions to a shared store",
-      "show": [
-        "users",
-        "lb",
-        "s1",
-        "s2",
-        "s3",
-        "db",
-        "store"
-      ],
-      "flows": [
-        {
-          "from": "s1",
-          "to": "store",
-          "kind": "lookup",
-          "count": 2,
-          "speed": 0.5
-        },
-        {
-          "from": "s2",
-          "to": "store",
-          "kind": "lookup",
-          "count": 2,
-          "speed": 0.5,
-          "label": "read session",
-          "labelIcon": "key",
-          "labelAt": 0.75
-        }
-      ],
-      "badges": {
-        "store": {
-          "text": "~1 ms lookup",
-          "tone": "good",
-          "icon": "clock"
-        }
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
-        ],
-        "p95": [
-          "131 ms",
-          "good"
-        ],
-        "err": [
-          "0.1%",
-          "good"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
+      "scene": {
+        "kind": "lbal-stateless",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "1 · Logged Out Trap",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem · Random Logouts</span><div class=\"rp-flow\"><code>Login App 1 → Click App 2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">2 in 3 clicks logged out!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking your coat at Counter 1, getting a ticket, and walking up to Counter 2 later — Counter 2 has no idea who you are because your coat is locked behind Counter 1.</div><div class=\"rp-card\" data-kind=\"what\"><small>Local memory is invisible to other servers</small>When Priya logs in on App 1 and App 1 stores her session in its own RAM (Random Access Memory), her next click routed by the LB (Load Balancer) to App 2 fails with a login prompt.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Scales badly as you add servers</small>With 3 app servers, 2 out of 3 requests hit a server that does not recognize the user.</div>"
+          },
+          {
+            "label": "2 · Sticky Sessions",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Workaround · Sticky Cookie</span><div class=\"rp-flow\"><code>LB sets sticky cookie</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Priya pinned to App 1</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Assigning each customer to one specific bank teller forever. Even if three other tellers are free, you must wait in your assigned teller's line.</div><div class=\"rp-card\" data-kind=\"what\"><small>How sticky sessions work</small>An L7 LB (Load Balancer) adds an affinity cookie to the HTTP (Hypertext Transfer Protocol) response so every future click from Priya goes straight back to App 1.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Two big production flaws</small>First, power users overload their pinned server while other servers sit idle. Second, if App 1 crashes or restarts for a deploy, every user pinned to App 1 gets logged out immediately.</div>"
+          },
+          {
+            "label": "3 · Shared Store",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best Practice · Shared Store</span><div class=\"rp-flow\"><code>App 1 & App 2 → Redis</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~1 ms session lookup ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting every hotel guest's keycard record in one central front-desk computer so any staff member at any counter can help you instantly.</div><div class=\"rp-card\" data-kind=\"what\"><small>Externalize session state</small>Every app server writes and reads login sessions in one shared in-memory store (usually Redis). Looking up a session key takes around 1 millisecond.</div><div class=\"rp-card\" data-kind=\"good\"><small>Works with every routing algorithm</small>Because any app server can verify <code>sid=42</code> from Redis, your LB (Load Balancer) is free to route every click to the least busy server.</div>"
+          },
+          {
+            "label": "4 · Stateless Servers",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Goal · Stateless Pool</span><div class=\"rp-flow\"><code>Zero state in server RAM</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Scale & deploy freely ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Identical taxi cabs in a city fleet. You do not care which cab picks you up because your destination and payment live in the app, not in one specific car.</div><div class=\"rp-card\" data-kind=\"what\"><small>What stateless really means</small>A stateless app server keeps zero user-specific data in its own RAM (Random Access Memory) between requests. All durable data lives in the database and sessions live in Redis.</div><div class=\"rp-card\" data-kind=\"good\"><small>Unlocks auto-scaling & zero-downtime deploys</small>You can spin up App 4 during a rush or restart App 1 for a security patch without logging out a single customer.</div>"
+          }
         ]
-      },
-      "text": [
-        "Sessions move into a shared <b class='k'>session store</b> (often Redis). Every server reads the session from there, so any server can handle any request.",
-        "The app servers are now <b class='k'>stateless</b>: you can add, remove or restart one without logging anyone out."
-      ],
-      "changed": [
-        "+ Session store added",
-        "~ Servers stateless: any server, any user"
-      ],
-      "learned": 4
-    },
-    {
-      "short": "Server dies",
-      "tag": "PROBLEM",
-      "title": "App 3 crashes",
-      "show": [
-        "users",
-        "lb",
-        "s1",
-        "s2",
-        "s3",
-        "db",
-        "store"
-      ],
-      "state": {
-        "s3": "down",
-        "s1": "ok",
-        "s2": "ok"
-      },
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 5,
-          "speed": 0.4
-        },
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s3",
-          "kind": "fail",
-          "count": 2,
-          "speed": 0.3,
-          "label": "502 error",
-          "labelIcon": "warn",
-          "labelAt": 0.5
-        }
-      ],
-      "badges": {
-        "s3": {
-          "text": "no response",
-          "tone": "bad",
-          "icon": "warn"
-        }
-      },
-      "meters": {
-        "s1": 60,
-        "s2": 60
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
-        ],
-        "p95": [
-          "131 ms",
-          "good"
-        ],
-        "err": [
-          "33%",
-          "bad"
-        ],
-        "healthy": [
-          "2/3",
-          "warn"
-        ]
-      },
-      "text": [
-        "App 3 runs out of memory and stops answering. The load balancer doesn't know, so it keeps sending <b class='k'>one in three</b> requests there.",
-        "Those users get an error page even though two healthy servers have room to spare."
-      ],
-      "changed": [
-        "− App 3 down",
-        "~ Failed requests 0.1% → 33%"
-      ],
-      "config": {
-        "set": {
-          "traffic": 3600,
-          "servers": 3,
-          "algo": "least",
-          "hc": false,
-          "slow": false,
-          "crashed": "s3"
-        },
-        "try": {
-          "control": "hc",
-          "text": "Turn on health checks and count the seconds until errors stop."
-        }
       },
       "learned": 4
     },
     {
-      "short": "Health checks",
-      "tag": "SOLUTION",
-      "title": "Health checks remove dead servers",
-      "show": [
-        "users",
-        "lb",
-        "s1",
-        "s2",
-        "s3",
-        "db",
-        "store"
+      "short": "Health & Backup",
+      "tag": "TECHNIQUE",
+      "title": "Surviving Crashes, Deploys, and Load Balancer Failures",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Spreading traffic is only half the story. Real production systems survive crashed servers, mid-day deploys, and even a dead LB (Load Balancer)."
       ],
-      "state": {
-        "s3": "down",
-        "s1": "ok",
-        "s2": "ok"
-      },
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 5,
-          "speed": 0.4
-        },
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 3,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "request",
-          "count": 3,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s3",
-          "kind": "health",
-          "count": 1,
-          "speed": 0.25,
-          "label": "GET /health",
-          "labelIcon": "heart",
-          "labelAt": 0.5
-        }
-      ],
-      "badges": {
-        "s3": {
-          "text": "out of pool",
-          "tone": "bad",
-          "icon": "warn"
-        },
-        "lb": {
-          "text": "2 healthy",
-          "tone": "good",
-          "icon": "heart"
-        }
-      },
-      "meters": {
-        "s1": 90,
-        "s2": 90
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-End Failover & Zero-SPOF Protection",
+        "subtitle": "Watch how heartbeats protect both the app server pool and the LB (Load Balancer) tier itself.",
+        "chain": [
+          "Ping GET /health",
+          "Evict dead server",
+          "Drain on deploy",
+          "Standby LB failover"
         ],
-        "p95": [
-          "200 ms",
-          "warn"
-        ],
-        "err": [
-          "0.1%",
-          "good"
-        ],
-        "healthy": [
-          "2/3",
-          "warn"
+        "items": [
+          {
+            "label": "1. Active health probes",
+            "detail": "Every 5 seconds the LB (Load Balancer) sends an HTTP (Hypertext Transfer Protocol) <code>GET /health</code> ping and expects HTTP 200 (OK)."
+          },
+          {
+            "label": "2. Evict crashed server",
+            "detail": "After 2–3 failed probes, the crashed server is removed from rotation so user error rates drop from 33% back to ~0.1%."
+          },
+          {
+            "label": "3. Graceful connection draining",
+            "detail": "During deploys, the LB stops new traffic to the updating box while letting in-flight requests finish cleanly."
+          },
+          {
+            "label": "4. Active-Passive LB pair",
+            "detail": "A Standby LB watches the Primary with heartbeats and takes over its VIP (Virtual Internet Protocol) address in seconds, removing the LB as a SPOF (Single Point Of Failure)."
+          }
         ]
       },
-      "text": [
-        "Every few seconds the balancer calls <b class='k'>/health</b> on each server. After a few failed checks, App 3 is taken out of rotation.",
-        "Errors stop. App 1 and App 2 now carry 1,800 req/s each — 90% busy — until autoscaling adds a replacement."
-      ],
-      "note": {
-        "type": "tip",
-        "title": "GOOD TO KNOW",
-        "text": "Plan spare capacity (N+1): the system should still cope when any one server is lost."
-      },
-      "changed": [
-        "+ Health checks every 5 s",
-        "~ Failed requests 33% → 0.1%"
-      ],
-      "config": {
-        "set": {
-          "traffic": 3600,
-          "servers": 3,
-          "algo": "least",
-          "hc": true,
-          "slow": false,
-          "crashed": "s3"
-        },
-        "try": {
-          "control": "crash",
-          "text": "Restore App 3, then crash a server yourself and watch the health check catch it."
-        }
+      "scene": {
+        "kind": "lbal-health",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "1 · Heartbeat Ping",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Health Check · Every 5 s</span><div class=\"rp-flow\"><code>LB → GET /health</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">App replies 200 OK ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A lifeguard calling out to swimmers every few minutes and getting a thumbs-up back so they spot trouble immediately.</div><div class=\"rp-card\" data-kind=\"what\"><small>Shallow vs deep health checks</small>The LB (Load Balancer) pings an HTTP (Hypertext Transfer Protocol) endpoint like <code>GET /health</code> every 5 seconds. Good health endpoints check that the app process is responsive without overloading the database.</div><div class=\"rp-card\" data-kind=\"why\"><small>Thresholds prevent false alarms</small>Requiring 2–3 consecutive failures before eviction prevents a single tiny network hiccup from kicking out a healthy server.</div>"
+          },
+          {
+            "label": "2 · Server Crashes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Crash · Auto-Eviction</span><div class=\"rp-flow\"><code>App 3 dies → 2 misses</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Errors drop 33% → 0.1%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A highway GPS app seeing a blocked lane ahead and automatically rerouting cars onto the two open lanes before they hit a dead end.</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens without vs with checks</small>Without health checks, 1 out of 3 users (33%) keeps hitting dead App 3 and seeing HTTP 502 (Bad Gateway). With health checks on, App 3 is pulled out of the pool in seconds and errors vanish.</div><div class=\"rp-card\" data-kind=\"why\"><small>Always plan N+1 spare capacity</small>When 1 of 3 servers dies in a 3,600 req/s rush, the remaining 2 servers jump from 1,200 req/s to 1,800 req/s each — N+1 headroom keeps them healthy until a replacement boots.</div>"
+          },
+          {
+            "label": "3 · Safe Drain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Deploy · Graceful Drain</span><div class=\"rp-flow\"><code>0 new calls to App 2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">In-flight calls finish ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A coffee shop flipping the door sign to Closed at 8 PM: no new customers walk in, but everyone already inside gets to finish their drink peacefully.</div><div class=\"rp-card\" data-kind=\"what\"><small>Never kill mid-flight checkouts</small>Before restarting App 2 for a deploy, the LB (Load Balancer) marks it as draining: zero new HTTP (Hypertext Transfer Protocol) requests go there, while existing in-flight calls get up to 30 seconds to finish.</div><div class=\"rp-card\" data-kind=\"good\"><small>Rolling updates with zero user errors</small>Drain App 2, update it, wait for <code>GET /health</code> to return HTTP 200 (OK), then repeat on App 1 and App 3.</div>"
+          },
+          {
+            "label": "4 · Backup LB",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Redundancy · Zero SPOF</span><div class=\"rp-flow\"><code>Primary LB heartbeat → Standby</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Standby takes VIP < 3 s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having a co-pilot in an airplane cockpit: both watch the instruments, and if the lead pilot cannot fly, the co-pilot grabs the controls seamlessly.</div><div class=\"rp-card\" data-kind=\"what\"><small>Do not let the LB become a SPOF</small>Putting every user behind one LB (Load Balancer) creates a new SPOF (Single Point Of Failure). An Active-Passive pair runs heartbeats between Primary and Standby; if Primary stops answering, Standby claims the shared VIP (Virtual Internet Protocol) address in seconds.</div><div class=\"rp-card\" data-kind=\"good\"><small>Managed cloud LBs do this automatically</small>Cloud load balancers (such as AWS ALB/NLB or GCP Cloud Load Balancing) run multiple redundant nodes across availability zones behind DNS (Domain Name System) automatically.</div>"
+          }
+        ]
       },
       "learned": 5
     },
     {
-      "short": "LB backup",
+      "short": "Choose",
       "tag": "SOLUTION",
-      "title": "Don't let the balancer be the weak link",
-      "state": {
-        "s1": "ok",
-        "s2": "ok",
-        "s3": "ok"
-      },
-      "show": [
-        "users",
-        "s1",
-        "s2",
-        "s3",
-        "db",
-        "lb",
-        "store",
-        "lb2"
+      "title": "Pick the Right Load Balancer Setup for 4 Real Workloads",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Click each real-world scenario to see whether it calls for L7 HTTP, L4 TCP, Round Robin, Least Connections, or Multi-Region Geo-DNS."
       ],
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 5,
-          "speed": 0.4
-        },
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s3",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "lb2",
-          "kind": "health",
-          "count": 1,
-          "speed": 0.3,
-          "label": "heartbeat",
-          "labelIcon": "heart",
-          "labelAt": 0.5
-        }
-      ],
-      "badges": {},
-      "meters": {
-        "s1": 60,
-        "s2": 60,
-        "s3": 60
-      },
-      "metrics": {
-        "rps": [
-          "3,600"
-        ],
-        "p95": [
-          "120 ms",
-          "good"
-        ],
-        "err": [
-          "0.1%",
-          "good"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
+      "scene": {
+        "kind": "lbal-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "1 · Equal API",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Pick · L7 HTTP + Round Robin</span><div class=\"rp-flow\"><code>Uniform ~15 ms API calls</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">L7 ALB + Round Robin ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A fast-food drive-thru where every single customer orders the exact same burger — simple turn-taking between identical windows keeps everyone moving at top speed.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why L7 + Round Robin wins</small>An L7 HTTP (Hypertext Transfer Protocol) LB (Load Balancer) handles TLS (Transport Layer Security) termination and path routing (<code>/api</code> vs <code>/static</code>), while Round Robin spreads fast identical requests with zero overhead.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch later</small>If you later add slow 10-second report endpoints onto the same servers, switch the rule to Least Connections.</div>"
+          },
+          {
+            "label": "2 · Heavy Exports",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Pick · L7 HTTP + Least Conn.</span><div class=\"rp-flow\"><code>20 ms clicks + 12 s exports</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">L7 + Least Connections ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Airport security where one traveler has five bags to inspect — sending everyone else to the shorter open lanes prevents a massive backlog.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Least Connections wins</small>Counting open HTTP (Hypertext Transfer Protocol) connections keeps fast user clicks away from any server bogged down rendering heavy PDF or CSV exports.</div><div class=\"rp-card\" data-kind=\"why\"><small>Pro production tip</small>Enable graceful connection draining so mid-day code deploys never cut off a 12-second download halfway through.</div>"
+          },
+          {
+            "label": "3 · Live Chat",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Pick · L4 TCP + Least Conn.</span><div class=\"rp-flow\"><code>Persistent WebSocket/TCP</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">L4 NLB + Least Conn. ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A highway toll booth that waves E-ZPass cars straight through without opening their trunks — pure speed for millions of continuous trips.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why L4 TCP wins</small>An L4 LB (Load Balancer) routes raw TCP (Transmission Control Protocol) packets by IP (Internet Protocol) and port at wire speed without inspecting every chat message, while Least Connections keeps open sockets balanced.</div><div class=\"rp-card\" data-kind=\"why\"><small>Keep chat state out of server RAM</small>Store online presence and message pub/sub in shared Redis so reconnecting users can land on any healthy chat server.</div>"
+          },
+          {
+            "label": "4 · Global App",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Pick · Geo-DNS + Regional LBs</span><div class=\"rp-flow\"><code>Tokyo · London · New York</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Geo-DNS → Local LB Pair ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Calling a global delivery chain: your phone automatically connects to the nearest city's kitchen instead of shipping a pizza across an ocean.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Geo-DNS + Active-Passive LBs win</small>Geo-DNS (Domain Name System) routes each user to the closest region's redundant LB (Load Balancer) pair, slashing cross-ocean latency and removing any single region as a SPOF (Single Point Of Failure).</div><div class=\"rp-card\" data-kind=\"why\"><small>DNS caching nuance</small>Because browsers cache DNS (Domain Name System) answers for minutes, always run Active-Passive LBs inside each region for instant sub-3-second failover.</div>"
+          }
         ]
       },
-      "text": [
-        "Now every request passes through one load balancer — the new <b class='k'>single point of failure</b>.",
-        "A <b class='k'>standby</b> balancer watches it with heartbeats. If the main one stops answering, the standby takes over its address in seconds. Cloud load balancers do this for you."
-      ],
-      "changed": [
-        "+ Standby load balancer added",
-        "~ App 3 replaced by autoscaling",
-        "− Single points of failure 1 → 0"
-      ],
-      "config": {
-        "set": {
-          "traffic": 3600,
-          "servers": 3,
-          "algo": "least",
-          "hc": true,
-          "slow": false,
-          "crashed": ""
-        },
-        "try": {
-          "control": "spike",
-          "text": "Fire a spike, then add a server. New servers take a few seconds to help."
-        }
-      },
-      "learned": 6
+      "learned": 5
     },
     {
-      "short": "Recap",
+      "short": "Interview",
       "tag": "RECAP",
-      "title": "What the load balancer gave us",
-      "state": {
-        "s1": "ok",
-        "s2": "ok",
-        "s3": "ok"
-      },
-      "show": [
-        "users",
-        "s1",
-        "s2",
-        "s3",
-        "db",
-        "lb",
-        "store",
-        "lb2"
-      ],
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 4,
-          "speed": 0.4
-        },
-        {
-          "from": "lb",
-          "to": "s1",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s2",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "lb",
-          "to": "s3",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "s2",
-          "to": "db",
-          "kind": "request",
-          "count": 2,
-          "speed": 0.45
-        },
-        {
-          "from": "s1",
-          "to": "store",
-          "kind": "lookup",
-          "count": 1,
-          "speed": 0.45
-        }
-      ],
-      "badges": {},
-      "metrics": {
-        "rps": [
-          "3,600",
-          "good"
-        ],
-        "p95": [
-          "2.4 s → 120 ms",
-          "good"
-        ],
-        "err": [
-          "6% → 0.1%",
-          "good"
-        ],
-        "healthy": [
-          "3/3",
-          "good"
-        ]
-      },
+      "title": "Explain Load Balancers Clearly on an Interview Whiteboard",
+      "show": [],
+      "metrics": {},
       "text": [
-        "One address in front, many <b class='k'>stateless</b> servers behind. The balancer spreads work, skips dead servers and has a standby of its own.",
-        "In an interview, say which algorithm you'd use and why, where sessions live, and how the balancer itself avoids being a single point of failure."
+        "Walk the interviewer through one clean 3-branch diagram: Routing Rules, Stateless Sessions, and Health Checks + Redundant LB Backup."
       ],
-      "note": {
-        "type": "next",
-        "title": "INTERVIEW CHECKLIST",
-        "text": "L4 vs L7 · algorithm choice · health checks · stateless servers · LB redundancy · autoscaling behind it."
-      },
-      "changed": [
-        "~ Full system: users → LB → 3 apps → DB + session store"
-      ],
-      "config": {
-        "set": {
-          "traffic": 3600,
-          "servers": 3,
-          "algo": "least",
-          "hc": true,
-          "slow": false,
-          "crashed": ""
-        },
-        "try": {
-          "control": "algo",
-          "text": "Free play: combine every control and explain each result out loud."
-        }
+      "scene": {
+        "kind": "lbal-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Interview · Full Flow</span><div class=\"rp-flow\"><code>Users → Redundant LB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Stateless Apps + Redis ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A three-part safety net at a busy airport: smart gate assignment (Routing), central passenger lookup (Stateless Redis), and runway checks with a backup tower (Health & Backup LB).</div><div class=\"rp-card\" data-kind=\"what\"><small>What interviewers listen for</small>Name the layer (L4 TCP vs L7 HTTP), pick an algorithm with a reason, keep app servers stateless via shared Redis, and explicitly remove the LB (Load Balancer) as a SPOF (Single Point Of Failure).</div><div class=\"rp-card\" data-kind=\"good\"><small>30-second structure</small>Use the copyable 30-second pitch on the stage to practice a crisp, natural delivery without memorizing toy numbers.</div>"
+          },
+          {
+            "label": "Q1 · Algorithms",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Q1 · Routing Rules</span><div class=\"rp-flow\"><code>Uniform API vs Mixed Exports</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Round Robin → Least Conn.</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dealing cards when every card is identical (Round Robin) versus walking to the shortest checkout lane when some carts are huge (Least Connections).</div><div class=\"rp-card\" data-kind=\"what\"><small>How to answer cleanly</small>Start with Round Robin for identical servers and uniform fast HTTP (Hypertext Transfer Protocol) requests. Switch to Weighted for mixed hardware sizes, Least Connections when slow requests mix with fast clicks, and mention IP (Internet Protocol) Hash's office-Wi-Fi hotspot caveat.</div>"
+          },
+          {
+            "label": "Q2 · Sticky vs Shared",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Q2 · Stateless Sessions</span><div class=\"rp-flow\"><code>Sticky Cookie → Shared Redis</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero logouts on crash ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping guest bookings in one shared hotel computer instead of scribbling them on one receptionist's personal notepad.</div><div class=\"rp-card\" data-kind=\"what\"><small>How to answer cleanly</small>Explain that sticky sessions cause uneven server load and log pinned users out if a box crashes. Storing login sessions in a shared Redis store (~1 ms lookup) makes app servers stateless so you can scale or restart any server safely.</div>"
+          },
+          {
+            "label": "Q3 · Health Failover",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Q3 · Health & Drain</span><div class=\"rp-flow\"><code>GET /health + Drain</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero user errors ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Testing every bridge lane before opening it and letting cars already on the bridge finish crossing before closing a lane for maintenance.</div><div class=\"rp-card\" data-kind=\"what\"><small>How to answer cleanly</small>Configure active HTTP (Hypertext Transfer Protocol) <code>GET /health</code> checks every 5 seconds with a 2–3 failure threshold, keep N+1 spare capacity headroom, and use connection draining during deploys so in-flight requests finish cleanly.</div>"
+          },
+          {
+            "label": "Q4 · LB Backup",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Q4 · Zero SPOF</span><div class=\"rp-flow\"><code>Primary LB + Standby LB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Shared VIP failover < 3 s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having a backup power generator that kicks in automatically within seconds if the main power line goes dark.</div><div class=\"rp-card\" data-kind=\"what\"><small>How to answer cleanly</small>Call out that a single LB (Load Balancer) is a SPOF (Single Point Of Failure). Fix it with an Active-Passive LB pair sharing a VIP (Virtual Internet Protocol) address via heartbeats — or managed multi-zone cloud LBs behind Geo-DNS (Domain Name System).</div>"
+          }
+        ]
       },
       "learned": 6
     }

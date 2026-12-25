@@ -1,0 +1,1096 @@
+{
+  "slug": "design-distributed-message-queue",
+  "title": "Design a Distributed Message Queue",
+  "subtitle": "Design a high-throughput Distributed Message Queue (like Apache Kafka) for 1M messages/sec: decouple producers and consumers with partitioned append-only logs, replicate safely via ISR (In-Sync Replicas), isolate poison pills in a DLQ (Dead-Letter Queue), and guarantee < 10 ms (milliseconds) p99 (99th percentile) durability.",
+  "level": "Practice",
+  "minutes": 20,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "producers",
+      "label": "Producers",
+      "caption": "1M msgs/s peak",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "lb",
+      "label": "Broker LB",
+      "sub": "partition route",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "route",
+      "u": 4.8,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "coord",
+      "label": "Coordinator",
+      "sub": "Raft / KRaft",
+      "shape": "cyl",
+      "color": "dns",
+      "icon": "book",
+      "u": 10.2,
+      "v": -4.2,
+      "size": 0.84
+    },
+    {
+      "id": "broker1",
+      "label": "Leader\nBroker",
+      "sub": "P0 write + ISR",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 10.2,
+      "v": 0.8,
+      "size": 0.92
+    },
+    {
+      "id": "broker2",
+      "label": "Follower\nBroker",
+      "sub": "ISR replica",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 10.2,
+      "v": 7.2,
+      "size": 0.92
+    },
+    {
+      "id": "disk",
+      "label": "Append\nLog Disk",
+      "sub": "WAL segments",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 10.2,
+      "v": 12.2,
+      "size": 0.84
+    },
+    {
+      "id": "group",
+      "label": "Consumer\nGroup",
+      "sub": "pull + offset",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "layers",
+      "u": 16.5,
+      "v": -0.5,
+      "size": 0.94
+    },
+    {
+      "id": "dlq",
+      "label": "Dead-Letter\nQueue",
+      "sub": "poison msgs",
+      "shape": "cyl",
+      "color": "cache",
+      "icon": "key",
+      "u": 16.2,
+      "v": 5.2,
+      "size": 0.84
+    },
+    {
+      "id": "metrics",
+      "label": "Lag &\nMetrics",
+      "sub": "offset alerts",
+      "shape": "cyl",
+      "color": "dns",
+      "icon": "gauge",
+      "u": 16.2,
+      "v": 10.8,
+      "size": 0.84
+    }
+  ],
+  "links": [
+    {
+      "a": "producers",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "broker1",
+      "via": [
+        [
+          7.5,
+          4
+        ],
+        [
+          7.5,
+          0.8
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "broker2",
+      "via": [
+        [
+          7.5,
+          4
+        ],
+        [
+          7.5,
+          7.2
+        ]
+      ],
+      "dash": true
+    },
+    {
+      "a": "coord",
+      "b": "broker1",
+      "dash": true
+    },
+    {
+      "a": "broker1",
+      "b": "broker2"
+    },
+    {
+      "a": "broker2",
+      "b": "disk"
+    },
+    {
+      "a": "broker1",
+      "b": "group",
+      "via": [
+        [
+          13.4,
+          0.8
+        ],
+        [
+          13.4,
+          -0.5
+        ]
+      ]
+    },
+    {
+      "a": "group",
+      "b": "dlq",
+      "dash": true,
+      "via": [
+        [
+          16.5,
+          2.4
+        ],
+        [
+          16.2,
+          2.4
+        ]
+      ]
+    },
+    {
+      "a": "broker1",
+      "b": "metrics",
+      "dash": true,
+      "via": [
+        [
+          13.8,
+          0.8
+        ],
+        [
+          13.8,
+          10.8
+        ]
+      ]
+    },
+    {
+      "a": "broker2",
+      "b": "metrics",
+      "dash": true,
+      "via": [
+        [
+          13.4,
+          7.2
+        ],
+        [
+          13.4,
+          10.8
+        ]
+      ]
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Decouple fast producers from slower downstream workers using partitioned append-only WAL (Write-Ahead Log) segments and consumer offsets",
+    "Size a 1,000,000 messages/second cluster: 1 GB (gigabytes)/s throughput, ~605 TB (terabytes) 7-day raw retention (~1.8 PB (petabytes) with 3× copies), and < 10 ms (milliseconds) p99 (99th percentile) produce latency",
+    "Guarantee zero data loss and HA (High Availability) with leader-follower ISR (In-Sync Replicas), Raft/KRaft cluster coordination, and zero-copy OS page-cache reads",
+    "Route broken poison-pill messages into a DLQ (Dead-Letter Queue), enforce retention TTL (Time To Live), and handle at-least-once vs idempotent exactly-once delivery",
+    "Answer senior interview follow-ups on broker crashes, slow consumer lag, strict per-key ordering, and duplicate message deduplication"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, see what a message queue does during a huge traffic rush",
+      "scene": {
+        "kind": "dmq-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · End-user view</span><div class=\"rp-flow\"><code>Flash sale sends 100 orders at once</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Checkout times out · Orders lost!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A busy <b>coffee shop with no order counter</b>: if the cashier has to stand and wait for the barista to steam every latte before taking the next customer's money, the whole line freezes out the door!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why apps break without a waiting line</small>When a store runs a flash sale, 100 shoppers tap <b>Place Order</b> in the same second. If checkout waits for <b>Email</b>, <b>Inventory</b>, and <b>Receipt</b> to finish one by one, the screen freezes and times out. Press <b>Next</b> to fix it!</div>"
+          },
+          {
+            "label": "2 · Drop Order In",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Instant handoff · Zero waiting</span><div class=\"rp-flow\"><code>Shopper taps Place Order → #101 on belt</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Checkout says Confirmed in 1 blink!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant cashier clipping paper order tickets onto a metal rail</b>: the customer pays in 5 seconds and smiles, while tickets #101, #102, and #103 glide neatly in order!</div><div class=\"rp-card\" data-kind=\"what\"><small>How dropping an order in solves checkout lag</small>Instead of doing slow background chores right away, the phone drops a numbered ticket onto a shared <b>conveyor-belt queue</b> and immediately tells the shopper <b>Order #101 Confirmed!</b></div>"
+          },
+          {
+            "label": "3 · Wait Safely",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Safe shock absorber · Nothing lost</span><div class=\"rp-flow\"><code>Helpers pause → #101, #102, #103 stay put</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">0 orders lost · Checkout stays fast!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A sturdy <b>post-office drop box</b>: even if the mail truck is stuck in traffic for ten minutes, every letter you dropped inside stays dry, locked, and in exact order!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why bursts never crash the app anymore</small>If a sudden rush drops dozens of orders in one second — or if the <b>Email</b>, <b>Inventory</b>, and <b>Receipt</b> helpers pause for a minute — the belt holds every single ticket safely until they resume.</div>"
+          },
+          {
+            "label": "4 · Worker Finishes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">End payoff · Steady & reliable</span><div class=\"rp-flow\"><code>Helpers pull #101 → #102 → #103 smoothly</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Email sent · Stock packed · Receipt saved</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Three <b>baristas pulling cups off the ticket rail</b> side by side: each works at a calm, steady speed, and adding one more helper clears the morning rush even faster!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real apps you already use that run on queues</small>Behind the scenes, <b>Uber</b> trip receipts, <b>Amazon</b> order shipping, <b>Instagram</b> video uploads, and <b>Stripe</b> payment alerts all pass through distributed message queues every single second.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to see how a message queue absorbs traffic spikes and keeps apps fast and reliable."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two big pillars: partitioned append-only logs & consumer groups",
+      "scene": {
+        "kind": "dmq-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Append-Only Log (Brokers)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Pillar 1 · High-speed durable storage</span><div class=\"rp-flow\"><code>Producer → Topic Partition (P0, P1, P2)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Append to end of WAL · Offset 0, 1, 2…</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing each new sale on the <b>next blank line of a numbered paper ledger</b> instead of erasing and rewriting the middle of the page — sequential writing at the end is blazingly fast!</div><div class=\"rp-card\" data-kind=\"what\"><small>How brokers store millions of messages per second</small>Messages are grouped into named <b>Topics</b> (like <code>orders</code>) and split across multiple <b>Partitions</b> hosted on <b>Broker</b> servers. Each partition is an immutable, append-only <b>WAL (Write-Ahead Log)</b> where every message gets a rising sequential number called an <b>offset</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why append-only disk beats random DB (Database) writes</small>Because brokers only append to the tail of a file, spinning disks and SSDs run at full sequential speed (~100–500 <b>MB (megabytes)</b>/s) — matching <b>RAM (Random Access Memory)</b> throughput while keeping messages safely durable on disk!</div>"
+          },
+          {
+            "label": "2 · Consumer Groups (Partitions)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Pillar 2 · Parallel scaling + Pub/Sub</span><div class=\"rp-flow\"><code>Each Consumer Group tracks its own offset</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 Partition → 1 Worker in a group</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two different readers (<b>Billing</b> and <b>Analytics</b>) using their own <b>colored bookmarks</b> inside the same numbered book — each reads at their own speed without erasing pages for the other!</div><div class=\"rp-card\" data-kind=\"what\"><small>How one queue supports both work-sharing and broadcast</small>Inside a single <b>Consumer Group</b> (like <code>shipping-workers</code>), each partition is assigned to <b>at most one consumer</b> so workers split load cleanly while keeping strict <b>FIFO (First In, First Out)</b> order per partition. Meanwhile, a <i>second</i> group (like <code>analytics</code>) keeps its own independent offset and reads the exact same messages!</div><div class=\"rp-card\" data-kind=\"why\"><small>Why partition count caps group parallelism</small>If a topic has <b>12 partitions</b>, at most <b>12 consumers</b> in the same group can work in parallel (a 13th sits idle as hot standby). Plan partition counts upfront for peak growth!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click both pillars to see how append-only partitioned logs and consumer groups power modern message queues."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Sizing",
+      "tag": "TECHNIQUE",
+      "title": "Size 1M messages/sec, 600 TB logs, broker count & < 10 ms SLA",
+      "scene": {
+        "kind": "dmq-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Sizing",
+        "moments": [
+          {
+            "label": "1 · Scope & API",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify before drawing</span><div class=\"rp-flow\"><code>produce(topic, key, payload)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">poll(group, partition, offset) + commit()</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Agreeing on the <b>box size, delivery promise, and pickup window</b> before building a parcel sorting hub — so you do not overbuild a freight train when you need express courier vans!</div><div class=\"rp-card\" data-kind=\"what\"><small>Lock in functional API (Application Programming Interface) & guarantees</small><b>Core RPC (Remote Procedure Call) API:</b> <code>produce(topic, key, msg)</code>, <code>poll(topic, group, maxBatch)</code>, and <code>commitOffset(group, partition, offset)</code>.<br/><b>Guarantees:</b> strict ordering <i>within</i> each partition key, <b>at-least-once</b> delivery by default (with idempotent option), <b>7-day</b> retention <b>TTL (Time To Live)</b>, and <b>HA (High Availability)</b> surviving broker failures.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love scoping ordering early</small>Global ordering across 1M messages/sec requires a single bottleneck queue; scoping strict order to <b>per-partition key</b> (like <code>order_id</code>) unlocks massive horizontal scale.</div>"
+          },
+          {
+            "label": "2 · 1M Msgs/s Traffic",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Throughput math · 1 GB/s ingress</span><div class=\"rp-flow\"><code>1,000,000 msgs/s × 1 KB avg</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">1 GB/s write · 3 GB/s with 3× consumers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Measuring <b>cars per minute AND average truck weight</b> on a highway: 1 million lightweight 1-kilobyte packets per second fills a full 1-gigabyte-per-second pipe!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope QPS (Queries Per Second) & bandwidth</small>• <b>Produce rate:</b> <b>1,000,000 messages/sec</b> peak (~1M <b>QPS (Queries Per Second)</b> logical events, batched into ~20K network <b>RPC (Remote Procedure Call)</b> batches/sec of 50 messages each).<br/>• <b>Ingress bandwidth:</b> 1M/s × 1 <b>KB (kilobytes)</b> = <b>1 GB (gigabytes)/sec</b>.<br/>• <b>Fan-out egress:</b> if 3 consumer groups read every message, outbound bandwidth reaches <b>3 GB (gigabytes)/sec</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why batching is non-negotiable</small>Sending 50 messages per compressed <b>RPC (Remote Procedure Call)</b> cuts network overhead by 50× and keeps broker <b>CPU (Central Processing Unit)</b> calm.</div>"
+          },
+          {
+            "label": "3 · 600 TB Log Storage",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">7-day retention · Petabyte scale</span><div class=\"rp-flow\"><code>1 GB/s × 86,400 s = 86.4 TB/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">7 days = ~605 TB raw → ~1.8 PB (3×)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sizing a <b>7-day security-camera archive</b> where you keep <b>3 identical hard-drive copies</b> in separate buildings so a single broken drive never wipes out yesterday's footage!</div><div class=\"rp-card\" data-kind=\"what\"><small>How 1 GB (gigabytes)/sec grows to 1.8 PB (petabytes)</small>• <b>Per day:</b> 1 <b>GB (gigabytes)</b>/s × 86,400 s ≈ <b>86.4 TB (terabytes)</b>/day.<br/>• <b>7-day retention TTL (Time To Live):</b> 86.4 × 7 ≈ <b>605 TB (terabytes)</b> of raw log data.<br/>• <b>3× replication factor:</b> 605 <b>TB (terabytes)</b> × 3 ≈ <b>1.8 PB (petabytes)</b> total disk capacity across the cluster!</div><div class=\"rp-card\" data-kind=\"why\"><small>What this number decides</small><b>1.8 PB (petabytes)</b> cannot live on one machine or in <b>RAM (Random Access Memory)</b> — brokers must stream append-only files straight to local high-capacity disks and expire old segments automatically.</div>"
+          },
+          {
+            "label": "4 · Partition & Broker Count",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Cluster sizing · 60 brokers</span><div class=\"rp-flow\"><code>1.8 PB ÷ 30 TB/broker = 60 brokers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">100+ partitions spread across nodes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dividing a <b>1,800-ton shipment across 60 sturdy delivery trucks</b> (30 tons each) so no single truck breaks an axle — and if one truck gets a flat tire, the other 59 barely feel the extra 2%!</div><div class=\"rp-card\" data-kind=\"what\"><small>Choosing broker and partition counts from disk & bandwidth</small>• <b>Storage bound:</b> 1.8 <b>PB (petabytes)</b> ÷ 30 <b>TB (terabytes)</b> usable disk per broker = <b>60 brokers</b>.<br/>• <b>Bandwidth check:</b> 60 brokers handle 1 <b>GB (gigabytes)</b>/s ingress easily (~17 <b>MB (megabytes)</b>/s per broker, well under a 100+ <b>MB (megabytes)</b>/s disk ceiling!).<br/>• <b>Partitions:</b> pick <b>120–240 partitions</b> for hot topics so each broker leads 2–4 partitions and consumer groups can scale wide.</div><div class=\"rp-card\" data-kind=\"good\"><small>Balanced headroom</small>Sizing by the tighter bottleneck (storage at 60 brokers) leaves generous network and disk headroom for consumer catch-up replays.</div>"
+          },
+          {
+            "label": "5 · Page Cache & Zero-Copy",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Speed secret · OS RAM + sendfile</span><div class=\"rp-flow\"><code>OS Page Cache (RAM) → NIC directly</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero-copy skips 2 extra RAM copies!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing a sealed package <b>directly from the loading dock onto the delivery van</b> instead of unpacking it onto a desk, re-boxing it in the office, and carrying it back out to the curb!</div><div class=\"rp-card\" data-kind=\"what\"><small>How disk-backed queues serve hot consumers in ~2 ms (milliseconds)</small>• <b>OS (Operating System) Page Cache:</b> brokers keep recent log segments warm inside Linux <b>RAM (Random Access Memory)</b> (e.g., 64 <b>GB (gigabytes)</b> per broker). Live consumers almost always read straight from <b>RAM (Random Access Memory)</b> without touching disk!<br/>• <b>Zero-Copy (<code>sendfile</code>):</b> the kernel ships bytes straight from page cache to the network card, skipping user-space copies and avoiding garbage-collection pauses.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best of both worlds</small>You get durable disk storage at low cost <i>and</i> in-memory speed for real-time consumers.</div>"
+          },
+          {
+            "label": "6 · Latency & Durability SLA",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">SLA target · < 10 ms p99 · 99.99% HA</span><div class=\"rp-flow\"><code>acks=all + min.insync.replicas=2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">< 10 ms p99 produce · Zero lost msgs</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Wait until <b>two separate bank tellers stamp your deposit slip</b> before saying 'Done!' — it takes one extra second, yet even if one teller's desk catches fire, your money is 100% safe!</div><div class=\"rp-card\" data-kind=\"what\"><small>Budgeting < 10 ms (milliseconds) p99 (99th percentile) produce latency</small>• <b>Network hop + LB (Load Balancer):</b> ~1–2 <b>ms (milliseconds)</b>.<br/>• <b>Leader sequential append (page cache):</b> ~1 <b>ms (milliseconds)</b>.<br/>• <b>ISR (In-Sync Replicas) replication to follower:</b> ~2–4 <b>ms (milliseconds)</b>.<br/>• <b>Total p99 (99th percentile):</b> <b>~5–8 ms (milliseconds)</b>, comfortably inside our <b>10 ms SLA (Service Level Agreement)</b> with <b>99.99% HA (High Availability)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why <code>acks=all</code> + <code>min.insync.replicas=2</code> is the gold standard</small>With replication factor 3, requiring 2 in-sync copies guarantees zero acknowledged data loss on any single broker crash while still staying available during rolling upgrades.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From 1M msgs/sec sizing to 60 brokers & < 10 ms durability",
+        "subtitle": "How throughput, 7-day retention, and zero-copy page cache shape the cluster",
+        "chain": [
+          "1M Msgs/s (1 GB/s)",
+          "7-Day TTL (605 TB Raw)",
+          "3× Replicas (1.8 PB)",
+          "60 Brokers + Page Cache",
+          "< 10 ms p99 SLA"
+        ],
+        "items": [
+          {
+            "badge": "Traffic",
+            "label": "1M msgs/sec → 1 GB (gigabytes)/sec ingress",
+            "detail": "Batched RPC (Remote Procedure Call) writes cut network overhead 50×; 3 consumer groups drive ~3 GB/s egress.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Storage",
+            "label": "605 TB raw → ~1.8 PB (petabytes) with 3× copies",
+            "detail": "7-day retention requires append-only disk segments across ~60 brokers (30 TB each).",
+            "tone": "info"
+          },
+          {
+            "badge": "Speed",
+            "label": "OS Page Cache in RAM + Zero-Copy sendfile",
+            "detail": "Live consumers read hot segments directly from RAM (Random Access Memory) to network card in ~2 ms.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Durability",
+            "label": "acks=all + min.insync.replicas=2 (< 10 ms p99)",
+            "detail": "Two in-sync replicas confirm every write so a single broker crash loses zero acknowledged messages.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size 1M messages/sec, 1.8 PB storage, 60 brokers, and our < 10 ms durability SLA."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "producers",
+        "lb",
+        "coord",
+        "broker1",
+        "broker2",
+        "disk",
+        "group",
+        "dlq",
+        "metrics"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every component exists & what breaks without it",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "producers",
+          "to": "lb",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "produce()"
+        },
+        {
+          "from": "lb",
+          "to": "broker1",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "key → P0"
+        },
+        {
+          "from": "broker1",
+          "to": "broker2",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.5,
+          "label": "ISR sync"
+        },
+        {
+          "from": "broker2",
+          "to": "disk",
+          "kind": "heavy",
+          "count": 1,
+          "speed": 0.4,
+          "label": "WAL flush"
+        },
+        {
+          "from": "coord",
+          "to": "broker1",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.3,
+          "label": "leader"
+        },
+        {
+          "from": "broker1",
+          "to": "group",
+          "kind": "response",
+          "count": 3,
+          "speed": 0.58,
+          "label": "pull batch"
+        },
+        {
+          "from": "group",
+          "to": "dlq",
+          "kind": "fail",
+          "count": 1,
+          "speed": 0.35,
+          "label": "poison"
+        },
+        {
+          "from": "broker1",
+          "to": "metrics",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.32,
+          "label": "lag"
+        }
+      ],
+      "captions": {
+        "broker1": "acks=all · < 10 ms"
+      },
+      "explains": "group",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "full",
+          "label": "1 · Map",
+          "title": "Full Distributed Message Queue Architecture — End to End",
+          "html": true,
+          "view": {
+            "explains": "group",
+            "show": [
+              "producers",
+              "lb",
+              "coord",
+              "broker1",
+              "broker2",
+              "disk",
+              "group",
+              "dlq",
+              "metrics"
+            ],
+            "flows": [
+              {
+                "from": "producers",
+                "to": "lb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "produce()"
+              },
+              {
+                "from": "lb",
+                "to": "broker1",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "key → P0"
+              },
+              {
+                "from": "broker1",
+                "to": "broker2",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.5,
+                "label": "ISR sync"
+              },
+              {
+                "from": "broker2",
+                "to": "disk",
+                "kind": "heavy",
+                "count": 1,
+                "speed": 0.4,
+                "label": "WAL flush"
+              },
+              {
+                "from": "coord",
+                "to": "broker1",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.3,
+                "label": "leader"
+              },
+              {
+                "from": "broker1",
+                "to": "group",
+                "kind": "response",
+                "count": 3,
+                "speed": 0.58,
+                "label": "pull batch"
+              },
+              {
+                "from": "group",
+                "to": "dlq",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.35,
+                "label": "poison"
+              },
+              {
+                "from": "broker1",
+                "to": "metrics",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.32,
+                "label": "lag"
+              }
+            ],
+            "captions": {
+              "broker1": "acks=all · < 10 ms"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · 1M msgs/sec cluster</span><div class=\"rp-flow\"><code>Producers → LB → Leader Broker</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">ISR Follower + WAL Disk + Consumer Group + DLQ</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An express <b>airport baggage sorting hub</b>: check-in desks (<b>Producers</b>) drop bags onto routed belts (<b>Broker LB</b>), lead sorters (<b>Leader Broker</b>) log each bag and copy the manifest to a backup sorter (<b>Follower Broker</b>) plus archive tape (<b>Append Log Disk</b>), an air-traffic tower (<b>Coordinator</b>) picks who is in charge, baggage crews (<b>Consumer Group</b>) pull bags at their own pace, damaged suitcases go to lost-and-found (<b>DLQ</b>), and wall clocks (<b>Lag &amp; Metrics</b>) warn if any belt backs up!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to walk through this diagram</small>Press <b>Next point →</b> (or click any pill below) to isolate each box one by one. For every component, you will see <b>why we added it</b> and <b>what drawback or problem</b> it brings.</div>"
+        },
+        {
+          "id": "leader",
+          "label": "2 · Leader",
+          "title": "Leader Broker — Partition Owner for Writes & Reads",
+          "html": true,
+          "view": {
+            "explains": "broker1",
+            "show": [
+              "producers",
+              "lb",
+              "broker1",
+              "group"
+            ],
+            "flows": [
+              {
+                "from": "producers",
+                "to": "lb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "batch"
+              },
+              {
+                "from": "lb",
+                "to": "broker1",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "hash(key)"
+              },
+              {
+                "from": "broker1",
+                "to": "group",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.55,
+                "label": "serve P0"
+              }
+            ],
+            "captions": {
+              "lb": "metadata route",
+              "broker1": "owns P0 offsets"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Write & Read Owner · Single-Writer Order</span><div class=\"rp-flow\"><code>hash(order_id) % N → Leader Broker</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Assigns monotonic offset 0, 1, 2…</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>One <b>head scorekeeper per court</b> at a tennis tournament: because only one person writes the official score for Court 0, there is never an argument about which point happened first!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why every partition has one Leader Broker</small>Each partition elects exactly one <b>Leader Broker</b> that accepts all producer appends, stamps strictly increasing offsets, and serves consumer fetches (from <b>OS (Operating System)</b> page cache in <b>RAM (Random Access Memory)</b>). Spreading partition leaders across 60 brokers balances the 1M messages/sec load evenly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / What breaks without it</small>If one key (like a celebrity account) sends 50% of all traffic, its single Leader Broker becomes a <b>hot partition</b> bottleneck. Fix: salt hot keys or split into more partitions.</div>"
+        },
+        {
+          "id": "follower",
+          "label": "3 · Follower",
+          "title": "Follower Broker & ISR — Surviving Hardware Crashes",
+          "html": true,
+          "view": {
+            "explains": "broker2",
+            "show": [
+              "broker1",
+              "broker2",
+              "disk"
+            ],
+            "flows": [
+              {
+                "from": "broker1",
+                "to": "broker2",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.55,
+                "label": "ISR replicate"
+              },
+              {
+                "from": "broker2",
+                "to": "disk",
+                "kind": "heavy",
+                "count": 2,
+                "speed": 0.45,
+                "label": "append copy"
+              }
+            ],
+            "captions": {
+              "broker2": "ISR · hot standby"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Durability Layer · In-Sync Replicas (ISR)</span><div class=\"rp-flow\"><code>Leader appends → Follower copies</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Both ACK → Producer gets OK (< 10 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>co-pilot copying every flight-log entry</b> right beside the captain: if the captain's clipboard vanishes, the co-pilot already has every line up to the current second and takes over smoothly!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added Follower Brokers in the ISR (In-Sync Replicas)</small>A single broker holding the only copy of a partition is a <b>SPOF (Single Point of Failure)</b> — one bad power supply loses customer orders. Keeping 2 followers in separate racks inside the <b>ISR (In-Sync Replicas)</b> guarantees zero lost acknowledged messages and automatic failover for <b>HA (High Availability)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>3× replication triples raw storage (605 <b>TB (terabytes)</b> → 1.8 <b>PB (petabytes)</b>) and adds ~2–4 <b>ms (milliseconds)</b> of cross-rack network latency when waiting for <code>acks=all</code>.</div>"
+        },
+        {
+          "id": "coord",
+          "label": "4 · Coord",
+          "title": "Cluster Coordinator (Raft / KRaft) — Metadata & Leader Election",
+          "html": true,
+          "view": {
+            "explains": "coord",
+            "show": [
+              "coord",
+              "broker1",
+              "broker2"
+            ],
+            "flows": [
+              {
+                "from": "coord",
+                "to": "broker1",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.4,
+                "label": "heartbeat"
+              },
+              {
+                "from": "broker1",
+                "to": "broker2",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.35,
+                "label": "ISR list"
+              }
+            ],
+            "captions": {
+              "coord": "quorum metadata"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Control Plane · Zero Split-Brain</span><div class=\"rp-flow\"><code>Broker misses heartbeats</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Coordinator promotes ISR follower + bumps epoch</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>air-traffic control tower</b> with a 3-controller vote: it never carries passengers itself, yet it tells every plane which runway is open and immediately reassigns gates if one closes!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we need a Raft / KRaft Coordinator</small>A 3- or 5-node consensus quorum tracks which broker leads each partition, maintains the live <b>ISR (In-Sync Replicas)</b> list, and issues a rising <b>leader epoch</b> number on every failover so a zombie old leader can never corrupt the log.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>The Coordinator must stay strictly off the hot data path — if producers ask the Coordinator on every message, it melts. Clients cache partition metadata and refresh only on leadership changes.</div>"
+        },
+        {
+          "id": "disk",
+          "label": "5 · Log Disk",
+          "title": "Append-Only WAL Disk — Segmented Storage & TTL Cleanup",
+          "html": true,
+          "view": {
+            "explains": "disk",
+            "show": [
+              "broker1",
+              "broker2",
+              "disk"
+            ],
+            "flows": [
+              {
+                "from": "broker1",
+                "to": "broker2",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.4,
+                "label": "replicate"
+              },
+              {
+                "from": "broker2",
+                "to": "disk",
+                "kind": "heavy",
+                "count": 3,
+                "speed": 0.5,
+                "label": "1 GB segments"
+              }
+            ],
+            "captions": {
+              "disk": "sequential WAL + TTL"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Storage Engine · Sequential Append-Only</span><div class=\"rp-flow\"><code>Active 1 GB WAL segment</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Roll new file · Drop segments > 7d TTL</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Filing daily receipts into <b>separate dated binders</b> (Monday, Tuesday, Wednesday…): when Monday is 7 days old, you toss the entire binder in one motion instead of hunting through one giant book with scissors!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why segmented WAL (Write-Ahead Log) files crush random deletes</small>Each partition splits its log into immutable 1 <b>GB (gigabytes)</b> segment files paired with a tiny sparse offset index. Sequential appends run at full disk speed, and expiring messages after the 7-day <b>TTL (Time To Live)</b> is a single instant <code>unlink()</code> file delete — zero compaction stalls!</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>You cannot efficiently delete one random message in the middle of a segment (unlike a traditional <b>DB (Database)</b>), and slow consumers reading 5-day-old segments miss the <b>RAM (Random Access Memory)</b> page cache and hit real disk I/O.</div>"
+        },
+        {
+          "id": "consumers",
+          "label": "6 · Consumers",
+          "title": "Consumer Groups — Pull-Based Parallel Workers & Offsets",
+          "html": true,
+          "view": {
+            "explains": "group",
+            "show": [
+              "broker1",
+              "group",
+              "metrics"
+            ],
+            "flows": [
+              {
+                "from": "broker1",
+                "to": "group",
+                "kind": "response",
+                "count": 3,
+                "speed": 0.58,
+                "label": "poll(offset=42)"
+              },
+              {
+                "from": "broker1",
+                "to": "metrics",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.35,
+                "label": "lag = 12"
+              }
+            ],
+            "captions": {
+              "group": "commit offset after work",
+              "metrics": "track consumer lag"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Worker Layer · Natural Backpressure</span><div class=\"rp-flow\"><code>Worker pulls batch → Processes work</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Commits offset → Lag drops to 0</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>sushi conveyor belt</b> where each chef grabs only as many plates as they can handle right now, and writes down the plate number they finished on a sticky note!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why pull-based Consumer Groups beat broker push</small>Consumers call <code>poll()</code> when they have free capacity, so a slow downstream <b>DB (Database)</b> never gets drowned by a firehose of pushed packets. Committing offsets <i>after</i> processing ensures that if a worker crashes mid-batch, a replacement worker replays from the last committed offset.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>If a worker crashes <i>after</i> updating the database but <i>before</i> committing its offset, the next worker sees the same message again — so consumers must be <b>idempotent</b>!</div>"
+        },
+        {
+          "id": "dlq",
+          "label": "7 · DLQ",
+          "title": "Dead-Letter Queue (DLQ) — Quarantine Poison Pills",
+          "html": true,
+          "view": {
+            "explains": "dlq",
+            "show": [
+              "broker1",
+              "group",
+              "dlq",
+              "metrics"
+            ],
+            "flows": [
+              {
+                "from": "broker1",
+                "to": "group",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.5,
+                "label": "normal msgs"
+              },
+              {
+                "from": "group",
+                "to": "dlq",
+                "kind": "fail",
+                "count": 2,
+                "speed": 0.45,
+                "label": "3× failed → DLQ"
+              },
+              {
+                "from": "broker1",
+                "to": "metrics",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.35,
+                "label": "DLQ alert"
+              }
+            ],
+            "captions": {
+              "dlq": "isolate bad payload"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"bad\">Failure Isolation · Stop Head-of-Line Blocking</span><div class=\"rp-flow\"><code>Malformed msg fails 3 retries</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Route to DLQ + alert · Partition keeps moving!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An airport <b>inspection side-table for a suitcase with a ripped barcode</b>: instead of stopping the entire baggage carousel for 400 passengers, staff slide that one bag aside and keep the belt rolling!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a DLQ (Dead-Letter Queue)</small>Without a <b>DLQ (Dead-Letter Queue)</b>, one corrupted JSON payload (a <b>poison pill</b>) crashes the consumer, triggers infinite retries, and blocks every healthy message behind it in that partition! Moving it to a side topic after N retries keeps latency healthy while engineers inspect and replay it later.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Routing a message to the <b>DLQ (Dead-Letter Queue)</b> breaks strict ordering for that specific key while later messages continue — and an unmonitored <b>DLQ (Dead-Letter Queue)</b> silently hides real bugs unless wired to <b>Lag &amp; Metrics</b> alerts!</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Distributed Message Queue architecture",
+        "subtitle": "How producers, leaders, ISR followers, WAL disks, consumers, and DLQ work together",
+        "chain": [
+          "Producers → Broker LB",
+          "Leader Broker (P0)",
+          "ISR Follower + WAL Disk",
+          "Consumer Group (Pull)",
+          "DLQ + Lag Metrics"
+        ],
+        "items": [
+          {
+            "badge": "Ingress",
+            "label": "Producers batch & route by partition key",
+            "detail": "hash(key) % N routes related events to the exact same Leader Broker for strict per-key ordering.",
+            "tone": "info"
+          },
+          {
+            "badge": "Durability",
+            "label": "Leader + ISR (In-Sync Replicas) + WAL segments",
+            "detail": "Sequential disk appends + 2 in-sync replicas confirm writes under 10 ms p99 with zero single-node loss.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Control",
+            "label": "Raft / KRaft Coordinator manages epochs",
+            "detail": "Detects dead brokers via heartbeats and promotes an up-to-date ISR follower without split-brain.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Consumption",
+            "label": "Pull-based Consumer Groups + DLQ isolation",
+            "detail": "Workers pull batches at their own pace, commit offsets safely, and quarantine poison pills into the DLQ.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Inside the engine: partitioning, WAL, ISR, offsets, DLQ & TTL",
+      "scene": {
+        "kind": "dmq-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · Partitioning & Key Routing",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 1 · Scale & per-key order</span><div class=\"rp-flow\"><code>hash(order_id) % 120 → Partition P7</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">All events for Order #42 stay in order</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sorting mail into <b>120 numbered cubbies by customer last name</b>: every letter for one customer lands in the exact same cubby in arrival order, while 120 clerks sort different customers simultaneously!</div><div class=\"rp-card\" data-kind=\"what\"><small>How key hashing unlocks both order and parallelism</small>Producers attach a routing key (like <code>order_id</code> or <code>user_id</code>). Hashing <code>hash(key) % numPartitions</code> guarantees that <i>Created → Paid → Shipped</i> for Order #42 always land in the same partition in strict <b>FIFO (First In, First Out)</b> sequence. Messages without a key use sticky batching to balance load evenly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for partition resharding</small>Adding partitions later changes <code>hash(key) % N</code>, temporarily mixing old and new keys across partitions — so over-provision partitions modestly from day one.</div>"
+          },
+          {
+            "label": "2 · Append-Only WAL Segments",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 2 · Fast sequential storage</span><div class=\"rp-flow\"><code>0000.log (1 GB) + 0000.index</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Binary search offset → O(1) disk seek</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>textbook with a slim chapter index at the front</b>: instead of flipping through 10,000 pages to find line #84,210, you jump straight to the nearest page marker in two steps!</div><div class=\"rp-card\" data-kind=\"what\"><small>How brokers find any offset in microseconds</small>Each partition's <b>WAL (Write-Ahead Log)</b> is split into 1 <b>GB (gigabytes)</b> files named by their starting offset (e.g., <code>000000.log</code>, <code>100000.log</code>). A sparse <code>.index</code> file maps every ~4 <b>KB (kilobytes)</b> of offsets to exact byte positions so consumers can seek or replay any timestamp almost instantly.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why sequential appends stay fast at 1.8 PB (petabytes)</small>Write speed stays constant <code>O(1)</code> whether the broker holds 10 <b>GB (gigabytes)</b> or 30 <b>TB (terabytes)</b> of history!</div>"
+          },
+          {
+            "label": "3 · Leader & ISR Replication",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 3 · High-water mark safety</span><div class=\"rp-flow\"><code>Leader writes → ISR followers fetch</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">High-Water Mark (HWM) advances → Visible!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>relay race baton line</b>: consumers are only allowed to read messages up to the line that <i>every</i> in-sync backup runner has already copied safely!</div><div class=\"rp-card\" data-kind=\"what\"><small>How High-Water Mark prevents phantom reads on crash</small>Followers continuously pull new bytes from the Leader. Once all brokers in the <b>ISR (In-Sync Replicas)</b> copy offset <code>105</code>, the Leader advances the <b>High-Water Mark</b> to <code>105</code> and replies <code>OK</code> to the producer. Consumers can <i>never</i> read uncommitted offsets past the High-Water Mark — so a sudden leader crash never exposes rolled-back data.</div><div class=\"rp-card\" data-kind=\"why\"><small>What if one follower gets slow?</small>If a follower falls behind for more than <code>replica.lag.time.max.ms</code> (e.g., 10s), the Coordinator removes it from the <b>ISR (In-Sync Replicas)</b> so one sluggish disk never stalls the whole cluster.</div>"
+          },
+          {
+            "label": "4 · Pull Consumers & Offsets",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 4 · Bookmark tracking</span><div class=\"rp-flow\"><code>poll(batch) → DB write → commit(offset+1)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Stored in compacted __consumer_offsets topic</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Saving your <b>video-game checkpoint only after beating the boss</b> — if the power blinks halfway through the fight, you simply restart at the last saved checkpoint and never skip a level!</div><div class=\"rp-card\" data-kind=\"what\"><small>How consumer offsets survive crashes and rebalances</small>Consumer groups save their current bookmark (<code>group + topic + partition → offset</code>) inside a replicated internal topic (<code>__consumer_offsets</code>). When a new worker joins or one crashes, the Group Coordinator triggers a <b>cooperative rebalance</b> that reassigns partitions smoothly without stopping the world.</div><div class=\"rp-card\" data-kind=\"good\"><small>Time-travel replay superpower</small>Because messages stay in the log for 7 days even after reading, fixing a consumer bug is as easy as resetting the group's offset back 2 hours and replaying cleanly!</div>"
+          },
+          {
+            "label": "5 · Retries & Dead-Letter Queue",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stage 5 · Non-blocking retry topics</span><div class=\"rp-flow\"><code>Transient fail → Retry topic (backoff)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Permanent fail → DLQ (Dead-Letter Queue)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>customer-service callback lane</b>: if a phone line is busy, put the slip in the 'Try again in 5 minutes' tray; if the phone number is gibberish, move it to the 'Needs human fix' folder!</div><div class=\"rp-card\" data-kind=\"what\"><small>Handling transient errors vs poison pills cleanly</small>• <b>Transient errors</b> (downstream <b>DB (Database)</b> blip): publish to a delayed retry topic with exponential backoff (1s → 10s → 60s) so healthy traffic is never blocked.<br/>• <b>Poison pills</b> (corrupt schema, missing required field): after max retries (e.g., 3×), route to a dedicated <b>DLQ (Dead-Letter Queue)</b> with the stack trace header and trigger an alert.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why inline sleep() inside a consumer is a trap</small>Sleeping 30 seconds inside a consumer loop freezes the entire partition and can trigger a false heartbeat timeout and unnecessary group rebalance!</div>"
+          },
+          {
+            "label": "6 · Backpressure & Retention TTL",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 6 · Self-protecting cluster</span><div class=\"rp-flow\"><code>Producer quotas + Disk TTL (7 days)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Lag alerts fire before disk fills up</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting a <b>water-level overflow gauge on a reservoir</b>: steady inflow limits stop one broken pipe from flooding the dam, and old water drains out on schedule every week!</div><div class=\"rp-card\" data-kind=\"what\"><small>Keeping the cluster healthy under extreme spikes</small>• <b>Producer quotas:</b> throttle noisy tenants (by <b>MB (megabytes)</b>/s) before they starve critical payment topics.<br/>• <b>Retention TTL (Time To Live) &amp; size caps:</b> delete closed segments older than 7 days or past 80% disk usage so brokers never hit 100% full-disk crashes.<br/>• <b>Lag alerts:</b> watch <code>latest_offset − committed_offset</code> per group and auto-scale consumers up to the partition count.</div><div class=\"rp-card\" data-kind=\"good\"><small>Graceful degradation</small>Even if a downstream service is down for 4 hours, the 7-day log absorbs the entire backlog cleanly while alerts page the on-call engineer.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Six internal stages of a production message queue",
+        "subtitle": "From key-hashed ingress to WAL segments, ISR durability, offsets, DLQ, and TTL",
+        "chain": [
+          "1 · Key → Partition",
+          "2 · WAL 1 GB Segments",
+          "3 · ISR + HWM Sync",
+          "4 · Pull + Offsets",
+          "5 · Retry & DLQ",
+          "6 · Quotas & 7d TTL"
+        ],
+        "items": [
+          {
+            "badge": "Routing",
+            "label": "hash(key) % N preserves per-key order",
+            "detail": "Every event for the same order or user lands in one partition for strict FIFO sequence.",
+            "tone": "info"
+          },
+          {
+            "badge": "Storage",
+            "label": "1 GB WAL segments + sparse offset index",
+            "detail": "Constant-time sequential appends and instant file-unlink TTL cleanup at petabyte scale.",
+            "tone": "info"
+          },
+          {
+            "badge": "Safety",
+            "label": "High-Water Mark + ISR (In-Sync Replicas)",
+            "detail": "Consumers only see messages safely copied to all in-sync replicas — zero phantom reads on failover.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Resilience",
+            "label": "Pull backpressure + Retry topics + DLQ",
+            "detail": "Workers pull at safe speed, retry transient blips asynchronously, and isolate poison pills cleanly.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to master how partitions, WAL files, ISR replication, offsets, DLQs, and TTL work under the hood."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Trade-offs & Scale",
+      "tag": "TECHNIQUE",
+      "title": "Four classic trade-offs interviewers probe at scale",
+      "scene": {
+        "kind": "dmq-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-offs & Scale",
+        "moments": [
+          {
+            "label": "1/4 · Push vs Pull Delivery",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Delivery model · Backpressure wins</span><div class=\"rp-flow\"><code>Push: low latency, floods slow workers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pull: natural backpressure + smart batching</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Firehose vs drinking fountain</b>: pushing sprays water whether you are ready or not, whereas pulling lets each worker sip exactly as fast as it can swallow!</div><div class=\"rp-card\" data-kind=\"what\"><small>Comparing Push vs Pull delivery</small>• <b>Push (e.g., RabbitMQ default):</b> broker pushes messages immediately (~1 <b>ms (milliseconds)</b> latency), but slow consumers can get overwhelmed unless you carefully tune prefetch caps.<br/>• <b>Pull (e.g., Kafka):</b> consumers request batches with <b>long-polling</b> (wait up to 100 <b>ms (milliseconds)</b> if empty). Zero wasted empty loops, optimal batch sizes, and automatic backpressure.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview verdict</small>Default to <b>Pull with long-polling</b> for high-throughput distributed queues — it scales cleanly across heterogeneous consumers.</div>"
+          },
+          {
+            "label": "2/4 · At-Least-Once vs Exactly-Once",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Delivery semantics · Practical truth</span><div class=\"rp-flow\"><code>At-least-once + Idempotent consumer</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Matches Exactly-Once without heavy 2PC!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a <b>unique invoice number on every check</b>: even if the mail carrier accidentally delivers a duplicate copy of Check #904, the bank checks its ledger, sees #904 was already cashed, and ignores the duplicate!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why networks force a choice between three semantics</small>• <b>At-most-once:</b> commit offset <i>before</i> processing — fast, but a crash loses the message.<br/>• <b>At-least-once:</b> commit offset <i>after</i> processing — zero data loss, but a crash right before commit causes a duplicate.<br/>• <b>Exactly-once:</b> uses idempotent producer sequence IDs + transactional outbox/dedupe keys in the consumer <b>DB (Database)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>What senior interviewers want to hear</small>True end-to-end exactly-once across external APIs is impossible without <b>idempotency keys</b> — so design for <b>at-least-once delivery + idempotent consumers</b>!</div>"
+          },
+          {
+            "label": "3/4 · acks=1 vs acks=all (ISR)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Durability vs Latency knob</span><div class=\"rp-flow\"><code>acks=0 (fast/lossy) · acks=1 (leader only)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">acks=all + min.insync.replicas=2 (safe!)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tossing a package over a fence (<code>acks=0</code>), getting one receptionist's signature (<code>acks=1</code>), vs waiting until the package is logged in two locked safes (<code>acks=all</code>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Picking the right acknowledgment setting per topic</small>• <b><code>acks=0</code>:</b> fire-and-forget (~1 <b>ms (milliseconds)</b>). Great for noisy metrics/heartbeats where losing 0.01% is fine.<br/>• <b><code>acks=1</code>:</b> leader confirms locally (~3 <b>ms (milliseconds)</b>). Risks losing recent writes if the leader dies before followers copy.<br/>• <b><code>acks=all</code> + <code>min.insync.replicas=2</code>:</b> waits for leader + follower (~6–8 <b>ms (milliseconds)</b>). Required for orders, payments, and ledgers.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Hidden trap with acks=all alone</small>Without <code>min.insync.replicas=2</code>, if both followers drop out of the <b>ISR (In-Sync Replicas)</b>, <code>acks=all</code> quietly degrades to writing only on the leader!</div>"
+          },
+          {
+            "label": "4/4 · Kafka Log vs RabbitMQ Queue",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Architecture choice · Log vs Smart Broker</span><div class=\"rp-flow\"><code>Kafka: Dumb broker · Smart pull consumer</code><span aria-hidden=\"true\">→</span><code>RabbitMQ: Smart routing · Delete-on-ACK</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>recorded radio broadcast (Kafka)</b> that thousands of listeners can rewind and replay for 7 days vs a <b>postal sorting clerk (RabbitMQ)</b> who routes each letter to one mailbox and shreds it once signed!</div><div class=\"rp-card\" data-kind=\"what\"><small>When to choose a Log-based Queue vs a Traditional Broker</small>• <b>Log-based (Apache Kafka / Pulsar):</b> 1M+ msgs/sec, multi-group fan-out, time-travel replay, strict partition ordering, 7-day retention.<br/>• <b>Traditional Queue (RabbitMQ / Amazon SQS):</b> complex per-message routing rules, priority queues, per-message ACK/NACK without head-of-line blocking, simpler setup for < 50K msgs/sec.</div><div class=\"rp-card\" data-kind=\"good\"><small>Rule of thumb</small>Need replay, fan-out, or massive streaming throughput? Pick a <b>partitioned append-only log</b>. Need per-message routing and task-level retries? Pick a <b>traditional broker</b>.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Four architectural trade-offs that shape your queue",
+        "subtitle": "Match delivery model, semantics, durability, and broker style to your workload",
+        "chain": [
+          "Pull + Long-Poll",
+          "At-Least-Once + Idempotency",
+          "acks=all + min.insync=2",
+          "Log vs Smart Broker"
+        ],
+        "items": [
+          {
+            "badge": "Delivery",
+            "label": "Pull beats Push at high throughput",
+            "detail": "Consumers control their own batch size and never get flooded by a fast producer.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Semantics",
+            "label": "At-least-once + idempotent consumer",
+            "detail": "Avoids brittle distributed locks while guaranteeing zero lost or double-charged work.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Durability",
+            "label": "Tune acks per topic criticality",
+            "detail": "Use acks=0/1 for telemetry; enforce acks=all + min.insync.replicas=2 for orders and payments.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Model",
+            "label": "Append-only Log vs Traditional Broker",
+            "detail": "Logs win on replay, fan-out, and 1M/s scale; traditional brokers win on complex per-message routing.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to compare push vs pull, delivery semantics, acks durability, and log vs traditional brokers."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Match the right queue configuration to 4 real-world workloads",
+      "scene": {
+        "kind": "dmq-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "E-Commerce Order Pipeline",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Scenario 1 · Multi-team fan-out + order</span><div class=\"rp-flow\"><code>Key: order_id · acks=all</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3 Consumer Groups: Billing, Shipping, Email</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>One <b>master order receipt printed in triplicate</b>: the kitchen, billing desk, and delivery driver all read the exact same order without waiting on each other!</div><div class=\"rp-card\" data-kind=\"what\"><small>Winning configuration</small>Use a <b>partitioned append-only log</b> keyed by <code>order_id</code> with <code>acks=all</code> + <code>min.insync.replicas=2</code>. Billing, Inventory, and Notifications run as separate <b>Consumer Groups</b> so checkout finishes in milliseconds and slow emails never block inventory updates.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch or extend</small>Add a <b>Transactional Outbox</b> on the Order <b>DB (Database)</b> so writing the order row and publishing the queue event never get out of sync.</div>"
+          },
+          {
+            "label": "Clickstream & Log Analytics",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Scenario 2 · Massive throughput · Cheap</span><div class=\"rp-flow\"><code>Large batches · acks=1 · LZ4/Zstd</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1M+ events/s → Data Lake + Real-Time Dash</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Counting <b>footsteps through a busy mall entrance</b>: speed and low cost matter way more than waiting for two managers to sign off on every single footstep!</div><div class=\"rp-card\" data-kind=\"what\"><small>Winning configuration</small>Optimize for raw throughput and cost: enable aggressive producer batching (e.g., 64 <b>KB (kilobytes)</b> batches + Zstd compression), use <code>acks=1</code>, round-robin sticky partitioning (no strict key order needed), and a shorter 24–72 hour retention <b>TTL (Time To Live)</b> once flushed to cheap object storage.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch later</small>If ad-billing depends on click counts, upgrade that billing topic to <code>acks=all</code> + deduplication keys so advertisers are never overcharged.</div>"
+          },
+          {
+            "label": "Payment Ledger & Transfers",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Scenario 3 · Zero loss · Zero double-charge</span><div class=\"rp-flow\"><code>Key: account_id · acks=all + Idempotency ID</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Transactional Outbox + Strict DLQ alert</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bank wire transfer with a unique reference number and dual sign-off</b>: slow down a tiny bit to guarantee the transfer never vanishes and never deducts twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>Winning configuration</small>Partition by <code>account_id</code> so debits and credits execute in strict order. Combine <b>idempotent producers</b>, <code>acks=all</code> + <code>min.insync.replicas=2</code>, and a consumer <b>DB (Database)</b> unique constraint on <code>tx_id</code> so any redelivered message is safely ignored.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch later</small>Pair with a strict <b>DLQ (Dead-Letter Queue)</b> + immediate PagerDuty alert and reconciliation job so failed transfers are audited within minutes.</div>"
+          },
+          {
+            "label": "Background Email & Webhooks",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Scenario 4 · Independent tasks + Retries</span><div class=\"rp-flow\"><code>Per-message ACK + Visibility Timeout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Exponential retry → DLQ after 5 tries</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stack of independent sticky notes on a shared task board</b>: any worker grabs any note, and if one customer's website is slow, it does not block the other 99 emails!</div><div class=\"rp-card\" data-kind=\"what\"><small>Winning configuration</small>When strict ordering is unnecessary and individual jobs can take 100 <b>ms (milliseconds)</b> or 30 seconds (like third-party webhooks), a <b>work-queue broker (SQS / RabbitMQ)</b> shines: per-message ACK/NACK prevents slow webhooks from causing head-of-line blocking, and built-in retry delays + <b>DLQ (Dead-Letter Queue)</b> keep ops simple.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch later</small>If you later need multi-team event fan-out or 7-day audit replay, publish to a partitioned log first and feed webhook workers from one consumer group.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see how key choice, acks, and broker style change by workload."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "Your 45-minute whiteboard script & top 4 senior follow-up answers",
+      "scene": {
+        "kind": "dmq-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview Whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second elevator pitch</span><div class=\"rp-flow\"><code>1M/s → Partitioned WAL + ISR (3×)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pull Consumer Groups + Offsets + DLQ</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Pitching the <b>spine of a busy express delivery network</b> in 3 clean chapters: fast intake (keyed partitions), indestructible storage (append-only log + in-sync copies), and calm delivery (pull workers + dead-letter safety net)!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to narrate the whiteboard in 30 seconds</small>Start with scope &amp; math (<b>1M messages/sec, 1 GB/s, 7-day retention → ~1.8 PB across 60 brokers</b>). Walk left-to-right: Producers hash keys into <b>partitioned append-only WAL (Write-Ahead Log)</b> segments, Leaders replicate to <b>ISR (In-Sync Replicas)</b> under <b>10 ms (milliseconds) p99 (99th percentile)</b>, a Raft/KRaft Coordinator handles failover, Consumer Groups pull batches using <b>OS (Operating System) page cache + zero-copy</b>, and poison pills route cleanly to a <b>DLQ (Dead-Letter Queue)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Say this / Avoid this</small><b>Say:</b> 'We keep strict ordering per partition key and use at-least-once delivery plus idempotent consumers.'<br/><b>Avoid:</b> 'We store every message in a single SQL table and push to all workers with global strict ordering.'</div>"
+          },
+          {
+            "label": "Q1 · Broker Crashes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up 1 · Leader Failover</span><div class=\"rp-flow\"><code>Leader dies → Coordinator detects</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Promote ISR follower + bump leader epoch</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>co-pilot taking the controls instantly</b> while air-traffic control broadcasts the new radio channel so nobody listens to the broken headset anymore!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the system survives a Leader Broker crash with zero data loss</small>1. The Raft/KRaft <b>Coordinator</b> spots missed heartbeats within seconds.<br/>2. It picks a replica from the <b>ISR (In-Sync Replicas)</b> list (guaranteed to hold every message up to the High-Water Mark because of <code>acks=all</code> + <code>min.insync.replicas=2</code>).<br/>3. It increments the <b>leader epoch</b> (fencing out any zombie old leader) and notifies producers/consumers to refresh metadata and resume smoothly.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus senior signal</small>Mention keeping <code>unclean.leader.election=false</code> for critical topics so an out-of-sync broker is never promoted at the cost of losing committed writes.</div>"
+          },
+          {
+            "label": "Q2 · Slow Consumer",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 2 · Lag & Backpressure</span><div class=\"rp-flow\"><code>Lag climbs → Scale up to P workers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Isolate slow ops · Never block other groups!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening <b>extra checkout lanes up to the number of queues</b> — and moving one shopper who needs a 20-minute price check to the customer-service desk so the line keeps moving!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to handle a slow consumer without breaking the cluster</small>• <b>Other groups stay unaffected:</b> because reads are pull-based with independent offsets, a slow Analytics group never slows down Billing.<br/>• <b>Scale horizontally:</b> auto-scale consumers up to the topic's <b>partition count</b>.<br/>• <b>Watch page-cache eviction:</b> a very lagging consumer reads older segments from disk, so isolate heavy replay workloads or add retention throttling.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for poison pills masquerading as lag</small>If lag spikes on just <i>one</i> partition while others sit at zero, suspect a hot key or a crashing poison pill — route failing records to the <b>DLQ (Dead-Letter Queue)</b>!</div>"
+          },
+          {
+            "label": "Q3 · Keep Order",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 3 · Strict Per-Key Ordering</span><div class=\"rp-flow\"><code>Same key → Same partition (1 consumer)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Enable idempotent sequence numbers on retries</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Numbering every page of a <b>multi-page fax (Page 1 of 3, Page 2 of 3)</b> and sending them down the exact same phone line so a retry of Page 1 never arrives after Page 2!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to guarantee strict ordering end-to-end</small>1. <b>Producer side:</b> route related events with the same partition key (e.g., <code>order_id</code>) and enable <b>idempotent producer sequence numbers</b> so in-flight network retries never reorder Batch 1 behind Batch 2.<br/>2. <b>Consumer side:</b> assign each partition to strictly <b>one consumer thread</b> at a time (or shard an internal worker pool by <code>order_id</code> before committing offsets).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why global ordering across all keys is an anti-pattern</small>Global ordering forces 1 partition and 1 consumer — collapsing a 1M/sec distributed cluster into a single-threaded bottleneck.</div>"
+          },
+          {
+            "label": "Q4 · Duplicate Msg",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up 4 · Idempotency & Dedupe</span><div class=\"rp-flow\"><code>Network retry or crash before commit</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Producer Seq ID + Consumer Idempotency Key</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stamping a <b>unique ticket ID on every concert entry</b>: if the scanner glitches and scans the same barcode twice, the gate says 'Already checked in!' instead of charging you a second ticket!</div><div class=\"rp-card\" data-kind=\"what\"><small>Stopping duplicates on BOTH sides of the queue</small>• <b>Producer → Broker duplicates:</b> if an ACK is lost over the network and the producer retries, the broker checks <code>(producer_id, sequence_number)</code> and drops the duplicate write before appending.<br/>• <b>Broker → Consumer duplicates:</b> if a consumer crashes after updating the <b>DB (Database)</b> but before committing its offset, the replayed message is caught by a unique <code>event_id</code> constraint (or Redis dedupe table with <b>TTL (Time To Live)</b>) in the consumer!</div><div class=\"rp-card\" data-kind=\"good\"><small>Closing interview mic-drop</small>Pair <b>at-least-once queue delivery</b> with <b>idempotent consumers</b> and a <b>Transactional Outbox</b> — that gives rock-solid effectively-once results in production.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second full-flow pitch and tap Q1–Q4 to nail the top senior follow-up questions."
+      ],
+      "learned": 5
+    }
+  ]
+}

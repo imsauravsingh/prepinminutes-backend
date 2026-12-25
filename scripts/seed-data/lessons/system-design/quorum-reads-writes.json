@@ -1,0 +1,399 @@
+{
+  "slug": "quorum-reads-writes",
+  "title": "Quorum Reads & Writes",
+  "subtitle": "Tune N (total replicas), W (write quorum), and R (read quorum) to balance freshness, latency, and fault tolerance in leaderless distributed databases — plus read repair, anti-entropy, and sloppy quorums.",
+  "level": "Advanced",
+  "minutes": 16,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Apply the quorum overlap formula W + R > N using N (total replicas), W (write quorum), and R (read quorum) to trade consistency against latency",
+    "Explain why W + R > N alone does not guarantee strict linearizability when concurrent writes, clock skew, or sloppy quorums occur",
+    "Combine read repair for hot keys with anti-entropy Merkle trees for cold keys so lagging replicas heal automatically",
+    "Use sloppy quorum and hinted handoff to preserve write availability during outages, while recognizing the stale-read risk",
+    "Pick real-world N/W/R configurations across Apache Cassandra, Amazon DynamoDB, Riak KV, and MongoDB in system design interviews"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Idea",
+      "tag": "PROBLEM",
+      "title": "Two ideas that keep leaderless databases fast, fault-tolerant, and fresh",
+      "scene": {
+        "kind": "quorum-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Quorum core pillars",
+        "moments": [
+          {
+            "label": "1 · Quorum Rule",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Overlap math · W + R &gt; N</span><div class=\"rp-flow\"><code>Write W=2 + Read R=2 on N=3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">At least 1 replica overlaps with latest</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Three <b>roommates sharing a grocery list</b>: if you tell at least <b>2 roommates</b> whenever you add milk, and later ask at least <b>2 roommates</b> before shopping, at least <b>1 person you ask MUST know about the milk</b> — even if the third roommate is asleep!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the quorum rule solves</small>In a leaderless replicated <b>DB (Database)</b> with <b>N (total replicas)</b> storing copies of each key, waiting for every single node makes one slow machine stall the whole request. Instead, you choose a <b>W (write quorum)</b> — minimum nodes that must confirm a write — and an <b>R (read quorum)</b> — minimum nodes queried on a read. Whenever <code>W + R &gt; N</code> (for example, <code>2 + 2 &gt; 3</code>), the write set and read set are guaranteed to share at least one up-to-date replica.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why teams love this knob</small>You do not need a single leader bottleneck, and one crashed or slow replica never blocks traffic — you simply tune <code>W</code> and <code>R</code> to match your workload.</div>"
+          },
+          {
+            "label": "2 · Sloppy & Repair",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Heal drift · Survive outages</span><div class=\"rp-flow\"><code>Replica lags or drops offline</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Repair in background or hand off hints</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Leaving a <b>parcel with a friendly neighbor</b> when your roommate is away (<i>sloppy quorum + hinted handoff</i>), and <b>syncing notebooks</b> the moment they get back home (<i>read repair &amp; anti-entropy</i>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why voting alone is not enough</small>Because a <code>W=2</code> write succeeds without waiting for the third replica, lagging nodes inevitably fall behind. Production clusters pair quorum voting with two safety nets: <b>repair loops</b> (<i>read repair</i> on live reads plus background <i>anti-entropy</i>) to bring stale copies up to date, and <b>sloppy quorum with hinted handoff</b> to keep accepting writes even when multiple home replicas are unreachable.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Sloppy quorum keeps writes available during an outage, but temporarily breaks the <code>W + R &gt; N</code> freshness guarantee until the hints return home.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to see how quorum overlap (W + R > N) and repair / sloppy handoff work together."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Voting Math",
+      "tag": "TECHNIQUE",
+      "title": "Quorum voting math: how N, W, and R decide freshness vs speed",
+      "scene": {
+        "kind": "quorum-voting",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Quorum voting mechanics",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">3 numbers · N, W, and R</span><div class=\"rp-flow\"><code>N replicas · W write votes · R read votes</code><span aria-hidden=\"true\">→</span><code>Coordinator merges highest version</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>3-officer student club</b> where you do not need all 3 officers in the room to pass a rule — as long as a <b>majority vote (2 of 3)</b> signs the ledger, the decision is official!</div><div class=\"rp-card\" data-kind=\"what\"><small>Plain-English definition of N, W, and R</small>In Dynamo-style leaderless databases, every key is copied to <b>N (total replicas)</b> (commonly <code>N=3</code> or <code>N=5</code>). Any node can act as the <b>coordinator</b> for a client request:<br/>• <b>N (total replicas)</b>: how many database nodes store a copy of the key.<br/>• <b>W (write quorum)</b>: how many replicas must confirm a write before returning success.<br/>• <b>R (read quorum)</b>: how many replicas must answer a read before returning the newest version.</div><div class=\"rp-card\" data-kind=\"good\"><small>Key insight</small>Every value carries a version number or timestamp (such as <code>v1</code>, <code>v2</code>) so the coordinator knows which replica holds the freshest write.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">No single leader · Tunable per query</span><div class=\"rp-flow\"><code>Leader fails in primary DB → pause</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Leaderless quorum → zero failover stall</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running a kitchen with <b>3 co-chefs instead of 1 head chef</b>: if one co-chef steps out, the other two keep taking orders without waiting for a new boss to be elected!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why leaderless quorums exist & where we use them</small>Single-leader databases stall writes whenever the primary crashes and a failover election runs. Leaderless quorum systems eliminate the single write bottleneck and let engineers tune consistency per <b>API (Application Programming Interface)</b> call. You will see quorum math powering <b>Apache Cassandra</b>, <b>ScyllaDB</b>, <b>Amazon DynamoDB</b>, and <b>Riak KV</b> for globally distributed profiles, carts, messaging, and telemetry.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Quorum tuning is the bridge between abstract CAP (Consistency, Availability, Partition Tolerance) theory and the exact knobs you configure in a production <b>DB (Database)</b>.</div>"
+          },
+          {
+            "label": "3 · Write (W=2)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Parallel fan-out · Fast 2-of-3 ack</span><div class=\"rp-flow\"><code>Write v2 ($80) to R1, R2, R3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">R1 + R2 ack (~12 ms) → Success!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Texting <b>3 friends the new dinner spot</b> and walking out the door the second <b>2 of them reply “got it”</b> — you do not wait for the friend whose phone is on silent!</div><div class=\"rp-card\" data-kind=\"what\"><small>Step-by-step write with N=3, W=2</small>A client updates <code>balance = $80</code> (tagged <code>v2</code>). The coordinator sends the write to all <code>N=3</code> replicas (<code>R1</code>, <code>R2</code>, <code>R3</code>) in parallel. <code>R1</code> and <code>R2</code> persist <code>v2</code> and acknowledge within ~<b>12 ms (milliseconds)</b>. Since <code>W=2</code> confirmations arrived, the coordinator immediately replies <code>OK</code> — even while <code>R3</code> is slow or unreachable and still holds <code>v1 ($100)</code>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Fault tolerance win</small>Because you only waited for 2 of 3 replicas, a single dead or garbage-collecting node never slows down or fails the write.</div>"
+          },
+          {
+            "label": "4 · Read (R=2)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Ask 2 replicas · Pick newest version</span><div class=\"rp-flow\"><code>Read R2 (v2=$80) + R3 (v1=$100)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Compare versions → Return v2 ($80)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking <b>2 classmates for tonight's math homework page</b>: one shows Monday's sheet (<code>v1</code>) and the other shows Tuesday's updated sheet (<code>v2</code>) — you immediately trust the newer date!</div><div class=\"rp-card\" data-kind=\"what\"><small>Step-by-step read with N=3, R=2</small>The coordinator sends parallel read requests to <code>R=2</code> replicas — suppose it hits <code>R2</code> (which has <code>v2 = $80</code>) and lagging <code>R3</code> (which still has <code>v1 = $100</code>). Instead of guessing, the coordinator compares their version numbers, picks the higher version <code>v2 ($80)</code>, and returns it to the client in ~<b>12 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus side effect</small>Seeing <code>R3</code> return stale <code>v1</code> gives the coordinator a free chance to trigger <b>read repair</b> in the background (covered in Step 3).</div>"
+          },
+          {
+            "label": "5 · Strong (W+R>N)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Guaranteed overlap · Pigeonhole rule</span><div class=\"rp-flow\"><code>W=2 + R=2 = 4 &gt; N=3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">At least 1 replica has v2</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting <b>2 blue stickers</b> (writes) and <b>2 green stickers</b> (reads) onto <b>3 lockers</b>: no matter which lockers you pick, at least <b>1 locker MUST hold both colors</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why W + R &gt; N guarantees fresh overlap</small>By the pigeonhole principle, whenever <code>W + R &gt; N</code>, the subset of <code>W</code> replicas that accepted the latest write and the subset of <code>R</code> replicas queried on the next read <b>must intersect on at least 1 replica</b>. With <code>N=3, W=2, R=2</code>, you get <code>2 + 2 = 4 &gt; 3</code>: fresh reads on every normal query while still tolerating <b>1 full node failure</b> for both reads and writes.</div><div class=\"rp-card\" data-kind=\"good\"><small>Tolerance formula</small>A cluster tolerates <code>N - W</code> failed nodes on writes and <code>N - R</code> failed nodes on reads. For <code>N=5, W=3, R=3</code>, you survive <b>2 simultaneous node failures</b>.</div>"
+          },
+          {
+            "label": "6 · Stale (W+R<=N)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">No overlap · Eventual consistency</span><div class=\"rp-flow\"><code>W=1 + R=1 = 2 &lt;= N=3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Write R1 (v2) · Read R3 (stale v1)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Telling <b>only Roommate A</b> you moved the keys to the hallway, then asking <b>only Roommate C</b> where the keys are — C confidently gives you yesterday's location!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens when W + R &lt;= N</small>If you set <code>W=1, R=1</code> on <code>N=3</code> (<code>1 + 1 = 2 &lt;= 3</code>), the write set and read set can be completely disjoint. A write hits <code>R1</code> (<code>v2</code>) and returns in ~<b>5 ms (milliseconds)</b>, while a read moments later hits <code>R3</code> and receives stale <code>v1</code> until asynchronous replication catches up.</div><div class=\"rp-card\" data-kind=\"why\"><small>When teams choose this on purpose</small>You get ultra-low latency (~<b>5 ms</b>) and survive 2 downed nodes — ideal for view counters, social feeds, or sensor streams where brief staleness is harmless.</div>"
+          },
+          {
+            "label": "7 · Edge Cases",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">W+R&gt;N ≠ strict linearizability!</span><div class=\"rp-flow\"><code>W=2, R=2, N=3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">4 subtle ways stale reads still slip through</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having <b>2 of 3 referees agree on a score</b> — yet still getting a mix-up if two goals happen in the same split second, one referee's stopwatch runs fast, or a referee writes down a goal before the whistle cancels it!</div><div class=\"rp-card\" data-kind=\"what\"><small>4 classic edge cases even when W + R &gt; N</small>Even with <code>W + R &gt; N</code>, leaderless quorums do <i>not</i> guarantee strict linearizability:<br/>• <b>Sloppy quorum</b>: writes land on fallback nodes outside the home set, breaking overlap.<br/>• <b>Concurrent writes + LWW (Last-Write-Wins)</b>: two simultaneous writes rely on server wall clocks that can drift, silently dropping one update (use version vectors or a <b>CRDT (Conflict-free Replicated Data Type)</b> when you cannot lose writes).<br/>• <b>Partial failed write</b>: a write succeeds on 1 replica then fails <code>W=2</code>; it is <i>not</i> rolled back, so later reads can still see that “failed” value.<br/>• <b>Read during in-flight write or node disk loss</b>: a read can see the new value before all <code>W</code> acks finish, or a rebooted node with a wiped disk drops the count below <code>W</code>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview gold</small>Calling out these edge cases shows you understand why true linearizability needs consensus (like Raft or Paxos) — not just <code>W + R &gt; N</code>.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Quorum Voting Math Lifecycle",
+        "subtitle": "How N (total replicas), W (write quorum), and R (read quorum) govern parallel writes, versioned reads, overlap, and edge cases.",
+        "chain": [
+          "Set N, W, R",
+          "Fan out write (W)",
+          "Fan out read (R)",
+          "Check W+R>N",
+          "Guard edge cases"
+        ],
+        "items": [
+          {
+            "badge": "Setup",
+            "label": "Choose N, W, and R",
+            "detail": "Pick N (total replicas), W (write quorum), and R (read quorum) per table or per query.",
+            "tone": "info"
+          },
+          {
+            "badge": "Write",
+            "label": "Wait for W confirmations",
+            "detail": "Coordinator writes to all N replicas in parallel and returns OK as soon as W acknowledge.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Read",
+            "label": "Query R replicas & compare versions",
+            "detail": "Coordinator reads R replicas in parallel and returns the value with the newest version.",
+            "tone": "info"
+          },
+          {
+            "badge": "Overlap",
+            "label": "W + R > N guarantees fresh intersection",
+            "detail": "At least one queried replica saw the latest write; W + R <= N trades freshness for lower latency.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Caveats",
+            "label": "Watch concurrent writes & partial failures",
+            "detail": "Sloppy quorums, LWW (Last-Write-Wins) clock skew, and non-rolled-back partial writes break strict linearizability.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→7 to master N/W/R voting math, write and read flows, overlap guarantees, and the 4 hidden edge cases."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Repairs",
+      "tag": "TECHNIQUE",
+      "title": "Keeping replicas in sync: read repair, anti-entropy, and hinted handoff",
+      "scene": {
+        "kind": "quorum-repair",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Replica repair & sloppy quorum",
+        "moments": [
+          {
+            "label": "1 · Why Repair",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Entropy always creeps in</span><div class=\"rp-flow\"><code>Node reboots or drops packets</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Replica stays stuck on stale v1</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Three <b>printed copies of a team playbook</b> where one binder was locked in a car during Tuesday's practice — unless someone actively photocopies the new page into it, that binder stays outdated forever!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why leaderless clusters need active repair</small>Because a <code>W=2</code> write succeeds without waiting for <code>R3</code>, any brief network blip, garbage-collection pause, or server restart leaves <code>R3</code> missing updates. Over time, if another replica also drops a write, your cluster accumulates silent drift (<b>entropy</b>) until even a quorum read risks returning old data.</div><div class=\"rp-card\" data-kind=\"why\"><small>Two complementary fixes</small>Dynamo-style databases combine <b>read repair</b> (instant healing for hot keys) with <b>anti-entropy</b> (background sweeps for cold keys).</div>"
+          },
+          {
+            "label": "2 · Read Repair",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Hot keys · Piggybacks on reads</span><div class=\"rp-flow\"><code>Read sees R2=v2, R3=v1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Return v2 · Async write v2 → R3</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Spotting that your <b>friend's calendar still shows the old 2 PM meeting</b> while confirming the 3 PM time with them — you immediately forward the updated invite right then and there!</div><div class=\"rp-card\" data-kind=\"what\"><small>How read repair heals lagging replicas</small>During a normal <code>R=2</code> read, the coordinator notices <code>R2</code> returned <code>v2</code> while <code>R3</code> returned stale <code>v1</code>. It immediately returns <code>v2</code> to the client and fires an asynchronous background write of <code>v2</code> to <code>R3</code>. On the very next read, <code>R3</code> is completely up to date.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Limitation to know</small>Read repair only fixes keys that users <i>actually read</i>. Cold data written once and untouched for months stays stale unless anti-entropy runs.</div>"
+          },
+          {
+            "label": "3 · Anti-Entropy",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Cold keys · Merkle tree sync</span><div class=\"rp-flow\"><code>Compare root hashes (~1 RTT)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Drill down → Sync only differing keys</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Comparing <b>two 1,000-page encyclopedias</b> by checking the <b>fingerprint of each volume and chapter</b> first — if Volumes 1–9 match, you skip them and only copy the single paragraph that changed in Volume 10!</div><div class=\"rp-card\" data-kind=\"what\"><small>Background anti-entropy with Merkle trees</small>A background process periodically compares replicas using a <b>Merkle tree</b> (a binary hash tree where each leaf hashes a key range and each parent hashes its children). Replicas exchange just the top root hash in 1 <b>RTT (Round-Trip Time)</b>: if the roots match, the datasets are identical; if not, they walk down only the mismatched branches and stream the missing keys.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Repairs millions of rarely-read cold keys using tiny network bandwidth instead of scanning and copying terabytes across the cluster.</div>"
+          },
+          {
+            "label": "4 · Sloppy Quorum",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">High write availability · Fallback nodes</span><div class=\"rp-flow\"><code>Home nodes R2 &amp; R3 down</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Write to temp node R4 instead of HTTP 503</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your <b>apartment building lobby is locked</b> during a storm, so the courier leaves your package with the <b>friendly reception desk next door</b> instead of driving away with your order!</div><div class=\"rp-card\" data-kind=\"what\"><small>How sloppy quorum keeps writes alive</small>With a <b>strict quorum</b> (<code>N=3, W=2</code>), if 2 home replicas go down during a partition, writes fail with <b>HTTP (Hypertext Transfer Protocol)</b> <code>503 (Service Unavailable)</code>. A <b>sloppy quorum</b> relaxes that rule: the coordinator accepts the write on healthy fallback nodes outside the key's home set (like <code>R4</code>) so the write still collects <code>W=2</code> acks and succeeds.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The catch</small>Because the write lives on <code>R4</code> instead of home nodes <code>R2</code> or <code>R3</code>, a reader querying home nodes with <code>R=2</code> will <b>not see the new write</b> until the partition heals — sloppy quorum increases write availability at the cost of temporary staleness.</div>"
+          },
+          {
+            "label": "5 · Hinted Handoff",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Temporary storage · Auto-return home</span><div class=\"rp-flow\"><code>R4 stores v2 + hint (for R3)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">R3 recovers → R4 replays v2 &amp; deletes hint</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your neighbor slapping a <b>bright yellow sticky note (“For Apt 3B”)</b> on your parcel and walking it over to your door the moment your lights turn back on!</div><div class=\"rp-card\" data-kind=\"what\"><small>How hinted handoff completes sloppy quorum</small>When fallback node <code>R4</code> accepts a sloppy-quorum write meant for offline home node <code>R3</code>, it stores the payload alongside a <b>hint</b> (metadata naming <code>R3</code> as the true owner). <code>R4</code> watches cluster health via gossip; the moment <code>R3</code> comes back online, <code>R4</code> streams the hinted writes to <code>R3</code> and deletes its local copy.</div><div class=\"rp-card\" data-kind=\"good\"><small>Fast recovery</small>Short blips (a 2-minute deploy or reboot) heal automatically within seconds without waiting for a heavy full anti-entropy scan.</div>"
+          },
+          {
+            "label": "6 · Failures",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">When repair itself breaks</span><div class=\"rp-flow\"><code>R4 crashes or 3-hour hint window expires</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Hints lost → Run anti-entropy repair</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Going on a <b>two-week vacation</b> while your neighbor holds your mail — if their hallway fills up and they stop accepting boxes (or move out), you need a <b>full post-office inventory check</b> when you return!</div><div class=\"rp-card\" data-kind=\"what\"><small>Failure modes of hinted handoff & repair</small>Hinted handoff is best-effort, not magic:<br/>• <b>Hint window cap</b>: databases cap how long they store hints (e.g., Cassandra defaults to <b>3 hours</b>) so a dead node does not fill every neighbor's disk.<br/>• <b>Fallback node crash</b>: if <code>R4</code> dies permanently before handing off, those hints vanish.<br/>• <b>Long outage</b>: if <code>R3</code> is dead for days, you must run full <b>anti-entropy (Merkle tree) repair</b> — or bootstrap a fresh replacement node — before trusting quorum reads again.</div><div class=\"rp-card\" data-kind=\"why\"><small>Production best practice</small>Always schedule periodic anti-entropy repairs (such as Cassandra <code>nodetool repair</code>) before tombstones (delete markers) expire, or deleted rows can resurrect as “zombies”!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Replica Repair & Hinted Handoff Flow",
+        "subtitle": "How leaderless clusters stay available during outages and heal stale replicas across hot and cold keys.",
+        "chain": [
+          "Replica drifts",
+          "Read repair (hot)",
+          "Anti-entropy (cold)",
+          "Sloppy quorum",
+          "Hinted handoff"
+        ],
+        "items": [
+          {
+            "badge": "Drift",
+            "label": "Missed writes create stale replicas",
+            "detail": "Brief network drops or reboots leave a lagging replica holding an older version.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Hot keys",
+            "label": "Read repair heals on the fly",
+            "detail": "Coordinator spots a stale reply during a read and pushes the newer version asynchronously.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Cold keys",
+            "label": "Anti-entropy compares Merkle trees",
+            "detail": "Background hash-tree checks find and stream only the missing key ranges in minimal RTT (Round-Trip Time).",
+            "tone": "info"
+          },
+          {
+            "badge": "Outage",
+            "label": "Sloppy quorum + hinted handoff",
+            "detail": "Fallback nodes accept writes with a target hint and replay them once the home node recovers.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to see how read repair, Merkle-tree anti-entropy, sloppy quorums, and hinted handoff keep clusters healthy."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Real Configs",
+      "tag": "TECHNIQUE",
+      "title": "Real-world N/W/R presets and how production databases expose them",
+      "scene": {
+        "kind": "quorum-configs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Quorum configurations",
+        "moments": [
+          {
+            "label": "1/4 · Balanced (N=3,W=2,R=2)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Default sweet spot · Strong overlap</span><div class=\"rp-flow\"><code>N=3, W=2, R=2 (2+2 &gt; 3)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Survives 1 node down · ~12 ms local</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>3-person approval committee where any 2 signatures</b> can approve or verify an expense — fast, safe, and still works smoothly when 1 member is on vacation!</div><div class=\"rp-card\" data-kind=\"what\"><small>Balanced majority quorum (N=3, W=2, R=2)</small>This is the industry default for general-purpose workloads. Because <code>2 + 2 = 4 &gt; 3</code>, reads overlap with the latest write, while both reads and writes survive <b>1 downed node</b> and ignore <b>1 slow straggler</b> (keeping <code>p99</code> (99th percentile) tail latency around ~<b>12 ms (milliseconds)</b> inside a single region, or ~<b>120 ms</b> cross-region).</div><div class=\"rp-card\" data-kind=\"good\"><small>Best fit</small>User profiles, order status, account balances, and most SaaS (Software as a Service) APIs that need both freshness and high uptime.</div>"
+          },
+          {
+            "label": "2/4 · Fast Reads (W=3,R=1)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Read-heavy · Ultra-fast ~5 ms reads</span><div class=\"rp-flow\"><code>N=3, W=3, R=1 (3+1 &gt; 3)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Instant local read · 1 down node blocks writes!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating <b>all 3 café chalkboards every morning</b> so every customer can glance at just <b>1 board</b> instantly — but if even 1 chalkboard falls off the wall, you cannot publish a menu change!</div><div class=\"rp-card\" data-kind=\"what\"><small>Write-all, read-one (N=3, W=3, R=1)</small>Because <code>3 + 1 = 4 &gt; 3</code>, every single replica holds the latest value, so a read hits just <b>1 local node</b> in ~<b>5 ms (milliseconds)</b> with zero version merging and survives up to <b>2 downed nodes</b> on reads. The trade-off: writes must wait for the <i>slowest</i> of all 3 replicas (hurting tail latency) and <b>fail immediately if even 1 node is unreachable</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>In production, teams often soften this to <code>W=2, R=1</code> when brief staleness is okay so a single server reboot never breaks admin writes.</div>"
+          },
+          {
+            "label": "3/4 · Fast Writes (W=1,R=3)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Write-heavy · Ultra-fast ~5 ms writes</span><div class=\"rp-flow\"><code>N=3, W=1, R=3 (1+3 &gt; 3)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Blazing ingest · 1 down node blocks reads!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tossing receipts into <b>whichever of 3 cash drawers is closest</b> so checkout lines fly, then checking <b>all 3 drawers</b> at closing time to tally the exact total!</div><div class=\"rp-card\" data-kind=\"what\"><small>Write-one, read-all (N=3, W=1, R=3)</small>Writes return in ~<b>5 ms (milliseconds)</b> after just <b>1 replica</b> acknowledges, tolerating up to <b>2 downed nodes</b> during traffic spikes. To still satisfy <code>W + R &gt; N</code>, reads must query <b>all 3 replicas</b> — meaning reads wait for the slowest node and fail if any single replica is offline.</div><div class=\"rp-card\" data-kind=\"why\"><small>Real-world usage</small>Great for high-volume write ingestion where reads are rare batch audits; for live dashboards, teams often relax reads to <code>R=1</code> or <code>R=2</code> and accept eventual consistency.</div>"
+          },
+          {
+            "label": "4/4 · Real DBs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Production DB quorum knobs</span><div class=\"rp-flow\"><code>Cassandra / DynamoDB / Riak / MongoDB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Same math · Different API names</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Four <b>cameras from different brands</b> — one calls it “Sports Mode,” another calls it “1/1000s Shutter,” yet every single dial adjusts the exact same speed-vs-sharpness physics!</div><div class=\"rp-card\" data-kind=\"what\"><small>How real databases configure quorums</small>• <b>Apache Cassandra &amp; ScyllaDB</b>: choose consistency per query — <code>ONE</code>, <code>QUORUM</code>, <code>LOCAL_QUORUM</code> (majority inside the local datacenter to avoid cross-region <b>RTT (Round-Trip Time)</b>), or <code>ALL</code>.<br/>• <b>Amazon DynamoDB</b>: stores <code>N=3</code> copies across availability zones; writes replicate to a majority, while reads toggle between <code>ConsistentRead=true</code> (strong) and <code>ConsistentRead=false</code> (fast ~<b>5 ms</b> eventual).<br/>• <b>Riak KV</b>: classic Dynamo <code>N, W, R</code> knobs plus sloppy quorum, hinted handoff, and dotted version vectors.<br/>• <b>MongoDB</b>: single-primary replica sets using <code>w: &quot;majority&quot;</code> and <code>readConcern: &quot;majority&quot;</code> so committed writes survive primary failover.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview standout</small>Mentioning Cassandra <code>LOCAL_QUORUM</code> for multi-region latency control immediately signals production experience.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Choosing Your Quorum Preset",
+        "subtitle": "Match N, W, and R to your read/write ratio, latency budget, and fault-tolerance requirements.",
+        "chain": [
+          "Balanced (2,2)",
+          "Fast Reads (3,1)",
+          "Fast Writes (1,3)",
+          "Map to Real DB"
+        ],
+        "items": [
+          {
+            "badge": "Balanced",
+            "label": "N=3, W=2, R=2",
+            "detail": "Strong overlap, survives 1 node failure for both reads and writes, ~12 ms local latency.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Read-Heavy",
+            "label": "N=3, W=3, R=1",
+            "detail": "Ultra-fast ~5 ms local reads, but any 1 failed node blocks writes.",
+            "tone": "info"
+          },
+          {
+            "badge": "Write-Heavy",
+            "label": "N=3, W=1, R=3",
+            "detail": "Ultra-fast ~5 ms writes, but reads wait on all 3 nodes and fail if 1 is down.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Real DBs",
+            "label": "Tune per query in production",
+            "detail": "Use Cassandra LOCAL_QUORUM, DynamoDB ConsistentRead, Riak N/W/R, or MongoDB majority.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Compare the 3 classic N=3 quorum presets and see how Cassandra, DynamoDB, Riak KV, and MongoDB expose them."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Pick the right quorum configuration for 4 real-world scenarios",
+      "scene": {
+        "kind": "quorum-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick quorum by workload",
+        "moments": [
+          {
+            "label": "Bank Balance",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: Strict N=3, W=2, R=2 (no sloppy)</span><div class=\"rp-flow\"><code>Debit $500 → Strict quorum</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fresh balance · Never trust fallback hints</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Requiring <b>2 bank tellers inside the vault</b> to verify your balance before handing out cash — you would never let a neighbor next door approve a withdrawal on a sticky note!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why strict majority quorum (or consensus) wins</small>Reading a stale bank balance can trigger overdrafts or double-spending. Use strict <code>N=3, W=2, R=2</code> (<code>W + R &gt; N</code>) with <b>sloppy quorum disabled</b> so isolated nodes fail safely with <b>HTTP (Hypertext Transfer Protocol)</b> <code>503 (Service Unavailable)</code> rather than serving stale balances — and pair with conditional transactions or Raft consensus for atomic transfers.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why W=1 or sloppy quorum fails here</small>A single-node write or fallback hint breaks overlap, letting a customer see yesterday's balance milliseconds after a withdrawal.</div>"
+          },
+          {
+            "label": "Product Catalog",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: Fast Reads (R=1 · W=3 or W=2)</span><div class=\"rp-flow\"><code>99% shopper reads (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Single local replica · Rare admin updates</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Printing <b>hundreds of store menus</b> once a morning so every diner reads instantly in 1 glance without calling the kitchen to double-check every line!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why R=1 wins for read-heavy catalogs</small>E-commerce browse pages are ~99% reads where every extra millisecond hurts conversion. Set <code>R=1</code> for ~<b>5 ms (milliseconds)</b> single-replica reads: pair with <code>W=3</code> if admin edits are rare and must appear everywhere immediately, or <code>W=2, R=1</code> if catalog updates must still succeed during a node outage (accepting 1–2 seconds of eventual consistency while read repair catches up).</div><div class=\"rp-card\" data-kind=\"good\"><small>Pro hybrid tip</small>Keep catalog browsing at <code>R=1</code> for speed, then verify final price and inventory with <code>W=2, R=2</code> at checkout.</div>"
+          },
+          {
+            "label": "Sensor Ingest",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Winner: Fast Writes (W=1 · R=3 or R=1)</span><div class=\"rp-flow\"><code>100k IoT pings/sec (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Ack on 1 node · Never drop telemetry</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Weather stations <b>scribbling temperatures onto the nearest clipboard</b> every second so zero readings are lost, while scientists gather all clipboards at midnight to plot the chart!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why W=1 wins for high-volume telemetry</small><b>IoT (Internet of Things)</b> sensors, clickstreams, and log collectors fire huge write bursts where blocking on multiple replicas causes backpressure and dropped events. Setting <code>W=1</code> commits in ~<b>5 ms (milliseconds)</b> and survives 2 downed nodes; use <code>R=3</code> if rare compliance audits need every copy, or <code>R=1</code>/<code>R=2</code> for fast streaming dashboards.</div><div class=\"rp-card\" data-kind=\"why\"><small>Trade-off accepted</small>If the 1 replica that acked a ping immediately burns its disk before async replication finishes, losing 1 sensor reading out of millions is far cheaper than stalling the whole pipeline.</div>"
+          },
+          {
+            "label": "Node Outage",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">1 down → W=2,R=2 · 2 down → Sloppy</span><div class=\"rp-flow\"><code>1 replica dies → Zero impact</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">2 replicas die → Fail (strict) vs Hints (sloppy)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A store with a <b>backup generator when 1 power line snaps</b> (<code>W=2, R=2</code> keeps running seamlessly), plus a <b>paper receipt book if 2 lines snap</b> (sloppy quorum keeps sales alive until power returns)!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to survive 1-node vs 2-node outages</small>With <code>N=3, W=2, R=2</code>, losing <b>1 replica</b> causes zero downtime and preserves <code>W + R &gt; N</code> freshness. If <b>2 home replicas</b> fail simultaneously, your <b>SLA (Service Level Agreement)</b> decides the rule: keep <b>strict quorum</b> (return <code>HTTP 503</code>) for money or inventory, or enable <b>sloppy quorum + hinted handoff</b> for shopping carts so users keep checking out while fallback nodes hold the writes.</div><div class=\"rp-card\" data-kind=\"good\"><small>Recovery checklist</small>Once the downed nodes return, hinted handoff replays short outages automatically; if a node stayed down past the hint window, trigger anti-entropy Merkle-tree repair.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each scenario to match N/W/R and strict vs sloppy quorums to real latency, freshness, and outage goals."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Quorum Reads & Writes cleanly in a system design interview",
+      "scene": {
+        "kind": "quorum-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second pitch</span><div class=\"rp-flow\"><code>W + R &gt; N overlap</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Read repair + Merkle trees + Sloppy handoff</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>3-copy ledger with a majority-vote rule</b> (<code>W + R &gt; N</code>), <b>automatic notebook syncing</b> (read repair &amp; anti-entropy), and a <b>neighbor drop-off plan</b> when two roommates are away (sloppy quorum)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“In leaderless distributed databases like Cassandra or DynamoDB, every key is copied to <b>N (total replicas)</b>. By choosing a <b>W (write quorum)</b> and <b>R (read quorum)</b> such that <code>W + R &gt; N</code> — typically <code>N=3, W=2, R=2</code> — every read overlaps with at least one replica holding the latest version while still tolerating a node outage. To heal lagging nodes, we pair <b>read repair</b> for hot keys with <b>Merkle-tree anti-entropy</b> for cold keys, and optionally enable <b>sloppy quorum with hinted handoff</b> when write availability matters more than strict freshness.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Hits voting math, fault tolerance, background repair, and availability trade-offs in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · W+R>N?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Classic trap · Not linearizable!</span><div class=\"rp-flow\"><code>Does W + R &gt; N = strict consistency?</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">No — 4 subtle edge cases break it</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two of three <b>umpires agreeing on a score</b> — still vulnerable if two plays happen at the exact same millisecond or one umpire's clock is running 2 seconds fast!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“No — <code>W + R &gt; N</code> guarantees replica overlap in the steady state, not strict linearizability. Stale or lost data can still happen due to: (1) <b>sloppy quorum</b> writing to fallback nodes outside the home set, (2) concurrent writes resolved by clock-based <b>LWW (Last-Write-Wins)</b> silently dropping an edit instead of merging with a <b>CRDT (Conflict-free Replicated Data Type)</b>, (3) a write that succeeds on 1 node before failing <code>W=2</code> without rolling back, and (4) a read catching an in-flight write or a node rebooting with a wiped disk.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Immediately separates engineers who memorized a formula from senior engineers who understand distributed failure modes.</div>"
+          },
+          {
+            "label": "Q2 · Sloppy Risk",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Availability vs freshness trade-off</span><div class=\"rp-flow\"><code>Sloppy quorum + hinted handoff</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Writes stay 200 OK · Reads can go stale</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Leaving a <b>parcel with your next-door neighbor</b> so delivery never fails — but when your roommate checks your own doorstep, they think nothing arrived yet!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Sloppy quorum and hinted handoff boost write availability during outages by storing writes on healthy fallback nodes until home nodes recover. The risk is twofold: first, it breaks <code>W + R &gt; N</code> overlap because readers query the home replicas and miss writes sitting on fallback nodes; second, hints are best-effort — if a fallback node crashes or the outage outlasts the hint window (like 3 hours), writes can be lost until a full anti-entropy repair runs. I use it for shopping carts, never for bank ledgers.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Strong follow-up</small>State explicitly which endpoints disable sloppy quorum (payments, locks) and which allow it (carts, telemetry).</div>"
+          },
+          {
+            "label": "Q3 · Repair Types",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Hot keys vs cold keys</span><div class=\"rp-flow\"><code>Read repair (on-demand)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Anti-entropy Merkle trees (background)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Wiping spills as you walk past them</b> (read repair) plus doing a <b>weekly deep-clean of every closet you rarely open</b> (anti-entropy) — you need both to keep a house clean!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Read repair is cheap and fast because it piggybacks on live reads: when the coordinator spots a stale replica, it asynchronously pushes the newer version. However, read repair never touches cold keys that nobody queries. Anti-entropy fills that gap by running in the background with <b>Merkle trees</b> — comparing root hashes in a few <b>RTT (Round-Trip Time)</b> hops to pinpoint and stream only the missing key ranges without scanning the whole disk.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus point</small>Mention running scheduled anti-entropy before tombstone expiration so deleted keys do not reappear on lagging nodes.</div>"
+          },
+          {
+            "label": "Q4 · Tail Latency",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Taming p99 latency spikes</span><div class=\"rp-flow\"><code>W=3 waits for slowest of 3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">W=2,R=2 + LOCAL_QUORUM ignores stragglers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Waiting for <b>2 of 3 runners to cross the finish line</b> instead of waiting for the one runner who stopped to tie their shoe — your race finishes way faster!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A quorum operation finishes only when the k-th fastest replica responds. Setting <code>W=3</code> or <code>R=3</code> forces every request to wait for the slowest node, amplifying <code>p99</code> tail latency whenever one server hits garbage collection or packet loss. To tame tail latency while keeping overlap, I use <code>N=3, W=2, R=2</code> so 1 slow straggler is ignored, pick <code>LOCAL_QUORUM</code> to keep <b>RTT (Round-Trip Time)</b> inside one region (~<b>12 ms (milliseconds)</b> instead of ~<b>120 ms</b> cross-region), and enable speculative retries (hedged reads) when a replica stalls.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Why interviewers love this</small>Connects quorum math directly to real <b>SLA (Service Level Agreement)</b> tail-latency engineering.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-ups on W+R>N edge cases, sloppy risk, repairs, and tail latency."
+      ],
+      "learned": 5
+    }
+  ]
+}

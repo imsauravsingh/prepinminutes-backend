@@ -1,0 +1,1092 @@
+{
+  "slug": "api-gateway-reverse-proxy",
+  "title": "Proxies & API Gateway",
+  "subtitle": "Forward proxy, reverse proxy, load balancer, API gateway, and BFF — where each sits, how requests flow, and what breaks.",
+  "level": "Intermediate",
+  "minutes": 10,
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Clients",
+      "sub": "web + mobile",
+      "shape": "crowd",
+      "color": "client",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "gw",
+      "label": "Gateway 1",
+      "sub": "primary",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "server",
+      "u": 7,
+      "v": 2,
+      "size": 1
+    },
+    {
+      "id": "gw2",
+      "label": "Gateway 2",
+      "sub": "replica",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "server",
+      "u": 7,
+      "v": 8,
+      "size": 1
+    },
+    {
+      "id": "users",
+      "label": "Users svc",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": -2,
+      "size": 1
+    },
+    {
+      "id": "orders",
+      "label": "Orders svc",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "pay",
+      "label": "Payment svc",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": 10,
+      "size": 1
+    }
+  ],
+  "links": [
+    {
+      "a": "client",
+      "b": "gw"
+    },
+    {
+      "a": "client",
+      "b": "gw2"
+    },
+    {
+      "a": "client",
+      "b": "users",
+      "branch": true
+    },
+    {
+      "a": "client",
+      "b": "orders"
+    },
+    {
+      "a": "client",
+      "b": "pay",
+      "branch": true
+    },
+    {
+      "a": "gw",
+      "b": "users",
+      "via": [
+        [
+          7,
+          -2
+        ]
+      ]
+    },
+    {
+      "a": "gw",
+      "b": "orders"
+    },
+    {
+      "a": "gw",
+      "b": "pay",
+      "via": [
+        [
+          7,
+          10
+        ]
+      ]
+    },
+    {
+      "a": "gw2",
+      "b": "users",
+      "via": [
+        [
+          10.5,
+          -2
+        ]
+      ]
+    },
+    {
+      "a": "gw2",
+      "b": "orders"
+    },
+    {
+      "a": "gw2",
+      "b": "pay",
+      "via": [
+        [
+          7,
+          10
+        ]
+      ]
+    }
+  ],
+  "config": {
+    "rules": "api-gateway",
+    "controls": [
+      {
+        "id": "replicas",
+        "kind": "choice",
+        "label": "Gateway replicas",
+        "help": "Run 1 copy (SPOF) or 2 active copies behind a load balancer.",
+        "options": [
+          {
+            "value": "1",
+            "label": "1 replica"
+          },
+          {
+            "value": "2",
+            "label": "2 replicas"
+          }
+        ]
+      },
+      {
+        "id": "work",
+        "kind": "choice",
+        "label": "Gateway work",
+        "help": "Keep it thin (routing + auth) or pile on heavy aggregation.",
+        "options": [
+          {
+            "value": "light",
+            "label": "Light routing"
+          },
+          {
+            "value": "heavy",
+            "label": "Heavy aggregation"
+          }
+        ]
+      },
+      {
+        "id": "kill",
+        "kind": "event",
+        "label": "Crash Gateway 1",
+        "help": "Take down the primary copy and watch traffic and success rate.",
+        "icon": "warn"
+      }
+    ]
+  },
+  "metricsSpec": [
+    {
+      "id": "addr",
+      "label": "Replicas up",
+      "icon": "server"
+    },
+    {
+      "id": "edge",
+      "label": "Added latency",
+      "icon": "timer"
+    },
+    {
+      "id": "risk",
+      "label": "Success rate",
+      "icon": "activity"
+    }
+  ],
+  "learn": [
+    "Say why one entry point beats clients calling every service",
+    "Tell forward proxy, reverse proxy, load balancer, gateway and BFF apart, and where they overlap",
+    "Walk a request through the gateway pipeline, including a 401 and a 504",
+    "Say what belongs in the gateway and what does not",
+    "State the costs: extra hop, single point of failure, bottleneck, logic creep, and the fix for each",
+    "Choose proxy only, gateway or gateway plus BFF for a scenario"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Five roles",
+      "tag": "PROBLEM",
+      "title": "Where each proxy role sits",
+      "scene": {
+        "kind": "gateway-roles",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Proxy & edge roles",
+        "moments": [
+          {
+            "label": "Forward proxy",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Client side · Outbound</span><div class=\"rp-flow\"><code>Your laptop</code><span aria-hidden=\"true\">→</span><code>Website sees proxy IP</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking a <b>friend</b> to buy a book for you online. The bookstore only sees your friend's name and address—never yours.</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>Sits on the <b>user's side</b> (before the open internet). Every website you visit sees the proxy's <b>IP address</b> (your computer's internet street address) instead of your real device.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why companies use it</small>Protects user privacy, blocks risky websites at school or work, and checks outgoing traffic before it leaves the office network.</div><div class=\"rp-card\" data-kind=\"good\"><small>Real examples</small>VPN apps, college/office Wi-Fi web filters, and corporate firewalls.</div>"
+          },
+          {
+            "label": "Reverse proxy",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Server side · Inbound</span><div class=\"rp-flow\"><code>Any user</code><span aria-hidden=\"true\">→</span><code>Front desk → hidden app server</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A building's <b>front reception desk</b>. Visitors talk to the desk in the lobby instead of walking straight into private office rooms.</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>Sits in front of <b>your servers</b>. It handles <b>HTTPS / TLS</b> (the browser padlock that scrambles data so hackers cannot read it on the wire), shrinks big files (compression), and saves repeat pages (caching).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Attackers never see your real server's private IP address, and your app server stays focused on running your code instead of doing security lock math.</div><div class=\"rp-card\" data-kind=\"good\"><small>Real examples</small>NGINX, HAProxy, Caddy, or Cloudflare sitting in front of a website.</div>"
+          },
+          {
+            "label": "Load balancer",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Pool spreader · Scaling</span><div class=\"rp-flow\"><code>1,000 shoppers</code><span aria-hidden=\"true\">→</span><code>Split across Server 1, 2, 3</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant host</b> who watches which tables and waiters are free and seats the next guest there so no single waiter gets overwhelmed.</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>Spreads incoming requests across <b>identical copies</b> of the same app (for example, 3 copies of the Orders server). Common rules: take turns (<i>round robin</i>) or pick the least busy one.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>It runs periodic <b>health checks</b> (tiny 'are you alive?' pings). If Server 2 crashes, new users are quietly sent to Servers 1 and 3—zero downtime.</div><div class=\"rp-card\" data-kind=\"bad\"><small>What it does NOT know</small>User login tokens, per-customer speed limits, or which API path belongs to which team.</div>"
+          },
+          {
+            "label": "API gateway",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Edge front door · Microservices</span><div class=\"rp-flow\"><code>api.shop.com</code><span aria-hidden=\"true\">→</span><code>Check ID → Route to right service</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>airport entrance</b>. Every traveler goes through one door where security checks your passport, checks bag limits, and points you to Gate A, B, or C.</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>A smart reverse proxy for apps split into <b>many small services</b> (Users, Orders, Payments). It handles <b>TLS</b> (HTTPS lock), reads the URL path to pick the right service, checks login <b>tokens</b> (digital ID cards), applies <b>rate limits</b> (speed caps), and logs every call in one place.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Fake or spammy requests get turned away right at the door—returning <b>401</b> (not logged in) or <b>429</b> (too many requests)—before your databases waste any energy.</div><div class=\"rp-card\" data-kind=\"good\"><small>Real examples</small>Kong, Envoy Gateway, AWS API Gateway. Keep business logic (like prices) out of it!</div>"
+          },
+          {
+            "label": "BFF (Backend for Frontend)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Per client team · Shaping</span><div class=\"rp-flow\"><code>Mobile app</code><span aria-hidden=\"true\">→</span><code>Small reply from Mobile BFF</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having <b>two concierges</b>: one gives fast, short directions to callers in a hurry (phones), and the other hands a full map and brochure to lobby guests (desktop web).</div><div class=\"rp-card\" data-kind=\"what\"><small>What it does</small>A small helper gateway built for <b>one screen type</b>—a <i>Mobile BFF</i> and a <i>Web BFF</i>—sitting behind the shared API gateway.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Phones have smaller screens and slower networks, so they get smaller JSON responses and ship updates weekly without waiting on the web team.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Trade-off to mention</small>You run one extra small service per client type, which adds slight maintenance—only add a BFF once client teams start slowing each other down.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Candidates mix up <b>forward proxy</b>, <b>reverse proxy</b>, <b>load balancer</b>, <b>API gateway</b>, and <b>BFF</b>. Click any 3D block or press <b>Next</b> to explore each role."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [
+        "client",
+        "users",
+        "orders",
+        "pay"
+      ],
+      "metrics": {},
+      "short": "Front door",
+      "tag": "TECHNIQUE",
+      "title": "One front door instead of three addresses",
+      "flows": [
+        {
+          "from": "client",
+          "to": "users",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4
+        },
+        {
+          "from": "client",
+          "to": "orders",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4
+        },
+        {
+          "from": "client",
+          "to": "pay",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4
+        }
+      ],
+      "badges": {
+        "client": {
+          "text": "3 addresses to know",
+          "tone": "bad"
+        },
+        "users": {
+          "text": "own TLS + auth",
+          "tone": "bad"
+        },
+        "pay": {
+          "text": "own TLS + auth",
+          "tone": "bad"
+        }
+      },
+      "text": [
+        "Compare direct calls, a single gateway front door, and two replicated gateways."
+      ],
+      "learned": 2,
+      "autoPlay": true,
+      "promoteFocus": true,
+      "sectionLabel": "Front door architecture",
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Full Front Door Journey",
+        "subtitle": "How apps evolve from calling every server directly to a fault-tolerant gateway pair.",
+        "items": [
+          {
+            "badge": "Direct calls",
+            "label": "Clients know every service address",
+            "detail": "Web and mobile apps talk separately to Users, Orders, and Payments. Each team repeats HTTPS locks, login checks, and spam limits.",
+            "tone": "bad"
+          },
+          {
+            "badge": "1 gateway",
+            "label": "One public front door (api.shop.com)",
+            "detail": "Apps call one address. The gateway handles HTTPS/TLS, login tokens, rate limits, and logs once—then routes traffic to the right service.",
+            "tone": "ok"
+          },
+          {
+            "badge": "The catch",
+            "label": "A single gateway is a single point of failure",
+            "detail": "If that one machine crashes or restarts, shoppers cannot reach ANY service—even while Users, Orders, and Payments are healthy.",
+            "tone": "warn"
+          },
+          {
+            "badge": "2+ replicas",
+            "label": "Two stateless copies for high availability",
+            "detail": "Running 2+ identical gateways in separate power zones means if Gateway 1 dies, traffic drains smoothly to Gateway 2 with no full outage.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "focus": [
+        {
+          "id": "direct",
+          "label": "1 · Direct calls",
+          "title": "Direct Calls (No Front Door)",
+          "html": true,
+          "view": {
+            "flows": [
+              {
+                "from": "client",
+                "to": "users",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "client",
+                "to": "orders",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "client",
+                "to": "pay",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              }
+            ],
+            "badges": {
+              "client": {
+                "text": "3 addresses to know",
+                "tone": "bad"
+              },
+              "users": {
+                "text": "own TLS + auth",
+                "tone": "bad"
+              },
+              "pay": {
+                "text": "own TLS + auth",
+                "tone": "bad"
+              }
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"bad\">Anti-pattern at scale</span><div class=\"rp-flow\"><code>Clients</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">3 separate service hosts</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>What happens</small>Your mobile app and website have to memorize <b>3 different addresses</b> (one each for Users, Orders, and Payments).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it hurts as you grow</small>Every single team has to copy-paste the same HTTPS lock (<b>TLS</b>), login checks (<b>auth</b>), and spam limits. Worse, moving one server breaks old mobile apps.</div><div class=\"rp-card\" data-kind=\"tip\"><small>When it is fine</small>Only for small learning projects or prototypes with 1–2 services.</div>"
+        },
+        {
+          "id": "gateway",
+          "label": "2 · Via the gateway",
+          "title": "One Gateway Front Door",
+          "html": true,
+          "view": {
+            "show": [
+              "client",
+              "gw",
+              "users",
+              "orders",
+              "pay"
+            ],
+            "flows": [
+              {
+                "from": "client",
+                "to": "gw",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4,
+                "label": "one address"
+              },
+              {
+                "from": "gw",
+                "to": "users",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "gw",
+                "to": "orders",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              },
+              {
+                "from": "gw",
+                "to": "pay",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4
+              }
+            ],
+            "badges": {
+              "gw": {
+                "text": "TLS, auth, limits once",
+                "tone": "good"
+              },
+              "orders": {
+                "text": "business logic only",
+                "tone": "good"
+              }
+            },
+            "state": {
+              "gw": "ok"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Recommended front door</span><div class=\"rp-flow\"><code>api.shop.com</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Users · Orders · Payments</code></div><div class=\"rp-card\" data-kind=\"good\"><small>What happens</small>Apps only call <b>one public address</b> (<code>api.shop.com</code>). The gateway checks security (HTTPS lock, login token, speed limit) <b>once</b>, then passes the request on.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Users, Orders, and Payments teams can focus purely on their features—and rename or split internal servers without breaking the app.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Watch the catch</small>If this single gateway crashes, nobody can reach any service. That is called a <b>single point of failure</b> (fixed next!).</div>"
+        },
+        {
+          "id": "replicated",
+          "label": "3 · Two replicas",
+          "title": "Two Active Gateway Replicas",
+          "html": true,
+          "view": {
+            "show": [
+              "client",
+              "gw",
+              "gw2",
+              "users",
+              "orders",
+              "pay"
+            ],
+            "flows": [
+              {
+                "from": "client",
+                "to": "gw",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "client",
+                "to": "gw2",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "gw",
+                "to": "users",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "gw",
+                "to": "orders",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "gw2",
+                "to": "pay",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              }
+            ],
+            "badges": {
+              "gw": {
+                "text": "active replica 1",
+                "tone": "good"
+              },
+              "gw2": {
+                "text": "active replica 2",
+                "tone": "good"
+              }
+            },
+            "state": {
+              "gw": "ok",
+              "gw2": "ok"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Production ready · HA</span><div class=\"rp-flow\"><code>Traffic</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Gateway 1 + Gateway 2</code></div><div class=\"rp-card\" data-kind=\"good\"><small>What happens</small>You run <b>2 or more identical copies</b> (replicas) in separate buildings/power zones (<i>availability zones</i>). They are <b>stateless</b>—they save no user data inside them, so either copy can serve anyone.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>If Gateway 1 crashes or restarts during an update, traffic automatically flows through Gateway 2 so shoppers never notice an outage.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Say in an interview</small>Always pair 'API gateway' with '<b>2+ stateless replicas</b>'. Load balancing details are covered in <b>Load Balancers</b>.</div>"
+        }
+      ]
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Pipeline",
+      "tag": "TECHNIQUE",
+      "title": "How a request moves through the gateway",
+      "scene": {
+        "kind": "gateway-pipeline",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Request flow",
+        "moments": [
+          {
+            "label": "Client Sends Request",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">200 OK · Happy path</span><div class=\"rp-flow\"><code>GET /orders/42</code><span aria-hidden=\"true\">→</span><code>Digital ID token attached</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>A shopper opens Order #42 on their phone. The app sends a request to <b>one public web address</b> along with a login <b>token</b> (a signed digital ID card proving they logged in).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>The phone never needs to know which internal server runs Users, Orders, or Payments—only the front door.</div>"
+          },
+          {
+            "label": "TLS Termination (Unlock HTTPS)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">200 OK · Step 1 of 5</span><div class=\"rp-flow\"><code>HTTPS (locked)</code><span aria-hidden=\"true\">→</span><code>Plain HTTP inside cloud</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>Data travels across the public internet scrambled inside <b>HTTPS / TLS</b> (the browser padlock). Here, the gateway unlocks it using your SSL certificate so it can read the URL and headers.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Think of opening a sealed envelope at the mailroom instead of making every desk carry its own safe key. Certificates renew in <b>one place</b>.</div>"
+          },
+          {
+            "label": "Route Matching",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">200 OK · Step 2 of 5</span><div class=\"rp-flow\"><code>/orders/*</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Orders service</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>The gateway reads the path <code>/orders/42</code> and looks up a small routing table: anything starting with <code>/orders</code> goes to the <b>Orders service</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Like a mall directory board—you can even send 5% of visitors to a new <i>v2</i> Orders server to test it safely (canary release).</div>"
+          },
+          {
+            "label": "Token Check (Auth)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">200 OK · Step 3 of 5</span><div class=\"rp-flow\"><code>Valid JWT</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Identity confirmed</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>The gateway verifies the caller's <b>JWT</b> (a tamper-proof digital ID pass signed by your login server) has not expired or been forged.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Beginner rule to remember</small>The gateway checks <b>who you are</b> (logged in). Orders service still checks <b>what you own</b>—can User #7 really view Order #42?</div>"
+          },
+          {
+            "label": "Rate Limiting (Speed Cap)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">200 OK · Step 4 of 5</span><div class=\"rp-flow\"><code>Bucket: 3 → 2 tokens</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Under limit</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>Imagine every caller gets a small bucket of <b>3 coins (tokens)</b> that slowly refills. Each request drops 1 coin. With 2 left, this shopper passes right through.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Stops a buggy script or angry bot from firing 10,000 requests/second and slowing down the site for real shoppers.</div>"
+          },
+          {
+            "label": "Forward & 200 OK",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">200 OK · Complete</span><div class=\"rp-flow\"><code>Orders service</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">200 OK (~28 ms)</code></div><div class=\"rp-card\" data-kind=\"good\"><small>Result</small>The gateway passes the request to a healthy Orders server with a <b>3-second timer (timeout)</b>, shrinks the reply for faster mobile downloads, and sends <b>200 OK</b> (success!) back to the phone.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Outside vs inside traffic</small>Outside-to-inside calls (<i>north-south</i>) use this gateway. Internal service-to-service calls (<i>east-west</i>) usually talk directly without it.</div>"
+          },
+          {
+            "label": "Anonymous Request Arrives",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">401 · No token</span><div class=\"rp-flow\"><code>GET /orders/42</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">No ID token</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>Someone (or a script) asks for a private order <b>without logging in</b>—there is no digital ID token in the request header.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Watch how early the gateway stops this bad request before it wastes backend database work.</div>"
+          },
+          {
+            "label": "TLS Still Decrypts First",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">401 · Step 1 of 3</span><div class=\"rp-flow\"><code>HTTPS unlocked</code><span aria-hidden=\"true\">→</span><code>Headers now readable</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>Even bad requests arrive inside HTTPS encryption. The gateway has to unlock the envelope first before it can see that the ID token is missing.</div><div class=\"rp-card\" data-kind=\"why\"><small>Order always matters</small>TLS decryption always runs before route and auth checks.</div>"
+          },
+          {
+            "label": "Protected Route Matched",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">401 · Step 2 of 3</span><div class=\"rp-flow\"><code>/orders/*</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Login required</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>The routing table sees <code>/orders/*</code> is marked <b>private</b>, meaning visitors must show a valid login pass.</div><div class=\"rp-card\" data-kind=\"why\"><small>Not every URL is locked</small>Public pages like <code>/login</code>, <code>/signup</code>, or <code>/health</code> skip the auth check on purpose.</div>"
+          },
+          {
+            "label": "401 · Blocked at the Door",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">401 Unauthorized · Blocked</span><div class=\"rp-flow\"><code>Missing token</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">401 (Orders skipped)</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Stopped immediately</small><b>401</b> means <i>'Who are you? Please log in first.'</i> The gateway answers in ~4 ms (illustrative). The rate limiter and Orders service are <b>never even woken up</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this is huge</small>If bots flood your login-only URLs, your database stays calm and fast for real paying customers.</div>"
+          },
+          {
+            "label": "Partner Sends a Burst",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">429 · Rate limited</span><div class=\"rp-flow\"><code>4th rapid call</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">0 / 3 tokens left</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>A real partner app already used all <b>3 coins (tokens)</b> in its burst bucket and immediately sends a 4th request before the bucket refills.</div><div class=\"rp-card\" data-kind=\"why\"><small>Not just hackers!</small>Even friendly customer apps can accidentally cause outages if a bug triggers an endless retry loop.</div>"
+          },
+          {
+            "label": "Auth Passes (Valid Caller)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">429 · Valid ID card</span><div class=\"rp-flow\"><code>Token valid</code><span aria-hidden=\"true\">→</span><code>Still checked for speed</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>HTTPS unlock, route match, and ID token check all succeed—we <b>know</b> who this caller is.</div><div class=\"rp-card\" data-kind=\"why\"><small>401 vs 429 made simple</small><b>401</b> = <i>'I don't know who you are.'</i><br/><b>429</b> = <i>'I know you, please slow down!'</i></div>"
+          },
+          {
+            "label": "429 · Request Shed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">429 Too Many Requests</span><div class=\"rp-flow\"><code>Bucket 0 / 3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">429 + Retry-After</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Asked to wait</small>The gateway rejects the extra call with <b>429</b> and a polite <code>Retry-After</code> note telling the app how many seconds to wait before trying again.</div><div class=\"rp-card\" data-kind=\"good\"><small>Backend stays healthy</small>Orders service keeps answering normal shoppers smoothly instead of crashing under one noisy partner.</div>"
+          },
+          {
+            "label": "Valid Checkout During a Stall",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">504 · Slow service</span><div class=\"rp-flow\"><code>POST /payments</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Payments DB frozen</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>A real logged-in customer clicks <b>Pay Now</b> at the exact moment the Payments database freezes or runs super slowly.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why waiting forever breaks apps</small>If the gateway waits endlessly for Payments, every open connection fills up like a traffic jam—freezing the rest of your website too!</div>"
+          },
+          {
+            "label": "All Edge Checks Pass",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">504 · Edge OK</span><div class=\"rp-flow\"><code>TLS · Route · Auth · Limit</code><span aria-hidden=\"true\">→</span><code>All passed</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>This customer did nothing wrong—every security and speed check passed, so the gateway forwards the payment call.</div><div class=\"rp-card\" data-kind=\"why\"><small>Containment matters</small>A gateway cannot fix a broken database, but it <b>can</b> keep one slow service from sinking the entire site.</div>"
+          },
+          {
+            "label": "Waiting on a 3 s Timer",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">504 · Timer running</span><div class=\"rp-flow\"><code>Payments hanging…</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Deadline: 3,000 ms</code></div><div class=\"rp-card\" data-kind=\"why\"><small>Why every call needs a timeout</small>Like hanging up if nobody answers the phone after 3 rings. A strict deadline frees the gateway worker to serve other shoppers.</div><div class=\"rp-card\" data-kind=\"tip\"><small>What teams add next</small><b>Circuit breakers</b> (covered later): if Payments stalls repeatedly, fail fast immediately instead of waiting 3 s each time.</div>"
+          },
+          {
+            "label": "504 · Upstream Timeout",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">504 Gateway Timeout</span><div class=\"rp-flow\"><code>3 s expired</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Clean 504 sent back</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Cut off cleanly</small>The timer hits zero, so the gateway stops waiting and sends <b>504 Gateway Timeout</b> so the app can say <i>'Payment took too long, please try again.'</i></div><div class=\"rp-card\" data-kind=\"good\"><small>502 vs 504 made simple</small><b>502</b> = server crashed or could not be reached.<br/><b>504</b> = server was alive, just too slow to reply in time.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk every request scenario from <b>200 OK</b> to <b>401</b>, <b>429</b>, and <b>504</b>."
+      ],
+      "learned": 3,
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Full Request Journey: Phone → Gateway → Service → Phone",
+        "subtitle": "Follow one real tap ('View Order #42') from start to finish so every piece connects cleanly.",
+        "chain": [
+          "Client",
+          "TLS",
+          "Route",
+          "Auth",
+          "Rate Limit",
+          "Orders Service",
+          "Client"
+        ],
+        "items": [
+          {
+            "badge": "Start · Client",
+            "label": "You tap 'View Order #42' on your phone",
+            "detail": "Your app sends one encrypted HTTPS request (GET /orders/42) along with your digital login pass (JWT token) to api.shop.com. The phone only knows this one public address.",
+            "tone": "info"
+          },
+          {
+            "badge": "Gateway · 1",
+            "label": "TLS Termination (Unlock the HTTPS Envelope)",
+            "detail": "Data travels safely scrambled across the internet. The gateway unlocks it once at the front door so it can read the URL and headers—just like opening mail at a building's mailroom.",
+            "tone": "info"
+          },
+          {
+            "badge": "Gateway · 2",
+            "label": "Route Matching (Find the Right Team)",
+            "detail": "The gateway checks its directory table: '/orders/*' belongs to the Orders service (not Users or Payments). Clients never need internal server names.",
+            "tone": "info"
+          },
+          {
+            "badge": "Gateway · 3",
+            "label": "Login Check (Auth) — or 401 Stop",
+            "detail": "Verifies your digital login pass (JWT) is real and not expired. Missing or fake? The gateway immediately replies 401 Unauthorized ('Who are you?') and Orders service is never woken up.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Gateway · 4",
+            "label": "Speed Limit (Rate Limit) — or 429 Stop",
+            "detail": "Drops 1 coin (token) from this caller's bucket. Still have coins? Keep going. Bucket empty? The gateway replies 429 Too Many Requests ('Slow down!') so your database stays calm.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Service",
+            "label": "Orders Service Runs — or 504 Timeout",
+            "detail": "Now the safe request reaches a healthy Orders server. It checks 'Does User #7 own Order #42?', reads the database, and replies. If it hangs past 3 seconds, the gateway cancels waiting and returns 504 Gateway Timeout.",
+            "tone": "info"
+          },
+          {
+            "badge": "Finish · Client",
+            "label": "Back to Your Phone (200 OK)",
+            "detail": "The gateway shrinks the reply (compression) for faster mobile loading, adds response headers, and sends 200 OK straight back so Order #42 appears on your screen!",
+            "tone": "ok"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Edge, not everywhere",
+        "text": "The gateway handles north-south traffic from outside. Calls between services (east-west) usually go direct or through a service mesh."
+      }
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Boundary",
+      "tag": "TECHNIQUE",
+      "title": "What belongs in the gateway?",
+      "scene": {
+        "kind": "gateway-boundary",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Where to draw the line",
+        "moments": [
+          {
+            "label": "Thin Gateway (Edge Only)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Recommended pattern</span><div class=\"rp-flow\"><code>Gateway</code><span aria-hidden=\"true\">→</span><code>Security & traffic only</code></div><div class=\"rp-card\" data-kind=\"good\"><small>Keep in the gateway (same for every request)</small>HTTPS lock (<b>TLS</b>), steering URLs to services (<i>routing</i>), checking if a user is logged in, capping request speed (<i>rate limiting</i>), and saving request logs.</div><div class=\"rp-card\" data-kind=\"why\"><small>Keep inside each service (business rules)</small>Discounts, taxes, coupon math, and data ownership checks—for example, <i>'Does Order #42 actually belong to User #7?'</i></div><div class=\"rp-card\" data-kind=\"tip\"><small>Why teams love this</small>The Orders team can change a Friday sale price without touching the gateway or risking the Payments API.</div>"
+          },
+          {
+            "label": "God Gateway (Anti-Pattern)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Avoid in interviews</span><div class=\"rp-flow\"><code>All teams</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Stuck behind 1 giant gateway</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>What goes wrong</small>Putting pricing, tax rules, coupon validation, or database queries directly into the gateway turns it into an overloaded <b>'god gateway'</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Real-world impact</small>Every team waits in line for one gateway team to deploy changes—and <b>one tiny bug breaks every API at once</b>. Also, if the gateway merges 3 slow calls, everyone waits for the slowest one.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Clean escape hatch</small>If mobile and web teams need different shapes of data, add a dedicated <b>BFF</b> behind the thin gateway instead of bloating it.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Rule: <b>edge concerns yes, business logic no</b>."
+      ],
+      "learned": 4,
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Thin Gateway vs God Gateway",
+        "subtitle": "How to decide in 5 seconds whether a feature belongs in the gateway or inside a service.",
+        "items": [
+          {
+            "badge": "YES · Edge",
+            "label": "Shared by every API, no business rules",
+            "detail": "HTTPS locks (TLS), URL routing, coarse login checks, rate limits, request logging, and clean 401/429/504 errors belong at the gateway.",
+            "tone": "ok"
+          },
+          {
+            "badge": "NO · Service",
+            "label": "Rules that change every sprint or read DB data",
+            "detail": "Prices, discounts, coupons, taxes, and ownership ('Does Order #42 belong to User #7?') stay inside the owning service.",
+            "tone": "info"
+          },
+          {
+            "badge": "MAYBE · BFF",
+            "label": "Shaping payloads per screen type",
+            "detail": "If Mobile needs small replies and Web needs rich ones, put a slim Backend-for-Frontend behind the thin gateway instead of bloating it.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Avoid",
+            "label": "The 'God Gateway' trap",
+            "detail": "Putting business code in the gateway forces every team to wait on one deployment pipeline—and one tiny bug breaks every API at once.",
+            "tone": "bad"
+          }
+        ]
+      }
+    },
+    {
+      "show": [
+        "client",
+        "gw",
+        "users",
+        "orders",
+        "pay"
+      ],
+      "metrics": {
+        "addr": [
+          "1/1 GW up",
+          "good"
+        ],
+        "edge": [
+          "5 ms",
+          "good"
+        ],
+        "risk": [
+          "100% OK",
+          "good"
+        ]
+      },
+      "short": "Cost",
+      "tag": "TECHNIQUE",
+      "title": "Break the gateway: replicas & heavy work",
+      "flows": [
+        {
+          "from": "client",
+          "to": "gw",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.45
+        },
+        {
+          "from": "gw",
+          "to": "users",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        },
+        {
+          "from": "gw",
+          "to": "orders",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "gw",
+          "to": "pay",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        }
+      ],
+      "state": {
+        "gw": "ok",
+        "users": "ok",
+        "orders": "ok",
+        "pay": "ok"
+      },
+      "badges": {
+        "gw": {
+          "text": "thin · 5 ms",
+          "tone": "good"
+        }
+      },
+      "meters": {
+        "gw": 32
+      },
+      "config": {
+        "set": {
+          "replicas": "1",
+          "work": "light"
+        },
+        "try": {
+          "control": "kill",
+          "text": "Crash Gateway 1 with 1 replica, then switch to 2 replicas and watch traffic fail over."
+        }
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Four Real Costs of an API Gateway",
+        "subtitle": "Whenever you recommend a gateway in an interview, volunteer its costs and fixes right away.",
+        "items": [
+          {
+            "badge": "Cost 1",
+            "label": "One extra network hop (~5 ms)",
+            "detail": "Every request stops at the gateway before reaching the app. Keep the gateway close to services and lightweight so overhead stays tiny.",
+            "tone": "info"
+          },
+          {
+            "badge": "Cost 2",
+            "label": "Single point of failure (SPOF)",
+            "detail": "One gateway crashing drops success to 0% even if every service is alive. Fix: run 2+ stateless copies across separate power zones.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Cost 3",
+            "label": "Bottleneck under heavy work",
+            "detail": "Doing big JSON merges or slow lookups inside the gateway spikes latency (40–150 ms illustrative). Fix: keep it thin and scale horizontally.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Cost 4",
+            "label": "Logic creep (God gateway)",
+            "detail": "Teams slowly sneak business rules into the gateway until deploys slow down. Fix: enforce edge-only ownership and add BFFs when needed.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Every tool has trade-offs! Four things an API gateway costs (all numbers <b>illustrative</b>):",
+        "<b>1 · Extra hop (~5 ms):</b> every call pauses briefly at the gateway before reaching your app.",
+        "<b>2 · Single point of failure:</b> press <b>Crash Gateway 1</b> with <b>1 replica</b>—success drops to <b>0%</b> while services stay healthy.",
+        "<b>3 · Heavy work bottleneck &amp; fix:</b> toggle <b>Heavy aggregation</b> (40–150 ms), then switch to <b>2 replicas</b> (98% survive a crash) and keep the gateway thin."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Reverse proxy, gateway or gateway plus BFF?",
+      "promoteCompare": true,
+      "sectionLabel": "Pick the right front door",
+      "compare": {
+        "subject": "The shop",
+        "question": "What does this traffic need at the front door?",
+        "cases": [
+          {
+            "title": "One monolith needs HTTPS",
+            "signal": "One backend, nothing to route",
+            "bestFit": "Reverse proxy",
+            "situation": "The shop runs as one single app (a monolith). It only needs HTTPS locks, cached images, and file compression.",
+            "rationale": "A plain reverse proxy (like NGINX) does all three quickly. A full API gateway would add extra complexity with nothing to route between.",
+            "reconsider": "Once the app splits into separate services owned by different teams, upgrade to an API gateway.",
+            "exchange": {
+              "name": "Reverse proxy",
+              "caller": "Shopper’s browser",
+              "service": "NGINX → app server",
+              "messages": [
+                {
+                  "direction": "send",
+                  "label": "HTTPS GET /checkout"
+                },
+                {
+                  "direction": "receive",
+                  "label": "200 OK · page from the one app server, TLS ended at NGINX"
+                }
+              ],
+              "takeaway": "The proxy hides the server and ends TLS. It routes by host and path, not by what the API means."
+            }
+          },
+          {
+            "title": "Public API, many services",
+            "signal": "Shared edge rules for many teams",
+            "bestFit": "API gateway",
+            "situation": "Outside partners call twelve different services using API keys (secret caller IDs) and per-key speed limits.",
+            "rationale": "Token checks, rate limits, and logging happen once at one address, protecting every service. Run 2+ copies for safety.",
+            "reconsider": "If mobile and web start needing completely different response shapes, add a BFF behind the gateway.",
+            "exchange": {
+              "name": "API gateway",
+              "caller": "Mobile app",
+              "service": "Gateway → Orders service",
+              "messages": [
+                {
+                  "direction": "send",
+                  "label": "GET /orders/42 · bearer token"
+                },
+                {
+                  "direction": "receive",
+                  "label": "200 OK · order 42, after token check and rate limit"
+                }
+              ],
+              "takeaway": "One address for every service. Token checks, rate limits and logging run once, before Orders does any work."
+            }
+          },
+          {
+            "title": "Mobile and web differ",
+            "signal": "Different payloads and release speeds",
+            "bestFit": "Gateway + BFF",
+            "situation": "The mobile team ships weekly and wants tiny, fast responses; the web team wants big, detailed desktop data.",
+            "rationale": "Each team owns its own small BFF (helper gateway), while the shared API gateway still handles HTTPS locks and rate limits.",
+            "reconsider": "If both apps end up needing the exact same data shape, merge the BFFs back into one API to reduce upkeep.",
+            "exchange": {
+              "name": "Gateway + BFF",
+              "caller": "Mobile app",
+              "service": "Gateway → Mobile BFF",
+              "messages": [
+                {
+                  "direction": "send",
+                  "label": "GET /m/home · token checked at the gateway"
+                },
+                {
+                  "direction": "receive",
+                  "label": "Small payload shaped for the phone by the mobile team"
+                }
+              ],
+              "takeaway": "The shared gateway keeps TLS and limits. Each client team owns its own BFF and ships without waiting for the others."
+            }
+          },
+          {
+            "title": "Orders calls Payments",
+            "signal": "Internal east-west traffic",
+            "bestFit": "Direct or mesh",
+            "situation": "Inside your private cloud, the Orders service calls the Payments service to charge a shopper's card.",
+            "rationale": "Sending internal (east-west) calls out through the public edge gateway adds a pointless hop and bottleneck. Let services talk directly—or via a service mesh (invisible sidecar helpers for encrypted mTLS and retries).",
+            "reconsider": "If an internal service is ever exposed to outside customers, route it through the public API gateway.",
+            "exchange": {
+              "name": "Service to service",
+              "caller": "Orders service",
+              "service": "Payments service",
+              "messages": [
+                {
+                  "direction": "send",
+                  "label": "Charge order 42 · direct call or through a mesh sidecar"
+                },
+                {
+                  "direction": "receive",
+                  "label": "Charged · mTLS and retries from the mesh, no gateway hop"
+                }
+              ],
+              "takeaway": "East-west calls skip the edge gateway. Discovery, timeouts and mTLS come from the services or a service mesh."
+            }
+          }
+        ]
+      },
+      "text": [
+        "Start with the simplest piece that does the job, then say the <b>cost accepted</b>.",
+        "Select each kind of traffic to see what fits and what would change the answer."
+      ],
+      "learned": 6
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview answer",
+      "tag": "RECAP",
+      "title": "How to answer this in an interview",
+      "scene": {
+        "kind": "interview-answer",
+        "fill": true,
+        "expand": true,
+        "moments": [
+          {
+            "label": "Follow-up 1: Roles",
+            "text": "Forward proxy hides clients. Reverse proxy hides servers and ends TLS. Load balancer spreads identical copies. API gateway adds API routing, auth and limits. BFF shapes payloads per client."
+          },
+          {
+            "label": "Follow-up 2: Single point of failure",
+            "text": "A single gateway takes every API offline when it crashes. Always run 2+ stateless replicas across availability zones behind a load balancer with health checks."
+          },
+          {
+            "label": "Follow-up 3: Business logic",
+            "text": "Never put pricing, coupons, or per-record ownership in the gateway. That creates a god gateway that blocks every team and breaks all APIs on one bad deploy."
+          },
+          {
+            "label": "Follow-up 4: East-west calls",
+            "text": "Do not route service-to-service traffic through the edge gateway. Use direct internal calls or a service mesh for mTLS, retries, and discovery."
+          }
+        ],
+        "answer": {
+          "sketchTitle": "Sketch this flow first (north-south edge order)",
+          "sketch": [
+            {
+              "label": "Clients",
+              "sub": "web · mobile",
+              "tone": "client"
+            },
+            {
+              "label": "CDN / LB",
+              "sub": "health · scale",
+              "tone": "edge"
+            },
+            {
+              "label": "2+ Gateways",
+              "sub": "TLS · auth · limit",
+              "tone": "gw"
+            },
+            {
+              "label": "BFF (optional)",
+              "sub": "per client",
+              "tone": "edge"
+            },
+            {
+              "label": "Services",
+              "sub": "Orders · Pay",
+              "tone": "svc"
+            }
+          ],
+          "pitch": "A forward proxy hides clients, a reverse proxy hides servers and ends TLS, and an API gateway is an API-aware reverse proxy that gives clients one front door to many services. It handles shared edge concerns—TLS, path routing, coarse token checks, rate limits, logging, and clean 401/429/504 errors—once, before services spend work. Because it adds one hop and can become a single point of failure, I run 2+ stateless replicas behind a load balancer and keep business logic and per-record permissions inside the owning services.",
+          "keywords": [
+            "one front door",
+            "edge concerns only",
+            "401 / 429 / 504",
+            "2+ replicas",
+            "no god gateway",
+            "north-south vs east-west"
+          ],
+          "followUps": [
+            {
+              "tag": "Distinction",
+              "q": "What is the difference between a forward proxy, reverse proxy, load balancer, and API gateway?",
+              "a": "Forward proxy sits beside the client (hides users). Reverse proxy sits in front of servers (hides IPs, ends TLS). Load balancer spreads load across identical copies. API gateway adds API-aware routing, auth, and quotas across multiple services. One tool like NGINX or Envoy can play several roles."
+            },
+            {
+              "tag": "Reliability",
+              "q": "What happens if your API gateway crashes?",
+              "a": "With 1 replica, every API goes dark (0% success, 3 s timeouts) even while all backend services stay healthy. Run 2+ stateless replicas across availability zones behind a load balancer so traffic drains automatically."
+            },
+            {
+              "tag": "Boundary",
+              "q": "Should pricing or 'can user 7 view order 42?' live in the gateway?",
+              "a": "No. The gateway checks only whether the token is valid (coarse auth). Pricing and per-record ownership depend on domain data and change every sprint—putting them in the gateway creates a coupled 'god gateway' bottleneck."
+            },
+            {
+              "tag": "Traffic shape",
+              "q": "Should Orders call Payments through the API gateway?",
+              "a": "No. The edge gateway is for external north-south traffic. Internal east-west calls go directly via service discovery or a service mesh (mTLS, retries, timeouts) so you avoid an extra edge hop and blast radius."
+            }
+          ],
+          "sayThis": [
+            "Name the exact job first (TLS, auth, rate limit, routing), not just the vendor name.",
+            "Always pair the gateway with its cost: +1 hop, SPOF unless 2+ replicas, logic creep.",
+            "Call out BFF when mobile and web teams need different payloads and release speeds."
+          ],
+          "avoidThis": [
+            "Saying 'we only need one API gateway' without mentioning replication or failover.",
+            "Putting business validation, pricing, or DB lookups inside the gateway.",
+            "Routing internal service-to-service calls back out through the public edge gateway."
+          ]
+        }
+      },
+      "text": [
+        "Lead with the <b>30-second pitch</b>, sketch the north-south edge order, and volunteer the <b>trade-offs</b> before the interviewer has to ask.",
+        "Step through the <b>4 follow-up questions</b> on the left—these are the exact probes interviewers use to separate memorized definitions from production experience."
+      ],
+      "learned": 6
+    }
+  ]
+}
