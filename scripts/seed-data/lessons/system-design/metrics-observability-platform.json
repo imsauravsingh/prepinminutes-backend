@@ -1,0 +1,1023 @@
+{
+  "slug": "metrics-observability-platform",
+  "title": "Design a Metrics & Monitoring Platform",
+  "subtitle": "Design a high-scale metrics and observability system like Prometheus or Datadog: ingest 10M data points/sec into a TSDB (Time-Series Database), cut storage from PB (petabytes) to TB (terabytes) with rollups, serve sub-500 ms (milliseconds) dashboards, and fire reliable alerts.",
+  "level": "Practice",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "servers",
+      "label": "App\nServers",
+      "sub": "100K hosts",
+      "caption": "10M pts/sec",
+      "captionIcon": "cpu",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "collector",
+      "label": "Metrics\nCollector",
+      "sub": "pull / push",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "route",
+      "u": 5.5,
+      "v": 4,
+      "size": 0.94
+    },
+    {
+      "id": "queue",
+      "label": "Kafka\nBuffer",
+      "sub": "absorb spikes",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "layers",
+      "u": 11,
+      "v": 4,
+      "size": 0.94
+    },
+    {
+      "id": "tsdb",
+      "label": "TSDB\nCluster",
+      "sub": "raw 10s data",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 16.5,
+      "v": 4,
+      "size": 0.84
+    },
+    {
+      "id": "rollup",
+      "label": "Rollup &\nCold Store",
+      "sub": "1m / 1h S3",
+      "shape": "cyl",
+      "color": "dns",
+      "icon": "clock",
+      "u": 16.5,
+      "v": 10.5,
+      "size": 0.84
+    },
+    {
+      "id": "query",
+      "label": "Query\nService",
+      "sub": "PromQL / API",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 16.5,
+      "v": -2.5,
+      "size": 0.92
+    },
+    {
+      "id": "cache",
+      "label": "Query\nCache",
+      "sub": "hot charts",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 11,
+      "v": -2.5,
+      "size": 0.88
+    },
+    {
+      "id": "dash",
+      "label": "Live\nDashboards",
+      "sub": "Grafana UI",
+      "shape": "hex",
+      "color": "client",
+      "icon": "gauge",
+      "u": 22,
+      "v": -2.5,
+      "size": 0.9
+    },
+    {
+      "id": "alert",
+      "label": "Alert\nManager",
+      "sub": "PagerDuty",
+      "shape": "hex",
+      "color": "busy",
+      "icon": "warn",
+      "u": 22,
+      "v": 4,
+      "size": 0.9
+    }
+  ],
+  "links": [
+    {
+      "a": "servers",
+      "b": "collector"
+    },
+    {
+      "a": "collector",
+      "b": "queue"
+    },
+    {
+      "a": "queue",
+      "b": "tsdb"
+    },
+    {
+      "a": "tsdb",
+      "b": "rollup",
+      "dash": true
+    },
+    {
+      "a": "tsdb",
+      "b": "query"
+    },
+    {
+      "a": "query",
+      "b": "cache",
+      "dash": true
+    },
+    {
+      "a": "query",
+      "b": "dash"
+    },
+    {
+      "a": "query",
+      "b": "alert",
+      "via": [
+        [
+          19.5,
+          -2.5
+        ],
+        [
+          19.5,
+          4
+        ]
+      ]
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Separate the write-heavy ingestion path (10M metric points/sec) from the read path (live dashboards & alert evaluations) and size storage with compression + rollups",
+    "Choose cleanly between Pull (Prometheus scrape) and Push (agent / Pushgateway) collection for long-lived servers vs short-lived batch jobs",
+    "Store numeric time-series efficiently in a sharded TSDB (Time-Series Database) using Gorilla compression, downsampling rollups, and TTL (Time To Live) tiers",
+    "Prevent high-cardinality label explosions in RAM (Random Access Memory) and keep dashboard queries under 500 ms (milliseconds) p99 (99th percentile) with caching",
+    "Guarantee alerts still fire during outages using deduplication, multi-window SLO (Service Level Objective) burn rates, and dead-man's switch meta-monitoring"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, see what a metrics & monitoring platform does for a live team",
+      "scene": {
+        "kind": "met-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · Flying blind</span><div class=\"rp-flow\"><code>Checkout slows down at 2 PM</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Team only learns from angry customer posts</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Driving a car with <b>no dashboard at all</b> — no speedometer, no fuel gauge, and no warning lights — so you only discover the engine overheated when smoke pours out of the hood!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why teams need live monitoring</small>When an online store has thousands of running machines, things break quietly at first: one checkout service gets sluggish, or a payment partner starts timing out. Without live gauges, engineers find out 30 minutes too late from frustrated shoppers. Press <b>Next</b> to see how monitoring catches it in seconds!</div>"
+          },
+          {
+            "label": "2 · Spike Happens",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Live heartbeat · Every 10 seconds</span><div class=\"rp-flow\"><code>Flash sale hits checkout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Response time climbs from under 0.1s to nearly 1s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>hospital heart-rate monitor</b> beeping every second: the moment a patient's pulse jumps from 70 to 160, the nurse station sees it immediately without waiting for anyone to faint!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens behind the scenes</small>Every running machine quietly reports simple numbers — how busy it is, how many requests are failing, and how long each checkout takes. The second a flash sale overloads checkout, those numbers start climbing.</div>"
+          },
+          {
+            "label": "3 · Live Graph Jumps",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Instant visibility · One screen</span><div class=\"rp-flow\"><code>Numbers stream into a chart</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Red spike pinpoints Checkout Server #4</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>car dashboard showing exact engine temperature</b> — instead of guessing which part is broken, you glance at one dial and know immediately where to look!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the live chart solves the mystery</small>Instead of logging into 500 machines one by one, the engineer opens one live dashboard. A bright spike immediately shows <b>which service</b> slowed down, <b>when</b> it started, and <b>which region</b> is affected.</div>"
+          },
+          {
+            "label": "4 · Alert Fires",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">End payoff · Auto-page in seconds</span><div class=\"rp-flow\"><code>Spike crosses safety limit</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Phone alert wakes on-call → fixed in 2 min</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>smoke alarm in your kitchen</b>: you do not have to stare at the stove all day — the alarm rings loudly the instant trouble starts so you can turn off the burner before dinner burns!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why engineers sleep soundly</small>Nobody can stare at graphs 24 hours a day. The monitoring platform watches the safety thresholds automatically and sends a clear phone alert to the on-call engineer — just like tools such as <b>Prometheus</b>, <b>Datadog</b>, <b>Grafana</b>, and <b>CloudWatch</b> do at real tech companies.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to see why every engineering team relies on live metrics and alerts before diving into backend architecture."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two core jobs every monitoring platform must nail: Collect & Store vs Query & Alert",
+      "scene": {
+        "kind": "met-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Collect & Store (TSDB)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Write-heavy path · 10M points/sec</span><div class=\"rp-flow\"><code>100K servers → Collector → Kafka</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">TSDB (Time-Series Database) append-only</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>weather station recording temperature every 10 seconds into a fast logbook</b> — it never goes back to edit yesterday's page; it just appends new timestamped numbers non-stop!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Collect & Store does</small>Every server emits lightweight numeric counters and gauges — like <b>CPU (Central Processing Unit)</b> usage, <b>RAM (Random Access Memory)</b> usage, request counts, and <b>HTTP (Hypertext Transfer Protocol)</b> error rates — tagged with labels like <code>service=checkout</code> and <code>region=us-east</code>. Collectors gather these points, buffer bursts in Kafka, and append them into a specialized <b>TSDB (Time-Series Database)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why a normal SQL DB (Database) struggles here</small>Traditional relational databases update random B-tree pages on disk and choke at millions of writes per second. A <b>TSDB (Time-Series Database)</b> appends data sequentially by time window and compresses consecutive timestamps + numbers by ~8×.</div>"
+          },
+          {
+            "label": "2 · Query & Alert (Dashboards)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Read & reaction path · Sub-500 ms</span><div class=\"rp-flow\"><code>Dashboard / Alert Rule → Query Service</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache hit (< 50 ms) or TSDB range scan</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>air-traffic control tower</b>: radar screens (dashboards) show live flight paths smoothly, while automated collision alarms (alerts) buzz immediately if two planes drift too close!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Query & Alert does</small>The <b>Query Service</b> exposes an <b>API (Application Programming Interface)</b> that fetches time-range slices (like “checkout <b>p99 (99th percentile)</b> latency over the last 1 hour”), caches hot chart windows in <b>RAM (Random Access Memory)</b>, and feeds both live <b>Dashboards</b> and the <b>Alert Manager</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why separating read & write paths is critical</small>An engineer running a heavy 6-month dashboard query must <b>never</b> slow down incoming metric writes or delay an urgent outage alert. Isolating ingestion from querying keeps both paths rock-solid.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click Collect & Store (TSDB) and Query & Alert (Dashboards) to see how a write-heavy monitoring platform splits ingestion from reads."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Sizing",
+      "tag": "TECHNIQUE",
+      "title": "Size the numbers first: 10M points/sec, compression, and rollup tiers",
+      "scene": {
+        "kind": "met-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Sizing",
+        "moments": [
+          {
+            "label": "1 · Scope",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify before drawing</span><div class=\"rp-flow\"><code>In scope: Numeric metrics + Dashboards + Alerts</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Target: 10M pts/s · < 500 ms charts · 1-yr retention</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Deciding whether you are building a <b>car dashboard (numbers)</b>, a <b>dashcam (video logs)</b>, or a <b>GPS trip recorder (traces)</b> before ordering parts — each needs very different storage!</div><div class=\"rp-card\" data-kind=\"what\"><small>Lock in functional and non-functional scope</small><b>In scope:</b> collect numeric time-series metrics (<b>CPU (Central Processing Unit)</b>, <b>RAM (Random Access Memory)</b>, latency, error counts), render live dashboards, and evaluate threshold alerts with 1-year history.<br/><b>Out of scope for MVP (Minimum Viable Product):</b> full-text log search (<b>ELK (Elasticsearch, Logstash, Kibana)</b>/Splunk) and distributed request tracing (Jaeger) — mention they are sibling observability pillars.<br/><b>Non-functional SLA (Service Level Agreement):</b> high write availability (never drop outage spikes) and dashboard queries under <b>500 ms (milliseconds)</b> at <b>p99 (99th percentile)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this opening</small>Narrowing to numeric time-series metrics immediately explains why we pick a <b>TSDB (Time-Series Database)</b> instead of Elasticsearch.</div>"
+          },
+          {
+            "label": "2 · 10M Writes/s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Ingestion math · Massive write stream</span><div class=\"rp-flow\"><code>100K servers × 1,000 metrics ÷ 10 s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">10,000,000 (10M) data points / second</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>100,000 weather stations</b> each reporting 1,000 tiny sensor readings every 10 seconds — no single notebook can write 10 million lines every second!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope write throughput</small>Assume a large cloud fleet of <b>100,000 servers</b> (or containers), each emitting <b>1,000 metrics</b> (<b>CPU (Central Processing Unit)</b>, <b>RAM (Random Access Memory)</b>, disk, network, plus per-endpoint latency/error counters).<br/>• <b>Active time series:</b> <code>100,000 × 1,000 = 100 million series</code>.<br/>• <b>Scrape interval:</b> every <b>10 seconds</b>.<br/>• <b>Write rate:</b> <code>100M ÷ 10 s = 10M data points/sec</code> (<b>864 billion points/day</b>!).</div><div class=\"rp-card\" data-kind=\"good\"><small>What this number decides</small>10M writes/sec requires horizontally partitioned ingestion (Collectors + Kafka buffer) and a <b>sharded TSDB (Time-Series Database)</b>.</div>"
+          },
+          {
+            "label": "3 · Write-Heavy",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Workload ratio · Opposite of URL Shortener</span><div class=\"rp-flow\"><code>10M writes/sec vs ~2,000 query QPS</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">5,000:1 write-to-read ratio</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>security camera recording 24/7</b>: it writes gigabytes of footage every hour, while humans only rewind and watch a few minutes when an alarm goes off!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why monitoring is overwhelmingly write-heavy</small>Unlike a read-heavy URL shortener, every server writes metrics continuously whether anyone is looking or not (<b>10M points/sec</b>), while engineers and alert rules issue only a few thousand <b>QPS (Queries Per Second)</b>.<br/>• <b>Writes:</b> constant, predictable, append-only.<br/>• <b>Reads:</b> bursty during incidents when 50 engineers open the same outage dashboard at once.</div><div class=\"rp-card\" data-kind=\"why\"><small>What this ratio decides</small>Optimize the storage engine for <b>sequential append writes</b> (<b>LSM-tree (Log-Structured Merge-tree)</b> / time-partitioned chunks) and put a <b>Query Cache</b> in front of dashboards so incident storms do not hammer the TSDB.</div>"
+          },
+          {
+            "label": "4 · Storage Math",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Gorilla compression · 8× smaller</span><div class=\"rp-flow\"><code>864B pts/day × 16 B raw = 13.8 TB/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Compressed (~2 B/pt) = ~1.73 TB/day</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing <b>“12:00:00 → 42%, +10s → same, +10s → +1%”</b> instead of rewriting the full date, year, and decimal number every single time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why raw storage explodes to PB (petabytes) without compression</small>Each raw point is <code>timestamp (8 B) + float64 value (8 B) = 16 B</code>:<br/>• <b>Uncompressed:</b> 864B points/day × 16 B ≈ <b>13.8 TB (terabytes)/day</b> → <b>~5 PB (petabytes)/year</b> (15 PB with 3× replicas!).<br/>• <b>Gorilla compression:</b> delta-of-delta timestamps + <b>XOR (Exclusive OR)</b> float compression shrink each point to <b>~2 bytes</b> → <b>~1.73 TB (terabytes)/day</b> (~630 TB/year before rollups).</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Gorilla compression works so well</small>Metric timestamps arrive at steady 10-second intervals (delta-of-delta = 0, stored in 1 bit!) and values like CPU% barely change between ticks.</div>"
+          },
+          {
+            "label": "5 · Rollups",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Tiered retention · >95% cost savings</span><div class=\"rp-flow\"><code>10s raw (7d) → 1m rollup (30d) → 1h rollup (1y)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~630 TB/yr shrinks to ~22 TB/yr (~66 TB 3×)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping <b>every grocery receipt from this week</b>, a <b>weekly spending summary for this month</b>, and a <b>monthly total for last year</b> — you keep full history without renting a warehouse!</div><div class=\"rp-card\" data-kind=\"what\"><small>How downsampling + TTL (Time To Live) tame 1-year storage</small>Nobody zooms into a 10-second spike from 9 months ago. We store 3 tiers with automatic <b>TTL (Time To Live)</b> expiry:<br/>• <b>Hot (7 days, 10s raw):</b> 7 × 1.73 TB ≈ <b>12.1 TB (terabytes)</b> on fast SSD.<br/>• <b>Warm (30 days, 1m rollups — 6× fewer points):</b> ~<b>8.6 TB (terabytes)</b>.<br/>• <b>Cold (365 days, 1h rollups — 360× fewer points):</b> ~<b>1.7 TB (terabytes)</b> in cheap object storage (S3).<br/>Total compressed data drops from <b>~630 TB</b> to <b>~22.4 TB</b> (~67 TB with 3× replication)!</div><div class=\"rp-card\" data-kind=\"why\"><small>Important rollup detail</small>Always pre-compute <code>min</code>, <code>max</code>, <code>sum</code>, and <code>count</code> during rollups — never average averages or you will hide real latency spikes!</div>"
+          },
+          {
+            "label": "6 · Query & Alert",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Fast charts + reliable alarms</span><div class=\"rp-flow\"><code>Dashboards < 500 ms p99 · Alerts every 15–30 s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Query Cache absorbs incident refresh storms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Printing <b>today's front-page weather map once every 30 seconds</b> and handing copies to every visitor, instead of redrawing the map from scratch for each person!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing dashboard reads and alert evaluation</small>• <b>Dashboards:</b> 500 engineers × 10 panels refreshing every 30 s ≈ 170 <b>QPS (Queries Per Second)</b> steady, spiking to ~2,000 QPS during an outage. Caching recent 1-hour query results in a <b>32–64 GB (gigabytes)</b> <b>RAM (Random Access Memory)</b> cache for 15–30 seconds serves hot panels in <b>< 50 ms (milliseconds)</b>.<br/>• <b>Alerts:</b> 10,000 alert rules evaluated every 30 s ≈ ~330 QPS — small enough to run on a dedicated query pool so alerts stay fast even if dashboards spike, protecting every team's <b>SLO (Service Level Objective)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Key takeaway</small>Dedicated alert query workers + a short-TTL dashboard cache guarantee sub-500 ms charts and zero missed pages during a major outage.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From 10M points/sec sizing to compressed, rolled-up storage",
+        "subtitle": "How write-heavy math, Gorilla compression, and tiered rollups shape the platform",
+        "chain": [
+          "100K Hosts × 1K Metrics",
+          "10M Writes/sec (Write-Heavy)",
+          "Gorilla Compression (2 B/pt)",
+          "7d / 30d / 1y Rollups (~22 TB)",
+          "Cached Queries & 30s Alerts"
+        ],
+        "items": [
+          {
+            "badge": "Writes",
+            "label": "10M data points/sec (864B/day)",
+            "detail": "5,000:1 write-heavy workload requires append-only time-series storage and horizontal sharding.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Compress",
+            "label": "Gorilla delta-of-delta + XOR (~2 B/pt)",
+            "detail": "Cuts daily raw storage 8× from ~13.8 TB (terabytes) down to ~1.73 TB/day.",
+            "tone": "info"
+          },
+          {
+            "badge": "Rollups",
+            "label": "10s (7d) → 1m (30d) → 1h (1y) + TTL",
+            "detail": "Slashes 1-year compressed storage from ~630 TB down to ~22 TB (~67 TB with 3× replicas).",
+            "tone": "ok"
+          },
+          {
+            "badge": "Reads",
+            "label": "Query Cache + Dedicated Alert Pool",
+            "detail": "Keeps dashboards under 500 ms p99 during incident storms and evaluates SLO alerts every 15–30 s.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size 10M writes/sec, Gorilla compression, tiered rollups, and query/alert SLAs."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "servers",
+        "collector",
+        "queue",
+        "tsdb",
+        "rollup",
+        "query",
+        "cache",
+        "dash",
+        "alert"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every component exists & what breaks without it",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "servers",
+          "to": "collector",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "10M pts/s"
+        },
+        {
+          "from": "collector",
+          "to": "queue",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "batch"
+        },
+        {
+          "from": "queue",
+          "to": "tsdb",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "append"
+        },
+        {
+          "from": "tsdb",
+          "to": "rollup",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.32,
+          "label": "1m / 1h"
+        },
+        {
+          "from": "tsdb",
+          "to": "query",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.45,
+          "label": "scan"
+        },
+        {
+          "from": "query",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.55,
+          "label": "hot hit"
+        },
+        {
+          "from": "query",
+          "to": "dash",
+          "kind": "response",
+          "count": 2,
+          "speed": 0.5,
+          "label": "charts"
+        },
+        {
+          "from": "query",
+          "to": "alert",
+          "kind": "fail",
+          "count": 1,
+          "speed": 0.42,
+          "label": "rule"
+        }
+      ],
+      "captions": {
+        "rollup": "1m / 1h · S3 cold"
+      },
+      "explains": "dash",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "full",
+          "label": "1 · Map",
+          "title": "Full Metrics & Monitoring Architecture — End to End",
+          "html": true,
+          "view": {
+            "explains": "dash",
+            "show": [
+              "servers",
+              "collector",
+              "queue",
+              "tsdb",
+              "rollup",
+              "query",
+              "cache",
+              "dash",
+              "alert"
+            ],
+            "flows": [
+              {
+                "from": "servers",
+                "to": "collector",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "10M pts/s"
+              },
+              {
+                "from": "collector",
+                "to": "queue",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "batch"
+              },
+              {
+                "from": "queue",
+                "to": "tsdb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "append"
+              },
+              {
+                "from": "tsdb",
+                "to": "rollup",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.32,
+                "label": "1m / 1h"
+              },
+              {
+                "from": "tsdb",
+                "to": "query",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.45,
+                "label": "scan"
+              },
+              {
+                "from": "query",
+                "to": "cache",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "hot hit"
+              },
+              {
+                "from": "query",
+                "to": "dash",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.5,
+                "label": "charts"
+              },
+              {
+                "from": "query",
+                "to": "alert",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.42,
+                "label": "rule"
+              }
+            ],
+            "captions": {
+              "rollup": "1m / 1h · S3 cold"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · 10M points/sec</span><div class=\"rp-flow\"><code>Servers → Collector → Kafka → TSDB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Rollups + Query/Cache → Dashboards & Alerts</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>city power-grid control center</b>: smart meters (<b>App Servers</b>) report readings to regional readers (<b>Collector</b>), conveyor belts (<b>Kafka Buffer</b>) smooth out surges into vault ledgers (<b>TSDB</b>), archivists (<b>Rollup</b>) summarize old months, analysts with quick-reference boards (<b>Query + Cache</b>) feed wall screens (<b>Dashboards</b>), and sirens (<b>Alert Manager</b>) wake engineers when voltage drops!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to walk through this diagram</small>Press <b>Next point →</b> (or click any pill below) to isolate each box one by one. For every component, you will see <b>why we added it</b> and <b>what drawback or trade-off</b> it introduces.</div>"
+        },
+        {
+          "id": "collector",
+          "label": "2 · Collector",
+          "title": "Metrics Collector — Gathering 10M Points/sec Cleanly",
+          "html": true,
+          "view": {
+            "explains": "collector",
+            "show": [
+              "servers",
+              "collector",
+              "queue"
+            ],
+            "flows": [
+              {
+                "from": "servers",
+                "to": "collector",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "HTTP /metrics"
+              },
+              {
+                "from": "collector",
+                "to": "queue",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "compressed batch"
+              }
+            ],
+            "captions": {
+              "collector": "pull scrape or push"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Ingestion Front Door · Pull or Push</span><div class=\"rp-flow\"><code>100K App Servers → Metrics Collector</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Validates, batches & forwards to Kafka</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Neighborhood mail carriers</b> collecting letters from every mailbox on a fixed 10-second route and bundling them into sorted sacks before driving to the sorting hub!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added the Metrics Collector</small>• In a <b>Pull (Prometheus)</b> model, Collectors discover healthy hosts from Service Discovery and scrape <code>GET /metrics</code> over <b>HTTP (Hypertext Transfer Protocol)</b> every 10 s.<br/>• In a <b>Push</b> model, lightweight host agents batch <b>JSON (JavaScript Object Notation)</b> or Protobuf payloads and send them in — essential for short-lived batch jobs.<br/>• Collectors also drop rogue high-cardinality labels before they reach storage.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / What breaks without it</small>Without a Collector fleet (using consistent hashing to divide targets), 100,000 servers would open 100,000 direct connections to the database and overwhelm it. Drawback: Collectors need Service Discovery sync and redundancy so one dead Collector does not leave a blind spot.</div>"
+        },
+        {
+          "id": "queue",
+          "label": "3 · Queue",
+          "title": "Kafka Buffer — Decoupling Traffic Bursts from Storage",
+          "html": true,
+          "view": {
+            "explains": "queue",
+            "show": [
+              "collector",
+              "queue",
+              "tsdb"
+            ],
+            "flows": [
+              {
+                "from": "collector",
+                "to": "queue",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "produce"
+              },
+              {
+                "from": "queue",
+                "to": "tsdb",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "consume"
+              }
+            ],
+            "captions": {
+              "queue": "partitioned by metric"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Shock Absorber · Zero Dropped Spikes</span><div class=\"rp-flow\"><code>Collector → Kafka (Partitioned Log)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">TSDB consumes at steady pace</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>rainwater retention tank</b> sitting between a sudden thunderstorm and a town's drainage pipe — it absorbs the flash flood safely and lets water drain steadily without flooding the streets!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a Kafka Buffer</small>During a major incident, metric volume often jumps 2–3× right when you need visibility most! Partitioning Kafka by <code>metric_name + host_id</code> buffers bursts on disk, lets <b>TSDB (Time-Series Database)</b> nodes restart or compact without losing a single point, and allows multiple consumers (TSDB + real-time stream alerts) to read the same stream.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Adds a small end-to-end ingestion delay (typically 1–3 seconds) and another distributed cluster to operate. If a TSDB shard falls behind for hours, consumer lag grows and live dashboards temporarily show stale data.</div>"
+        },
+        {
+          "id": "tsdb",
+          "label": "4 · TSDB",
+          "title": "Sharded TSDB Cluster — Built for 10M Append Writes/sec",
+          "html": true,
+          "view": {
+            "explains": "tsdb",
+            "show": [
+              "queue",
+              "tsdb",
+              "rollup"
+            ],
+            "flows": [
+              {
+                "from": "queue",
+                "to": "tsdb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "10M pts/s"
+              },
+              {
+                "from": "tsdb",
+                "to": "rollup",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.35,
+                "label": "flush 2h blocks"
+              }
+            ],
+            "captions": {
+              "tsdb": "Gorilla ~2 B/pt · 3×"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Storage Core · Time-Series Database</span><div class=\"rp-flow\"><code>Write-Ahead Log + MemTable in RAM</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Gorilla-compressed 2h chunks on SSD</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>ledger organized strictly by 2-hour folders</b> instead of one giant alphabetically sorted binder: clerks append new numbers at full speed at the end of today's folder, and dropping 8-day-old data is just tossing one whole folder in the shredder!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we use a Sharded TSDB (Time-Series Database)</small>A <b>TSDB (Time-Series Database)</b> (like Prometheus TSDB, Mimir, VictoriaMetrics, or InfluxDB) buffers recent points in <b>RAM (Random Access Memory)</b>, flushes immutable 2-hour Gorilla-compressed blocks to SSD (~2 bytes/point), and keeps an inverted index mapping labels (<code>service=checkout</code>) to series IDs. Sharding by series hash spreads 10M writes/sec across dozens of nodes with zero <b>SPOF (Single Point of Failure)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small><b>High cardinality</b> (putting unbounded values like <code>user_id</code> in labels) blows up the in-memory inverted index and causes out-of-memory crashes. Also, TSDBs are not built for random SQL joins or row updates.</div>"
+        },
+        {
+          "id": "rollup",
+          "label": "5 · Rollup",
+          "title": "Rollup Workers & Cold Store — Slashing 1-Year Cost by >95%",
+          "html": true,
+          "view": {
+            "explains": "rollup",
+            "show": [
+              "tsdb",
+              "rollup"
+            ],
+            "flows": [
+              {
+                "from": "tsdb",
+                "to": "rollup",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.38,
+                "label": "10s → 1m → 1h"
+              }
+            ],
+            "captions": {
+              "rollup": "S3 cold · 1y TTL"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Cost Control · Tiered Downsampling</span><div class=\"rp-flow\"><code>10s raw (7d) → 1m (30d) → 1h (1y)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">630 TB/yr cut down to ~22 TB/yr</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Turning <b>every minute of last year's CCTV footage into a 1-photo-per-hour time-lapse</b> and storing it in a cheap attic box — you still see the big trends at a tiny fraction of the rent!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added Rollup Workers & Cold Storage</small>Keeping 10-second raw data for a full year at 10M points/sec would eat ~630 <b>TB (terabytes)</b> (~1.9 <b>PB (petabytes)</b> replicated) on expensive SSDs. Background Rollup Workers periodically downsample older chunks into 1-minute and 1-hour aggregates (storing <code>min</code>, <code>max</code>, <code>sum</code>, <code>count</code>) and ship them to cheap object storage (like S3) with automatic <b>TTL (Time To Live)</b> deletion.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Once 10-second raw points expire after 7 days, you <b>cannot zoom into a 5-second micro-spike from 2 months ago</b> — you only see the 1-minute or 1-hour summary. Also requires careful aggregation math so percentiles stay accurate.</div>"
+        },
+        {
+          "id": "query",
+          "label": "6 · Query",
+          "title": "Query Service & Cache — Sub-500 ms Dashboards at Scale",
+          "html": true,
+          "view": {
+            "explains": "query",
+            "show": [
+              "tsdb",
+              "query",
+              "cache",
+              "dash"
+            ],
+            "flows": [
+              {
+                "from": "dash",
+                "to": "query",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.5,
+                "label": "PromQL"
+              },
+              {
+                "from": "query",
+                "to": "cache",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.58,
+                "label": "hit < 50 ms"
+              },
+              {
+                "from": "query",
+                "to": "tsdb",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.42,
+                "label": "miss scan"
+              }
+            ],
+            "captions": {
+              "cache": "30s TTL · hot charts"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Read Layer · Fan-Out + Caching</span><div class=\"rp-flow\"><code>Grafana UI → Query API → Cache / TSDB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Merges hot + cold shards < 500 ms p99</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant expo window with a warming shelf</b>: if 30 engineers order the exact same “Checkout Latency” chart during an outage, the server grabs the freshly plated copy from the shelf instead of cooking it 30 times!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added Query Service & Query Cache</small>The stateless <b>Query Service</b> splits time-range queries cleanly: recent 7-day slices go to hot <b>TSDB (Time-Series Database)</b> shards, older months read from rolled-up cold storage, and results are merged. A <b>Query Cache</b> in <b>RAM (Random Access Memory)</b> caches identical dashboard windows (and historical immutable chunks forever!), protecting the TSDB from outage refresh storms.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Unbounded wildcard queries (like scanning 10 million series over 6 months) can still exhaust Query Service <b>RAM (Random Access Memory)</b> — so you must enforce strict per-query timeouts, max-series caps, and query splitting.</div>"
+        },
+        {
+          "id": "alert",
+          "label": "7 · Alerts",
+          "title": "Alert Manager — Deduplicating & Paging Without Alert Fatigue",
+          "html": true,
+          "view": {
+            "explains": "alert",
+            "show": [
+              "tsdb",
+              "query",
+              "alert"
+            ],
+            "flows": [
+              {
+                "from": "tsdb",
+                "to": "query",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.45,
+                "label": "eval 30s"
+              },
+              {
+                "from": "query",
+                "to": "alert",
+                "kind": "fail",
+                "count": 2,
+                "speed": 0.48,
+                "label": "p99 > 500 ms"
+              }
+            ],
+            "captions": {
+              "alert": "dedupe · route · page"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"bad\">Reaction Layer · Reliable Paging</span><div class=\"rp-flow\"><code>Rule Evaluator (every 15–30 s) → Alert Manager</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Group + Mute Flaps → PagerDuty / Slack</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>smart fire-dispatch officer</b>: if 40 smoke detectors go off in the same building, they send <b>one clear dispatch</b> saying “Building B Floor 3” instead of calling the fire chief 40 separate times!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we need a dedicated Alert Manager</small>Evaluators run rules every 15–30 s (e.g., <code>error_rate &gt; 1% for 3m</code>). The <b>Alert Manager</b> groups related failures into one incident, suppresses duplicate pages during maintenance windows, requires a <code>for: 3m</code> hold window to ignore 1-second blips, and routes to PagerDuty, Slack, or email.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / What if monitoring itself dies?</small>If the Alert Manager or TSDB crashes during a power outage, <b>silence looks identical to “everything is healthy”</b>! Fix: run an external <b>Dead-Man's Switch</b> (heartbeat ping every 1 minute to an independent region — if the heartbeat stops, page immediately!).</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Metrics & Monitoring system diagram",
+        "subtitle": "Every component from host metrics to TSDB, rollups, dashboards, and alerts",
+        "chain": [
+          "100K App Servers",
+          "Metrics Collector",
+          "Kafka Buffer",
+          "Sharded TSDB + Rollups",
+          "Query Service + Cache",
+          "Dashboards & Alerts"
+        ],
+        "items": [
+          {
+            "badge": "Ingest",
+            "label": "Metrics Collector + Kafka Buffer",
+            "detail": "Scrapes or receives 10M points/sec, strips bad labels, and buffers outage surges safely on disk.",
+            "tone": "info"
+          },
+          {
+            "badge": "Store",
+            "label": "Sharded TSDB (Time-Series Database)",
+            "detail": "Appends Gorilla-compressed 2-hour chunks (~2 B/pt) to SSD with zero SPOF (Single Point of Failure).",
+            "tone": "warn"
+          },
+          {
+            "badge": "Tier",
+            "label": "Rollup Workers + Cold Object Store",
+            "detail": "Downsamples 10s → 1m → 1h with TTL expiry, cutting 1-year storage from ~630 TB to ~22 TB.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Read",
+            "label": "Query Service + RAM Cache + Dashboards",
+            "detail": "Fans out across hot/cold tiers and caches popular chart windows for < 500 ms p99 loads.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Alert",
+            "label": "Alert Manager + Dead-Man's Switch",
+            "detail": "Deduplicates flaps, groups correlated failures, and monitors the monitoring pipeline itself.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Evolve from a single collector to a resilient, multi-tier observability platform",
+      "scene": {
+        "kind": "met-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · Pull & Push",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 1 · Flexible metric collection</span><div class=\"rp-flow\"><code>Long-lived servers (Pull /metrics) · Batch jobs (Push)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Unified Metric Collector fleet</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>teacher taking attendance</b> by calling every seated student's name (Pull), plus a <b>sign-in clipboard at the door</b> for guest speakers who only stop by for 30 seconds (Push)!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Collectors gather 10M points/sec cleanly</small>Each app server exposes an <b>HTTP (Hypertext Transfer Protocol)</b> <code>/metrics</code> endpoint. Collectors query Service Discovery (Kubernetes/Consul) and scrape assigned hosts every 10 s — immediately detecting dead hosts if a scrape fails. For short-lived batch jobs or serverless functions that exit before a scrape, a <b>Pushgateway</b> accepts pushed <b>JSON (JavaScript Object Notation)</b>/Protobuf batches.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why consistent hashing matters here</small>Assigning target hosts to Collectors via consistent hashing ensures adding a new Collector moves only a tiny fraction of scrape targets.</div>"
+          },
+          {
+            "label": "2 · Kafka Buffer",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 2 · Durable ingestion buffer</span><div class=\"rp-flow\"><code>Collectors → Kafka (partitioned by series)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Absorbs 3× outage bursts with 0 drops</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>airport baggage carousel loop</b>: even if a plane unloads 400 suitcases at once while one scanner pauses for 20 seconds, bags wait safely on the belt instead of falling on the floor!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Kafka sits between Collectors and TSDB</small>If Collectors wrote straight to the <b>TSDB (Time-Series Database)</b>, any TSDB rolling upgrade or outage spike would cause dropped metrics right when engineers are debugging a crisis. Kafka absorbs bursts, persists batches for hours, and decouples ingestion speed from storage compaction.</div><div class=\"rp-card\" data-kind=\"why\"><small>Partitioning strategy</small>Partition Kafka messages by <code>hash(metric_name + sorted_labels)</code> so every point for the same time series lands on the same TSDB shard in order.</div>"
+          },
+          {
+            "label": "3 · Sharded TSDB",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stage 3 · Write-optimized TSDB</span><div class=\"rp-flow\"><code>WAL + MemTable (RAM) → 2h Gorilla blocks (SSD)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sharded & replicated 3× across zones</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing fast notes on a <b>whiteboard (RAM)</b> backed by a voice recorder (Write-Ahead Log), then snapping a compressed photo into a <b>dated binder every 2 hours</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Inside each TSDB (Time-Series Database) shard</small>1) Every incoming point hits a sequential <b>WAL (Write-Ahead Log)</b> on disk (crash safety) and an in-memory head block in <b>RAM (Random Access Memory)</b>.<br/>2) Every 2 hours, the head block flushes to an immutable Gorilla-compressed chunk (~2 bytes/point) indexed by an inverted label index.<br/>3) Sharding by time-series hash + 3× replication handles 10M writes/sec with zero <b>SPOF (Single Point of Failure)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Instant old-data deletion</small>Because blocks are partitioned by time, expiring 7-day-old raw data is a single O(1) file delete — no expensive row-by-row SQL <code>DELETE</code> scans!</div>"
+          },
+          {
+            "label": "4 · Rollup Workers",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 4 · Tiered downsampling</span><div class=\"rp-flow\"><code>10s raw (7d SSD) → 1m (30d) → 1h (1y S3)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cuts 1-year storage >95% automatically</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>photo app keeping full-resolution RAW photos for this week</b> while archiving lightweight thumbnails for last year in cheap cloud storage!</div><div class=\"rp-card\" data-kind=\"what\"><small>How background Rollup Workers shrink PB to TB</small>Asynchronous compactor workers read closed 2-hour TSDB blocks, downsample them into 1-minute (30-day <b>TTL (Time To Live)</b>) and 1-hour (1-year TTL) summary blocks storing <code>min</code>, <code>max</code>, <code>sum</code>, and <code>count</code>, and upload them to object storage (S3/GCS).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for late-arriving data</small>If a network blip delays a server's metrics by 5 minutes, rollups must wait for a short grace watermark before sealing a 1-minute bucket so numbers stay accurate.</div>"
+          },
+          {
+            "label": "5 · Query & Cache",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 5 · Sub-500 ms dashboard reads</span><div class=\"rp-flow\"><code>Dashboard → Query Frontend + RAM Cache</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Hot SSD + Cold S3 merged transparently</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>research librarian with a photocopier</b>: they fetch recent pages from the front desk (hot TSDB), older pages from the archive (S3 rollups), staple them into one seamless report, and keep a copy ready for the next 50 people who ask!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the Query Service stays fast under incident storms</small>1) <b>Query splitting:</b> breaks a 30-day query into parallel 1-day sub-queries across shards.<br/>2) <b>Tier routing:</b> automatically reads 10s data for “last 1 hour” and 1h rollups for “last 6 months.”<br/>3) <b>Query Cache:</b> caches immutable historical days indefinitely and live rolling windows for 15–30 seconds in <b>RAM (Random Access Memory)</b> — serving popular dashboards under <b>500 ms (milliseconds)</b> <b>p99 (99th percentile)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Blast-radius protection</small>Per-tenant query limits prevent one heavy ad-hoc query from starving the entire engineering org's dashboards.</div>"
+          },
+          {
+            "label": "6 · Alert Pipeline",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Stage 6 · Reliable, noise-free paging</span><div class=\"rp-flow\"><code>Rule Evaluator (15–30s) → Alert Manager</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Dedupe + Group + Route → PagerDuty / Slack</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>24/7 security dispatcher</b> who checks whether a motion sensor stays triggered for 30 seconds (ignoring a passing cat), groups all sensors in the same hallway into one alert, and calls the right guard!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the Alert Pipeline prevents alert fatigue</small>• <b>Pending window (<code>for: 3m</code>):</b> ignores brief 1-second network blips.<br/>• <b>Grouping & inhibition:</b> if an entire rack loses power, suppress 50 individual app-down alerts and send 1 rack-down page.<br/>• <b>Multi-window SLO (Service Level Objective) burn rates:</b> alert fast when your monthly error budget is burning 14× too quickly, instead of noisy single-CPU spikes.</div><div class=\"rp-card\" data-kind=\"good\"><small>High availability</small>Run Alert Manager as a gossip cluster across 3 zones so a failed zone never silences pages or sends duplicate texts.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Metrics & Monitoring architecture at 10M points/sec",
+        "subtitle": "How collection, Kafka buffering, sharded TSDB, rollups, caching, and alerting fit together",
+        "chain": [
+          "Pull/Push Collectors",
+          "Kafka Buffer",
+          "Sharded TSDB (Gorilla)",
+          "Rollup Workers (S3)",
+          "Query Cache (< 500 ms)",
+          "Alert Manager"
+        ],
+        "items": [
+          {
+            "badge": "Collect",
+            "label": "Hybrid Pull + Pushgateway Collectors",
+            "detail": "Scrapes long-lived hosts via Service Discovery and accepts pushed batches from short-lived jobs.",
+            "tone": "info"
+          },
+          {
+            "badge": "Buffer",
+            "label": "Partitioned Kafka Ingestion Log",
+            "detail": "Absorbs 3× outage spikes and decouples TSDB restarts/compactions from live metric writes.",
+            "tone": "ok"
+          },
+          {
+            "badge": "TSDB",
+            "label": "Sharded TSDB + Rollup Workers",
+            "detail": "Writes Gorilla-compressed 2h chunks (~2 B/pt) to SSD and downsamples 1m/1h tiers to S3.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Serve",
+            "label": "Query Cache + Dedicated Alert Pipeline",
+            "detail": "Serves dashboards < 500 ms p99 and deduplicates/routes SLO burn-rate pages reliably.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to evolve from Pull/Push collection to Kafka buffering, sharded TSDB, rollups, query caching, and alert routing."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Trade-offs & Scale",
+      "tag": "TECHNIQUE",
+      "title": "Four critical monitoring trade-offs interviewers always probe",
+      "scene": {
+        "kind": "met-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-offs & Scale",
+        "moments": [
+          {
+            "label": "1/4 · Pull vs Push",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Collection model trade-off</span><div class=\"rp-flow\"><code>Pull (Prometheus scrape) vs Push (Datadog agent)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Hybrid wins in real production fleets</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>manager walking around desks every hour to check progress (Pull)</b> versus <b>field technicians texting updates when they finish a job (Push)</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Comparing Pull vs Push cleanly</small>• <b>Pull (Prometheus):</b> Collectors scrape <code>/metrics</code> via Service Discovery. Pros: Collector controls scrape rate (natural backpressure), and a failed scrape instantly tells you a server is dead! Cons: needs firewall access into targets and misses 5-second batch jobs.<br/>• <b>Push (Datadog / StatsD):</b> Apps push metrics to an endpoint. Pros: works through firewalls and catches short-lived serverless/batch jobs. Cons: a buggy app loop can DDoS your Collector, and silence could mean either “no traffic” or “crashed.”</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview-winning answer</small>Use <b>Pull</b> as the default for long-lived microservices (clean health detection + backpressure) and add a <b>Pushgateway</b> for short-lived batch/Lambda jobs.</div>"
+          },
+          {
+            "label": "2/4 · Cardinality",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">The #1 TSDB killer · Label explosion</span><div class=\"rp-flow\"><code>Good: region (5) × status (4) = 20 series</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Bad: + user_id (10M) = 200M series → OOM!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving a library <b>one shelf per genre (20 shelves)</b> versus creating a <b>brand-new room for every single book ever printed (10 million rooms)</b> — the index alone runs out of space!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why high cardinality crashes TSDB (Time-Series Database) nodes</small>Every unique combination of metric name + label values creates a separate time series in the inverted index stored in <b>RAM (Random Access Memory)</b>. Adding an unbounded label like <code>user_id</code>, <code>request_id</code>, or raw <b>HTTP (Hypertext Transfer Protocol)</b> URL paths multiplies series counts by millions, causing instant out-of-memory (<b>OOM</b>) crashes and multi-minute queries.</div><div class=\"rp-card\" data-kind=\"good\"><small>How to defend against it</small>1) Restrict metric labels to low-cardinality dimensions (<code>region</code>, <code>service</code>, <code>status_code</code>).<br/>2) Enforce per-tenant series caps at the Collector and drop/warn on rogue labels.<br/>3) Put high-cardinality IDs like <code>user_id</code> into logs or traces — never metrics!</div>"
+          },
+          {
+            "label": "3/4 · Compression & TTL",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Storage economics · PB → TB</span><div class=\"rp-flow\"><code>16 B raw → 2 B Gorilla + 1m/1h Rollups</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">95%+ cost cut with automatic TTL tiers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Vacuum-sealing winter coats</b> (Gorilla compression) AND donating coats older than a year (<b>TTL (Time To Live)</b>) so your closet never overflows!</div><div class=\"rp-card\" data-kind=\"what\"><small>Combining Gorilla compression, rollups, and TTL (Time To Live)</small>• <b>Delta-of-delta timestamps:</b> regular 10s intervals compress to 1 bit.<br/>• <b>XOR float compression:</b> steady gauges (like 62.4% <b>CPU (Central Processing Unit)</b>) compress to just a few bits.<br/>• <b>Time-partitioned TTL:</b> dropping expired 7-day raw blocks or 1-year cold blocks deletes whole files cleanly without database fragmentation.</div><div class=\"rp-card\" data-kind=\"why\"><small>Exact precision trade-off</small>Rollups keep exact <code>min</code>, <code>max</code>, <code>sum</code>, and <code>count</code>, while percentiles (like <b>p99 (99th percentile)</b>) require merging histogram buckets (e.g., Prometheus histograms or DDSketch) rather than averaging pre-computed p99s.</div>"
+          },
+          {
+            "label": "4/4 · Meta-Monitoring",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Who watches the watchman?</span><div class=\"rp-flow\"><code>Region A monitoring fails silently</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Independent Region B Dead-Man's Switch pages!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>night watchman who radios headquarters every 15 minutes</b> — if headquarters stops hearing the radio, they immediately send help because silence itself is the emergency!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why monitoring must never share fate with your app</small>If your monitoring cluster runs inside the exact same Kubernetes cluster or cloud region as checkout, a region outage kills both checkout <b>and</b> your Alert Manager — leaving engineers with zero alerts while revenue drops to zero!</div><div class=\"rp-card\" data-kind=\"good\"><small>Three production rules for reliable alerts</small>1) Run monitoring in an <b>isolated cluster/region</b> with separate power and network.<br/>2) Configure an always-firing <b>Dead-Man's Switch</b> (Watchdog alert) that pings an external service every 60 seconds; if the ping stops, page on-call immediately.<br/>3) Test alert pipelines weekly with synthetic fault drills.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Key trade-offs: Pull vs Push, Cardinality, Compression, and Meta-Monitoring",
+        "subtitle": "Four senior-level decisions that separate a textbook diagram from a production-ready platform",
+        "chain": [
+          "Pull + Pushgateway",
+          "Cap Label Cardinality",
+          "Gorilla + Histogram Rollups",
+          "Isolated Dead-Man's Switch"
+        ],
+        "items": [
+          {
+            "badge": "Ingest",
+            "label": "Pull by Default + Pushgateway for Batch",
+            "detail": "Pull gives natural backpressure and instant health checks; Pushgateway covers short-lived jobs.",
+            "tone": "info"
+          },
+          {
+            "badge": "RAM",
+            "label": "Strict Cardinality Guardrails",
+            "detail": "Blocks unbounded labels (user_id, request_id) at the Collector so TSDB inverted indexes never OOM.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Cost",
+            "label": "Gorilla Compression + Histogram Rollups",
+            "detail": "Shrinks storage >95% while preserving accurate p99 percentiles across 1-minute and 1-hour tiers.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Safety",
+            "label": "Out-of-Band Meta-Monitoring",
+            "detail": "Isolated alerting region + Watchdog Dead-Man's Switch guarantees outages never fail silently.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Compare Pull vs Push, Cardinality limits, Gorilla + Rollups, and Meta-Monitoring one trade-off at a time."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Pick the right monitoring setup for 4 real-world workloads",
+      "scene": {
+        "kind": "met-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "Microservices Fleet",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Pull Scrape + Service Discovery + Sharded TSDB</span><div class=\"rp-flow\"><code>Kubernetes Discovery → Pull /metrics (10s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Auto-tracks pods + instant down detection</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>hotel front desk with a live room roster</b> checking every occupied room on schedule — when new guests check in or out, the roster updates automatically!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Pull + Service Discovery shines for Kubernetes fleets</small>Microservices scale up and down constantly. Pairing Pull Collectors (Prometheus/Mimir) with Kubernetes Service Discovery automatically starts scraping new pods within seconds, applies natural backpressure, and marks a pod <code>up=0</code> the moment it stops responding.</div><div class=\"rp-card\" data-kind=\"good\"><small>When to expand later</small>Once a single Prometheus server exceeds ~2–5 million active series, federate or remote-write into a sharded <b>TSDB (Time-Series Database)</b> cluster with Kafka buffering.</div>"
+          },
+          {
+            "label": "Short-Lived Jobs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Best fit: Pushgateway / Push Agent</span><div class=\"rp-flow\"><code>3-second Lambda / Cron job finishes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pushes metrics before exiting → Collector scrapes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>delivery driver dropping a signed receipt in a drop box</b> because they will already be back on the highway before the office opens at 9 AM!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why short-lived batch & serverless jobs need Push</small>A 3-second billing job or AWS Lambda function often starts and terminates between two 10-second Pull scrapes — so a Pull Collector would miss it completely! Having the job push its duration, rows processed, and exit status to a <b>Pushgateway</b> (or push agent) guarantees every run is captured.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Always attach a <b>TTL (Time To Live)</b> to Pushgateway entries so deleted jobs do not keep reporting stale “last run succeeded” metrics forever.</div>"
+          },
+          {
+            "label": "Global SaaS Dashboards",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Multi-Region TSDB + Rollups + Query Cache</span><div class=\"rp-flow\"><code>Regional TSDBs + S3 Rollups + Global Query Cache</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1-year exec charts load < 500 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Regional bank branches</b> keeping daily receipts locally while sending nightly summaries to headquarters — leadership sees a fast global chart without shipping trucks of paper across oceans!</div><div class=\"rp-card\" data-kind=\"what\"><small>Handling multi-region fleets and long-range charts</small>Collect and store raw 10-second metrics inside each region (avoiding expensive cross-region bandwidth for 10M points/sec). Run a global <b>Query Service</b> that fans out across regional clusters, reads pre-computed 1-hour rollups from S3 for multi-month graphs, and caches results in <b>RAM (Random Access Memory)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big bandwidth win</small>Keeping raw writes regional cuts cross-region network transfer costs by >90% while still giving engineers one unified global dashboard.</div>"
+          },
+          {
+            "label": "Strict SLO Alerting",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Best fit: Multi-Window Burn Rate + Dead-Man's Switch</span><div class=\"rp-flow\"><code>99.9% SLO error budget burning 14× fast</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Isolated Alert Manager pages in 2 min</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>smart bank-account fraud alert</b> that texts you only when money is draining dangerously fast — not every time you buy a $4 coffee!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why payment & checkout teams alert on SLO burn rates</small>Paging on “<b>CPU (Central Processing Unit)</b> &gt; 80%” wakes engineers at 3 AM even when customers are completely happy. Instead, alert on customer-visible <b>SLO (Service Level Objective)</b> error-budget burn (e.g., 5-minute + 1-hour error rate windows) evaluated on a dedicated query pool with an external <b>Dead-Man's Switch</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Outcome</small>Far fewer false-positive wakeups, faster detection of real customer pain, and ironclad <b>SLA (Service Level Agreement)</b> protection.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see how Pull/Push, rollups, regional TSDBs, and SLO alerting adapt to workload needs."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "The 30-second pitch and 4 follow-up questions interviewers ask",
+      "scene": {
+        "kind": "met-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second whiteboard pitch</span><div class=\"rp-flow\"><code>10M writes/s · Kafka · Sharded TSDB (Gorilla)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Rollups (22 TB/yr) · Query Cache · Isolated Alerts</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Summarizing a hospital telemetry wing in four beats</b>: bedside sensors (Pull/Push Collectors), a shock-absorbing conveyor (Kafka), compact time-ordered charts (Sharded TSDB + Rollups), and cached nurse screens plus reliable alarms (Query Cache + Alert Manager)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A metrics platform is heavily write-dominant: ~10 million data points per second across 100K hosts versus a few thousand dashboard and alert <b>QPS (Queries Per Second)</b>. I use Pull Collectors with Service Discovery for microservices (plus a Pushgateway for short-lived jobs), buffer bursts in Kafka, and append into a sharded <b>TSDB (Time-Series Database)</b> with Gorilla compression (~2 bytes/point). Background Rollup Workers downsample 10-second raw data into 1-minute and 1-hour tiers in object storage with <b>TTL (Time To Live)</b> expiry, cutting 1-year storage over 95%. On reads, a stateless Query Service with a <b>RAM (Random Access Memory)</b> cache serves dashboards under 500 <b>ms (milliseconds)</b> <b>p99 (99th percentile)</b>, while an isolated Alert Manager with a Dead-Man's Switch protects our <b>SLO (Service Level Objective)</b>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>You immediately anchor on the write-heavy ratio, name the exact storage & compression trick, and proactively address alerting reliability.</div>"
+          },
+          {
+            "label": "Q1 · Pull vs Push",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 1 · Ingestion model</span><div class=\"rp-flow\"><code>Pull (health + backpressure) + Pushgateway (batch)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Best of both worlds</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Taking <b>roll call every 10 seconds</b> for permanent students so you notice absences immediately, while giving short-visit guests a <b>sign-in sheet</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“I default to <b>Pull</b> (Prometheus-style scraping via Service Discovery) for long-lived services because the Collector controls scrape pace — giving built-in backpressure — and a failed <b>HTTP (Hypertext Transfer Protocol)</b> scrape immediately signals a dead host. For short-lived batch jobs, cron tasks, or serverless functions that exit before a scrape, I pair it with a <b>Pushgateway</b> with a short <b>TTL (Time To Live)</b> so transient runs are never missed.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Picking only Push without mentioning DDoS risk from misbehaving apps, or picking only Pull without explaining how 3-second batch jobs get monitored.</div>"
+          },
+          {
+            "label": "Q2 · High Cardinality",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up 2 · Preventing TSDB OOM</span><div class=\"rp-flow\"><code>Drop unbounded labels (user_id, request_id)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Enforce Collector caps · Route to logs/traces</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Refusing to print a <b>separate bus timetable for every individual passenger's name</b> — timetables stay fast only when grouped by route and stop!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“High cardinality is the #1 way teams crash a <b>TSDB (Time-Series Database)</b>: every unique label combination creates a new series in the in-memory inverted index. Adding <code>user_id</code> or raw request IDs multiplies series into the hundreds of millions and triggers out-of-memory crashes. I prevent it by keeping labels strictly low-cardinality (region, service, status), enforcing per-tenant series caps at the Collector, and directing user-level debugging to logs and distributed traces instead.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus senior signal</small>Mention relabeling rules at the Collector that automatically strip or bucket dynamic URL parameters like <code>/orders/12345 → /orders/:id</code>.</div>"
+          },
+          {
+            "label": "Q3 · Storage Cost",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up 3 · Taming PB-scale storage</span><div class=\"rp-flow\"><code>Gorilla (~2 B/pt) + 7d/30d/1y Rollups + S3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cuts 1-year bill by >95%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Compressing daily receipts</b> and keeping only weekly/monthly summaries in cheap attic boxes once a week passes!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Uncompressed 10M points/sec would reach ~5 <b>PB (petabytes)</b> a year. First, Gorilla delta-of-delta timestamp and XOR float compression shrinks each point ~8× down to ~2 bytes (~1.73 <b>TB (terabytes)</b>/day). Second, background Rollup Workers keep 10-second raw data on fast SSD for 7 days, downsample to 1-minute buckets for 30 days, and move 1-hour summaries to cheap S3 object storage for 1 year — shrinking total compressed storage from ~630 TB down to ~22 TB while preserving min, max, sum, count, and histogram buckets.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “we just average the p99 numbers during rollups” — averaging percentiles is mathematically wrong; you must merge histogram buckets!</div>"
+          },
+          {
+            "label": "Q4 · Missed Alerts",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 4 · Reliable alerting during outages</span><div class=\"rp-flow\"><code>Isolated Region + Dedicated Pool + Dead-Man's Switch</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Alerts fire even if primary region dies</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting the <b>fire alarm on its own backup battery</b> and having the security desk check its heartbeat every minute — if the heartbeat stops, they call immediately!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Three things prevent missed alerts during an outage: first, run the monitoring and alerting stack in an <b>isolated cluster/region</b> so it never shares fate with production apps. Second, give alert rule evaluators a <b>dedicated query pool</b> so dashboard refresh storms never starve alert checks. Third, configure an always-firing <b>Dead-Man's Switch</b> (Watchdog heartbeat) sending a ping every minute to an external pager service — if the monitoring pipeline itself dies, the missing heartbeat pages on-call immediately.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus senior signal</small>Mention Alert Manager grouping, inhibition, and <code>for: 3m</code> hold windows so engineers get 1 actionable page instead of 200 noisy ones.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click Full flow or Q1–Q4 to rehearse the 30-second pitch and the 4 follow-up questions interviewers ask most."
+      ],
+      "learned": 5
+    }
+  ]
+}

@@ -1,0 +1,415 @@
+{
+  "slug": "storage-engines-lsm-trees",
+  "title": "B-Trees vs LSM-Trees",
+  "subtitle": "Compare B-Trees (update-in-place sorted pages) against LSM-Tree (Log-Structured Merge-Tree) append-only storage engines to choose the right database internals for reads, writes, and disk space.",
+  "level": "Advanced",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Contrast B-Tree in-place fixed-size pages against LSM-Tree (Log-Structured Merge-Tree) append-only sorted files",
+    "Trace B-Tree reads, in-place page updates, page splits, and WAL (Write-Ahead Log) crash recovery",
+    "Trace LSM-Tree writes through WAL, MemTable in RAM (Random Access Memory), SSTable (Sorted String Table) flushes, compaction, Bloom filters, and tombstones",
+    "Evaluate Write, Read, and Space Amplification using the RUM (Read, Update, Memory overhead) conjecture across real databases",
+    "Choose B-Tree vs LSM-Tree cleanly for order lookups, IoT (Internet of Things) streams, time-series logs, and OLTP (Online Transaction Processing) apps in interviews"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "B-Tree vs LSM-Tree",
+      "tag": "PROBLEM",
+      "title": "Two storage engines that power almost every modern database",
+      "scene": {
+        "kind": "lsm-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "B-Tree vs LSM-Tree",
+        "moments": [
+          {
+            "label": "1 · B-Tree",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Read-optimized · Update in place</span><div class=\"rp-flow\"><code>Find 8 KB page on disk</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Overwrite row in place (~3–4 hops)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>printed encyclopedia with labeled tabs</b>: finding any topic takes just 3 quick flips, and when a fact changes, you erase that exact line on the page and write the new value in the same spot!</div><div class=\"rp-card\" data-kind=\"what\"><small>How a B-Tree storage engine works</small>A <b>B-Tree</b> divides disk storage into fixed-size <b>pages</b> (typically <b>4 KB (kilobytes)</b> to <b>16 KB (kilobytes)</b>) arranged in a balanced sorted tree. Every key lives in <b>one exact leaf page</b>, so lookups follow 3–4 pointer hops from root to leaf. Writes locate that leaf page and <b>overwrite it in place</b> using random disk <b>I/O (Input/Output)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best strength</small>Predictable, blazing-fast point reads and range scans — ideal when reads outnumber writes or strict row locks matter.</div>"
+          },
+          {
+            "label": "2 · LSM-Tree",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Write-optimized · Append only</span><div class=\"rp-flow\"><code>Append to RAM MemTable</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Flush immutable SSTable sequentially</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>cashier jotting new sales onto a fast notepad</b> (never erasing old pages!) and later typing neat, alphabetized summaries into binders during quiet hours!</div><div class=\"rp-card\" data-kind=\"what\"><small>How an LSM-Tree (Log-Structured Merge-Tree) works</small>An <b>LSM-Tree (Log-Structured Merge-Tree)</b> never overwrites old disk blocks in place. New writes append straight to a <b>WAL (Write-Ahead Log)</b> and an in-memory sorted buffer in <b>RAM (Random Access Memory)</b> called a <b>MemTable</b>. When full, it flushes sequentially to disk as an immutable <b>SSTable (Sorted String Table)</b>, turning slow random writes into ultra-fast sequential <b>I/O (Input/Output)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this split exists</small>Even on modern <b>SSD (Solid State Drive)</b> and <b>HDD (Hard Disk Drive)</b> hardware, sequential appends crush scattered random overwrites — so you pick B-Tree for read speed or LSM-Tree for massive write throughput.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each engine to compare B-Tree in-place pages against LSM-Tree (Log-Structured Merge-Tree) append-only sorted files."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "B-Tree Engine",
+      "tag": "TECHNIQUE",
+      "title": "Inside a B-Tree engine: pages, splits, and WAL crash safety",
+      "scene": {
+        "kind": "lsm-btree",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "B-Tree internals",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Balanced tree of fixed pages</span><div class=\"rp-flow\"><code>Root page → Internal → Leaf page</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3–4 hops for millions of keys</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>library card catalog drawer</b>: Drawer 1 tells you the aisle (<code>A–M</code> vs <code>N–Z</code>), the shelf sign points to the exact binder, and the binder page holds the book record in sorted order!</div><div class=\"rp-card\" data-kind=\"what\"><small>What a B-Tree (and B+Tree) actually is</small>Most relational databases use a <b>B+Tree</b> variant where internal pages store only routing keys and child pointers, while <b>leaf pages</b> (typically <b>8 KB (kilobytes)</b> or <b>16 KB (kilobytes)</b>) store the actual sorted rows linked together for range scans. Because each page holds hundreds of keys (high branching factor), a 4-level tree easily indexes hundreds of <b>GB (gigabytes)</b> of data.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why shallow height matters</small>Every extra tree level could mean another disk read, so keeping the tree 3–4 levels tall keeps lookups near ~<b>1 ms (milliseconds)</b> when upper pages stay cached in <b>RAM (Random Access Memory)</b>.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">OLTP & read-heavy default</span><div class=\"rp-flow\"><code>Exact key or range query</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 exact leaf page · predictable latency</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a <b>neatly alphabetized phonebook on the reception desk</b>: when 100 customers call asking for one specific order number, the receptionist opens one exact page and answers immediately!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why & where B-Trees shine</small>B-Trees dominate <b>OLTP (Online Transaction Processing)</b> workloads — banking, e-commerce orders, user profiles, and inventory — where reads are frequent, rows are updated selectively, and range queries like <code>WHERE created_at BETWEEN ...</code> walk linked leaf pages smoothly. Every key exists in only one place, making row-level locking and unique constraints simple.</div><div class=\"rp-card\" data-kind=\"why\"><small>When B-Trees struggle</small>Under intense random writes (like 100,000 sensor ticks per second), jumping all over disk to rewrite scattered <b>8 KB (kilobytes)</b> pages causes heavy random <b>I/O (Input/Output)</b>.</div>"
+          },
+          {
+            "label": "3 · Read Path",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Fast & predictable reads</span><div class=\"rp-flow\"><code>Search key 42</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Root → Branch → Leaf (1 disk read if upper cached)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Using a <b>street directory map</b>: check the city index (cached in your head), flip to district 4, and point straight to house 42 — you never check five different notebooks!</div><div class=\"rp-card\" data-kind=\"what\"><small>Step-by-step B-Tree read path</small>To read key <code>42</code>, the engine starts at the <b>root page</b> (usually pinned in the <b>RAM (Random Access Memory)</b> buffer pool), runs binary search to pick the child pointer covering <code>42</code>, hops through one internal page, and lands on the exact <b>leaf page</b>. Worst case: 3–4 page lookups; warm cache case: just <b>1</b> leaf fetch from <b>SSD (Solid State Drive)</b> in ~<b>1 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Range scan bonus</small>Because leaf pages are sorted and linked side-by-side, reading keys <code>40..60</code> simply follows the next-leaf pointer without climbing back to the root.</div>"
+          },
+          {
+            "label": "4 · In-Place Write",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Overwrite existing page</span><div class=\"rp-flow\"><code>Update key 42</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Read 8 KB page → Modify → Flush 8 KB page</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Correcting <b>one typo on page 182 of a printed book</b>: you have to pull the whole page out, erase the word, reprint the entire page, and slide it back into slot 182!</div><div class=\"rp-card\" data-kind=\"what\"><small>How in-place updates work</small>To update a 100-byte row for key <code>42</code>, a B-Tree locates its <b>8 KB (kilobytes)</b> leaf page, loads it into <b>RAM (Random Access Memory)</b> if absent, modifies the bytes in place, marks the page dirty, and eventually writes the entire <b>8 KB (kilobytes)</b> page back to its original disk address.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The random I/O cost</small>Changing 100 bytes forces an entire <b>8 KB (kilobytes)</b> (or <b>16 KB (kilobytes)</b>) random disk write — a classic source of <b>Write Amplification</b> on both <b>HDD (Hard Disk Drive)</b> and <b>SSD (Solid State Drive)</b>.</div>"
+          },
+          {
+            "label": "5 · Page Split",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Full page splits in half</span><div class=\"rp-flow\"><code>Insert into full 8 KB page</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Split into two 4 KB pages + update parent</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stuffing one more photo into a <b>completely full binder sleeve</b>: you grab a fresh sleeve, move half the photos over, and update the divider tab at the front so both sleeves are listed!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens when a leaf page fills up</small>When a new key must land inside a full leaf page, the engine allocates a new page, moves half the keys into it, and inserts a new separator key into the <b>parent page</b>. If the parent is also full, splits can cascade upward — all the way to creating a new root.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Fragmentation & crash risk</small>Random inserts leave many pages only ~50–70% full (wasted disk space), and a power loss halfway through updating both child pages and the parent could corrupt the tree without crash protection.</div>"
+          },
+          {
+            "label": "6 · WAL Safety",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Crash recovery shield</span><div class=\"rp-flow\"><code>Append edit to WAL first</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Then update dirty pages safely in background</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing every check into a <b>carbon-copy receipt book before reorganizing the filing cabinet</b>: if the lights go out mid-filing, you replay the receipt book from the last checkpoint and lose zero transactions!</div><div class=\"rp-card\" data-kind=\"what\"><small>How WAL (Write-Ahead Log) protects B-Trees</small>Before modifying any B-Tree page on disk, the database appends the change sequentially to a <b>WAL (Write-Ahead Log)</b> file (also called a redo log) and flushes it. If the server crashes mid-page-split, startup reads the <b>WAL (Write-Ahead Log)</b> to replay committed edits and restore a clean, consistent tree.</div><div class=\"rp-card\" data-kind=\"why\"><small>Double-write cost</small>Every B-Tree write is written <i>at least twice</i> — once sequentially to the <b>WAL (Write-Ahead Log)</b>, and later as a full random page write back into the B-Tree file.</div>"
+          },
+          {
+            "label": "7 · B-Tree DBs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Battle-tested relational engines</span><div class=\"rp-flow\"><code>PostgreSQL · MySQL InnoDB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">SQLite · Oracle · SQL Server</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Choosing a <b>classic Swiss army knife</b>: almost every mainstream relational database ships with a B-Tree engine by default because it handles everyday lookups, joins, and transactions reliably!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real databases built on B-Trees</small><b>PostgreSQL</b> (default <b>8 KB (kilobytes)</b> pages + <b>WAL (Write-Ahead Log)</b>), <b>MySQL InnoDB</b> (clustered B+Tree with <b>16 KB (kilobytes)</b> pages), <b>SQLite</b> (single-file B-Tree powering billions of phones), <b>Oracle</b>, and <b>SQL Server</b>. Even document stores like <b>MongoDB (WiredTiger)</b> use a B-Tree engine by default.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview takeaway</small>If a workload needs fast point lookups, strong relational transactions, and balanced read/write traffic, a B-Tree <b>DB (database)</b> is the safest first choice.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "B-Tree Storage Engine Lifecycle",
+        "subtitle": "How a B-Tree serves fast reads, updates pages in place, handles full-page splits, and stays crash-safe.",
+        "chain": [
+          "Balanced pages",
+          "3–4 hop read",
+          "Append WAL",
+          "In-place update",
+          "Split if full"
+        ],
+        "items": [
+          {
+            "badge": "Structure",
+            "label": "Fixed-size sorted pages (8–16 KB)",
+            "detail": "Keys stay sorted inside balanced internal and leaf pages with high branching factor (3–4 levels deep).",
+            "tone": "info"
+          },
+          {
+            "badge": "Read",
+            "label": "Follow pointers to one exact leaf",
+            "detail": "Upper pages stay cached in RAM (Random Access Memory), so most point reads need at most 1 disk fetch (~1 ms).",
+            "tone": "ok"
+          },
+          {
+            "badge": "Safety",
+            "label": "Append to WAL (Write-Ahead Log)",
+            "detail": "Every change hits the sequential WAL first so a sudden crash during a page rewrite never corrupts the tree.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Write",
+            "label": "Overwrite dirty page in place",
+            "detail": "Updating 100 bytes rewrites the full 8 KB (kilobytes) page on disk via random I/O (Input/Output).",
+            "tone": "warn"
+          },
+          {
+            "badge": "Split",
+            "label": "Divide full leaf into two pages",
+            "detail": "Half the keys move to a fresh page and the parent pointer updates, trading brief extra I/O and partial-page space.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→7 to master B-Tree pages, read paths, in-place writes, page splits, WAL (Write-Ahead Log) safety, and real B-Tree databases."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "LSM-Tree Engine",
+      "tag": "TECHNIQUE",
+      "title": "Inside an LSM-Tree engine: MemTable, SSTables, Compaction, and Bloom Filters",
+      "scene": {
+        "kind": "lsm-engine",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "LSM-Tree internals",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Append-only sorted layers</span><div class=\"rp-flow\"><code>RAM MemTable → Immutable SSTables</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Background merge keeps disk tidy</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping an <b>active inbox tray on your desk</b> for new mail, sealing it into a sorted folder whenever it hits 100 letters, and periodically merging old folders into bigger archive boxes!</div><div class=\"rp-card\" data-kind=\"what\"><small>What an LSM-Tree (Log-Structured Merge-Tree) is</small>An <b>LSM-Tree (Log-Structured Merge-Tree)</b> splits storage into a mutable sorted tree in <b>RAM (Random Access Memory)</b> (the <b>MemTable</b>) plus layers of immutable, sorted disk files called <b>SSTable (Sorted String Table)</b> segments (L0, L1, L2…). Because disk files are never modified after creation, every disk write is pure sequential <b>I/O (Input/Output)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Core superpower</small>Absorbs huge write spikes — tens or hundreds of thousands of writes per second per node — without stalling on random disk seeks.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Built for write-heavy scale</span><div class=\"rp-flow\"><code>Random writes → Sequential appends</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">5×–10× higher write throughput</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>court stenographer typing non-stop</b> during a fast trial instead of pausing after every sentence to edit a bound textbook!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why & where LSM-Trees shine</small><b>LSM-Tree (Log-Structured Merge-Tree)</b> engines excel whenever ingestion volume is massive: <b>IoT (Internet of Things)</b> sensor streams, application metrics, time-series logs, messaging histories, and high-churn event stores. Sequential appends saturate <b>SSD (Solid State Drive)</b> and <b>HDD (Hard Disk Drive)</b> bandwidth cleanly and compress well because sorted keys sit side by side.</div><div class=\"rp-card\" data-kind=\"why\"><small>The trade-off you accept</small>Because newer versions of a key live in newer files, reads may need to check multiple layers unless helped by indexes and Bloom filters.</div>"
+          },
+          {
+            "label": "3 · MemTable",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Step 1 · Fast RAM write + WAL</span><div class=\"rp-flow\"><code>Write key → WAL + MemTable</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Acknowledge in ~0.5 ms (milliseconds)!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dropping a <b>new expense receipt into a carbon logbook</b> (so it is safe if the power fails) and clipping it into a <b>sorted desk organizer</b> in under a second!</div><div class=\"rp-card\" data-kind=\"what\"><small>How incoming writes hit WAL & MemTable</small>Every write first appends sequentially to the on-disk <b>WAL (Write-Ahead Log)</b> for durability, then inserts into the in-memory <b>MemTable</b> (usually a Red-Black Tree or Skip List in <b>RAM (Random Access Memory)</b>) so keys stay sorted immediately. Zero random disk seeks happen — the client gets an acknowledgment in ~<b>0.5 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Crash safety built in</small>If power dies before the <b>MemTable</b> flushes, the engine rebuilds the exact in-memory tree by replaying the sequential <b>WAL (Write-Ahead Log)</b> on restart.</div>"
+          },
+          {
+            "label": "4 · Flush",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Step 2 · Freeze & flush to L0</span><div class=\"rp-flow\"><code>MemTable hits ~64 MB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sequential dump → L0 SSTable</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>When your <b>desk organizer reaches 64 folders</b>, you hand it to an assistant to photocopy neatly into a sealed binder while you start a brand-new empty organizer right away!</div><div class=\"rp-card\" data-kind=\"what\"><small>Flushing to an immutable SSTable (Sorted String Table)</small>Once the <b>MemTable</b> crosses its size threshold (illustrative <b>64 MB (megabytes)</b>), it freezes into an immutable MemTable and a fresh active MemTable takes new writes immediately. A background thread streams the frozen keys straight to disk in sorted order as a Level-0 (<code>L0</code>) <b>SSTable (Sorted String Table)</b> file, then discards the old <b>WAL (Write-Ahead Log)</b> segment.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why L0 files overlap</small>Each <code>L0</code> flush comes from a different time window, so multiple <code>L0</code> <b>SSTable (Sorted String Table)</b> files can contain overlapping key ranges — which is why compaction is needed next.</div>"
+          },
+          {
+            "label": "5 · Compaction",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Step 3 · Background merge-sort</span><div class=\"rp-flow\"><code>Many SSTables → Fewer clean levels</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Drops stale versions & reclaims space</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Taking <b>four alphabetized stacks of updated contact cards</b> and merge-sorting them into one clean master binder — throwing away every outdated phone number along the way!</div><div class=\"rp-card\" data-kind=\"what\"><small>How compaction keeps the engine healthy</small>Background <b>compaction</b> runs an N-way merge sort across older <b>SSTable (Sorted String Table)</b> files, keeping only the newest value for each key, dropping deleted entries, and writing larger non-overlapping sorted files into deeper levels (<code>L1</code> = ~<b>256 MB (megabytes)</b>, <code>L2</code> = ~<b>2.5 GB (gigabytes)</b>, typically 10× per level). Two main styles exist: <b>Size-Tiered</b> (write-friendly, used in Cassandra) and <b>Leveled</b> (read/space-friendly, used in RocksDB/LevelDB).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out: compaction storms</small>Heavy compaction burns background disk <b>I/O (Input/Output)</b> and <b>CPU (Central Processing Unit)</b>; if it falls behind, writes stall and tail latency spikes.</div>"
+          },
+          {
+            "label": "6 · Bloom Read",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Step 4 · Skip missing SSTables</span><div class=\"rp-flow\"><code>Check MemTable → Bloom Filters</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Skip 99% of irrelevant SSTables!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking a <b>quick yes/no checklist taped to the front of each archive box</b>: if the checklist says “definitely not inside,” you walk right past that box without opening it!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Bloom filters rescue LSM reads</small>A read checks the <b>MemTable</b> first, then searches <b>SSTable (Sorted String Table)</b> files from newest (<code>L0</code>) to oldest (<code>L2+</code>). Without help, looking up a missing key would scan every file on disk! Each SSTable ships with an in-memory <b>Bloom filter</b> (a tiny probabilistic bit array): it can say <i>“definitely NOT in this file”</i> with 100% certainty (zero false negatives) or <i>“maybe here”</i> (~1% false positive rate), skipping almost every unnecessary disk read.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Pairs with sparse in-memory key indexes so most point reads touch just 1 <b>SSTable (Sorted String Table)</b> block instead of scanning dozens of files.</div>"
+          },
+          {
+            "label": "7 · Tombstone",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Deletes are actually writes!</span><div class=\"rp-flow\"><code>DELETE key 42</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Write tombstone marker → Reclaim at compaction</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Placing a <b>red “CANCELLED” sticky note on top of an old invoice</b> inside a sealed binder — you never rip pages out of old binders; the shredder cleans both up later during archive day!</div><div class=\"rp-card\" data-kind=\"what\"><small>How deletes work in an append-only engine</small>Because an <b>SSTable (Sorted String Table)</b> is immutable, an <b>LSM-Tree (Log-Structured Merge-Tree)</b> cannot erase an old row directly. Instead, <code>DELETE</code> appends a special deletion marker called a <b>tombstone</b> into the <b>MemTable</b>. Readers seeing the tombstone immediately return “not found,” and disk space is only freed once <b>compaction</b> merges the tombstone all the way down to the bottom level.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The tombstone trap</small>Deleting millions of rows in a queue-like table creates a wall of tombstones that range scans must step over — spiking read latency until compaction clears them.</div>"
+          },
+          {
+            "label": "8 · LSM DBs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Powering planet-scale writes</span><div class=\"rp-flow\"><code>RocksDB · Cassandra · ScyllaDB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">HBase · CockroachDB · InfluxDB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Spotting the <b>same high-torque diesel engine under many different trucks</b>: different database brands wrap an LSM-Tree core whenever they need relentless write ingestion!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real databases built on LSM-Trees</small><b>RocksDB</b> (Meta's C++ embedded engine inside <b>CockroachDB</b>, <b>TiKV</b>, and <b>MyRocks</b>), <b>Apache Cassandra</b> &amp; <b>ScyllaDB</b> (wide-column distributed stores), <b>Apache HBase</b>, <b>LevelDB</b>, and time-series engines like <b>InfluxDB</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview bonus</small>Mentioning that <b>CockroachDB</b> and <b>MyRocks</b> run SQL on top of an <b>LSM-Tree (Log-Structured Merge-Tree)</b> (Pebble/RocksDB) shows you know SQL vs NoSQL is separate from storage engine choice!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "LSM-Tree Storage Engine Lifecycle",
+        "subtitle": "How writes turn into sequential disk appends, merge in the background, and stay fast to read.",
+        "chain": [
+          "WAL + MemTable",
+          "Flush L0 SSTable",
+          "Compact levels",
+          "Bloom filter read",
+          "Reclaim tombstones"
+        ],
+        "items": [
+          {
+            "badge": "Ingest",
+            "label": "Append WAL + insert MemTable",
+            "detail": "Writes hit sequential WAL (Write-Ahead Log) and sorted RAM (Random Access Memory) MemTable in ~0.5 ms (milliseconds).",
+            "tone": "ok"
+          },
+          {
+            "badge": "Flush",
+            "label": "Freeze ~64 MB MemTable to L0",
+            "detail": "Full MemTable flushes sequentially as an immutable L0 SSTable (Sorted String Table) with zero random seeks.",
+            "tone": "info"
+          },
+          {
+            "badge": "Compact",
+            "label": "Merge-sort SSTables across levels",
+            "detail": "Background compaction deduplicates overwritten keys and organizes non-overlapping L1/L2+ files.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Read",
+            "label": "Bloom filters skip missing files",
+            "detail": "Probabilistic Bloom filters eliminate ~99% of unnecessary SSTable disk checks on point lookups.",
+            "tone": "info"
+          },
+          {
+            "badge": "Delete",
+            "label": "Append tombstone, purge later",
+            "detail": "Deletes write a tombstone marker; actual bytes are reclaimed only when compaction reaches the bottom level.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→8 to follow an LSM-Tree (Log-Structured Merge-Tree) from MemTable and WAL through SSTable flushes, compaction, Bloom filters, and tombstones."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Amplification",
+      "tag": "TECHNIQUE",
+      "title": "The RUM Conjecture: Write, Read, and Space Amplification",
+      "scene": {
+        "kind": "lsm-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Amplification trade-offs",
+        "moments": [
+          {
+            "label": "1/4 · Write Amplification",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Extra disk bytes written per 1 byte</span><div class=\"rp-flow\"><code>100 B user write</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">B-Tree: ~16 KB (WAL+page) · LSM: ~10–30× over levels</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Mailing a <b>1-line postcard inside a heavy cardboard box</b> (B-Tree rewriting a full page) versus <b>copying your notes into bigger binders every Friday</b> (LSM-Tree compaction) — both move more paper than the original sentence!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Write Amplification means</small><b>Write Amplification</b> is the ratio of total bytes physically written to <b>SSD (Solid State Drive)</b> or <b>HDD (Hard Disk Drive)</b> divided by the logical bytes your app wrote. B-Trees suffer high per-write amplification when a tiny 100-byte update rewrites an entire <b>8 KB (kilobytes)</b>–<b>16 KB (kilobytes)</b> page plus <b>WAL (Write-Ahead Log)</b>. An <b>LSM-Tree (Log-Structured Merge-Tree)</b> has tiny immediate write cost, yet Leveled compaction rewrites data across levels over time (illustrative <b>10×–30×</b> total), while Size-Tiered keeps it lower (~<b>4×–10×</b>).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why SSDs care</small>Flash cells on an <b>SSD (Solid State Drive)</b> wear out after finite erase cycles — high Write Amplification shortens drive lifespan and steals I/O bandwidth.</div>"
+          },
+          {
+            "label": "2/4 · Read Amplification",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Extra disk reads per 1 lookup</span><div class=\"rp-flow\"><code>1 key lookup</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">B-Tree: 1 leaf · LSM: MemTable + L0 + L1…</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Looking up a word in <b>one single dictionary</b> (B-Tree) versus checking <b>this week's addendum, last month's supplement, and the main dictionary</b> (LSM-Tree)!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Read Amplification means</small><b>Read Amplification</b> is how many disk reads or page checks one logical query triggers. A B-Tree has minimal Read Amplification because each key lives in <b>one exact leaf page</b> (3–4 hops, typically 1 disk fetch with warm <b>RAM (Random Access Memory)</b> cache). An <b>LSM-Tree (Log-Structured Merge-Tree)</b> may inspect the <b>MemTable</b>, multiple overlapping <code>L0</code> <b>SSTable (Sorted String Table)</b> files, and deeper levels — mitigated heavily by <b>Bloom filters</b> and block caches.</div><div class=\"rp-card\" data-kind=\"good\"><small>Key engineering rule</small>Range scans on LSM-Trees cannot use point Bloom filters as easily, so short range queries over many L0 files pay higher Read Amplification than B-Tree linked leaves.</div>"
+          },
+          {
+            "label": "3/4 · Space Amplification",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Extra disk space per 1 GB data</span><div class=\"rp-flow\"><code>100 GB logical data</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">B-Tree: ~130–160 GB · LSM Leveled: ~110 GB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Comparing a <b>half-empty filing cabinet with gaps in every drawer</b> (B-Tree fragmentation) against <b>tightly packed vacuum bags</b> — except you need a spare empty room while repacking (Size-Tiered compaction)!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Space Amplification means</small><b>Space Amplification</b> is disk space consumed divided by actual live data size. B-Trees leave pages ~30–50% empty after random splits (illustrative <b>1.3×–1.6×</b>). <b>Leveled LSM-Tree</b> compaction packs sorted <b>SSTable (Sorted String Table)</b> blocks tightly with strong compression (~<b>1.1×</b> overhead!), whereas <b>Size-Tiered LSM</b> temporarily needs up to <b>2×</b> free disk space during huge merges and holds stale overwritten copies until compacted.</div><div class=\"rp-card\" data-kind=\"why\"><small>The RUM (Read, Update, Memory overhead) Conjecture</small>The <b>RUM (Read, Update, Memory overhead)</b> conjecture states you can optimize at most <b>2 of the 3</b> overheads (Read, Update/Write, Memory/Space) at once — improving one inevitably pushes cost onto another!</div>"
+          },
+          {
+            "label": "4/4 · Real DB Matrix",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Map real engines to RUM</span><div class=\"rp-flow\"><code>Postgres/InnoDB → B-Tree</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">RocksDB (Leveled) · Cassandra (Size-Tiered)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Picking between a <b>city sedan</b> (B-Tree: balanced &amp; quick to park), a <b>freight train</b> (Size-Tiered LSM: huge cargo throughput), and a <b>high-speed cargo van</b> (Leveled LSM: compact &amp; tidy)!</div><div class=\"rp-card\" data-kind=\"what\"><small>How production databases trade off RUM</small>• <b>PostgreSQL / MySQL InnoDB (B-Tree):</b> Low Read Amp, predictable ~<b>1 ms (milliseconds)</b> reads, higher random Write Amp &amp; page fragmentation.<br/>• <b>RocksDB / Pebble / CockroachDB (Leveled LSM):</b> Very low Space Amp (~1.1×) and good reads via Bloom filters, higher background compaction Write Amp.<br/>• <b>Cassandra / ScyllaDB (Size-Tiered LSM):</b> Lowest Write Amp for huge ingest bursts, higher temporary Space Amp (~2×) and Read Amp across tiers.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview gold</small>Naming <b>RUM (Read, Update, Memory overhead)</b> and contrasting <b>Leveled</b> vs <b>Size-Tiered</b> compaction immediately signals senior storage-engine mastery.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "RUM Amplification Trade-Off Checklist",
+        "subtitle": "Use the RUM (Read, Update, Memory overhead) conjecture to evaluate any storage engine objectively.",
+        "chain": [
+          "Measure Write Amp",
+          "Measure Read Amp",
+          "Measure Space Amp",
+          "Pick engine & compaction"
+        ],
+        "items": [
+          {
+            "badge": "Update",
+            "label": "Check Write Amplification",
+            "detail": "B-Trees rewrite full 8–16 KB pages randomly; LSM-Trees batch sequentially then pay background compaction writes.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Read",
+            "label": "Check Read Amplification",
+            "detail": "B-Trees hit 1 leaf page; LSM-Trees check MemTable + SSTables and rely on Bloom filters to skip files.",
+            "tone": "info"
+          },
+          {
+            "badge": "Space",
+            "label": "Check Space Amplification",
+            "detail": "Leveled LSM achieves ~1.1× tight packing; B-Trees fragment to ~1.5×; Size-Tiered LSM needs up to ~2× headroom.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Match",
+            "label": "Align engine to workload bottleneck",
+            "detail": "Optimize for your dominant pain point — you can tune at most 2 of 3 RUM dimensions simultaneously.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to compare Write, Read, and Space Amplification using the RUM (Read, Update, Memory overhead) conjecture and real databases."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Choose B-Tree vs LSM-Tree for 4 real production workloads",
+      "scene": {
+        "kind": "lsm-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick the right storage engine",
+        "moments": [
+          {
+            "label": "Order Lookups",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: B-Tree (PostgreSQL / InnoDB)</span><div class=\"rp-flow\"><code>90% reads · 10% updates</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 leaf fetch (~1 ms) · Clean row locks</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>airline check-in counter looking up passenger reservations</b> all day: thousands of instant lookups by booking ID and occasional seat changes — one clean sorted index beats searching five separate logs!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why B-Tree wins for Order Lookups</small>An e-commerce order service is read-heavy with frequent point lookups (<code>order_id</code>), customer date-range scans, and occasional status updates (<code>PAID → SHIPPED</code>). A B-Tree delivers predictable ~<b>1 ms (milliseconds)</b> reads, fast linked-leaf range scans, and zero background compaction latency spikes.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why LSM-Tree is overkill here</small>You would pay extra Read Amplification and compaction tuning complexity without needing extreme write ingestion.</div>"
+          },
+          {
+            "label": "IoT Sensor Stream",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: LSM-Tree (Cassandra / ScyllaDB)</span><div class=\"rp-flow\"><code>500K writes/sec · Append-only</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sequential WAL + MemTable (~0.5 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Recording <b>live heartbeat readings from 100,000 smartwatches</b>: data floods in nonstop by timestamp, so you stream it onto fresh reels at top speed instead of jumping around an index!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why LSM-Tree (Log-Structured Merge-Tree) wins for IoT (Internet of Things)</small><b>IoT (Internet of Things)</b> telemetry sends hundreds of thousands of small sensor payloads per second with rare updates. An <b>LSM-Tree (Log-Structured Merge-Tree)</b> turns every write into a ~<b>0.5 ms (milliseconds)</b> <b>RAM (Random Access Memory)</b> <b>MemTable</b> insert plus sequential <b>WAL (Write-Ahead Log)</b> append, then compresses sorted <b>SSTable (Sorted String Table)</b> blocks tightly on disk.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why B-Tree struggles here</small>Constant scattered inserts across millions of device IDs trigger nonstop random <b>8 KB (kilobytes)</b> page writes and page splits, saturating disk <b>I/O (Input/Output)</b>.</div>"
+          },
+          {
+            "label": "Time-Series Logs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: LSM-Tree (InfluxDB / RocksDB)</span><div class=\"rp-flow\"><code>Append logs · Drop old partitions</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">High compression · Zero tombstones on TTL (Time-To-Live) drop</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Filing <b>daily security camera tapes by date</b>: you record straight to today's tape, compress yesterday's tape tightly, and after 30 days you toss the whole tape in the bin at once!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why LSM-Tree wins for Time-Series Logs</small>Server logs and metrics are 99% append-only writes ordered by time, read mostly in recent windows, and expired in bulk after 7–30 days. An <b>LSM-Tree (Log-Structured Merge-Tree)</b> with time-windowed <b>SSTable (Sorted String Table)</b> files achieves awesome compression (low Space Amplification) and drops expired days by deleting whole files — avoiding the <b>tombstone</b> trap completely!</div><div class=\"rp-card\" data-kind=\"good\"><small>Pro architectural trick</small>Always pair time-series LSM stores with <b>Time-Window Compaction</b> so expired logs drop cleanly as whole files instead of row-by-row deletes.</div>"
+          },
+          {
+            "label": "Mixed OLTP App",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Winner: B-Tree default (or Leveled LSM)</span><div class=\"rp-flow\"><code>Balanced reads + writes + SQL</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">B-Tree for predictable p99 · Leveled LSM at huge write scale</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Choosing a <b>reliable all-weather SUV</b> for daily family driving (B-Tree), and only switching to a <b>heavy-duty pickup</b> (Leveled LSM) once you start hauling gravel every single afternoon!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to decide for a mixed OLTP (Online Transaction Processing) app</small>For standard <b>OLTP (Online Transaction Processing)</b> apps (accounts, billing, <b>SaaS (Software as a Service)</b> workspaces), start with a <b>B-Tree</b> (PostgreSQL or MySQL InnoDB) for predictable <b>p99 (99th-percentile tail latency)</b>, effortless secondary indexes, and strong row locking. Upgrade to a <b>Leveled LSM-Tree</b> SQL engine (like CockroachDB/RocksDB or MyRocks) when write throughput outgrows single-node random <b>I/O (Input/Output)</b> or disk compression savings matter across terabytes.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview standout</small>Never pick LSM-Tree blindly just because it sounds “advanced” — tie your engine choice directly to the read/write ratio, p99 latency budget, and data size.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each production workload to see whether B-Tree or LSM-Tree (Log-Structured Merge-Tree) wins — and why."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain B-Trees vs LSM-Trees in an interview",
+      "scene": {
+        "kind": "lsm-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>B-Tree: Fast reads, in-place pages</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">LSM-Tree: Fast sequential writes, background merge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Two ways to run a warehouse</b>: updating items neatly on labeled shelves right away (<b>B-Tree</b>, fast to find) versus stacking incoming boxes at the loading dock and sorting them overnight (<b>LSM-Tree</b>, fast to unload)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“B-Trees store sorted keys in fixed <b>8 KB (kilobytes)</b>–<b>16 KB (kilobytes)</b> pages updated in place with a <b>WAL (Write-Ahead Log)</b> for crash safety — giving predictable ~<b>1 ms (milliseconds)</b> reads and clean range scans at the cost of random write <b>I/O (Input/Output)</b>. An <b>LSM-Tree (Log-Structured Merge-Tree)</b> buffers writes in a <b>RAM (Random Access Memory)</b> <b>MemTable</b> and flushes immutable <b>SSTable (Sorted String Table)</b> files sequentially, trading background <b>compaction</b> and slightly more read work (helped by <b>Bloom filters</b>) for massive write throughput. Under the <b>RUM (Read, Update, Memory overhead)</b> conjecture, I pick B-Tree for read-heavy <b>OLTP (Online Transaction Processing)</b> and LSM-Tree for write-heavy <b>IoT (Internet of Things)</b> or time-series workloads.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Hits both data structures, disk I/O physics, WAL, Bloom filters, compaction, and the RUM trade-off in one crisp 30-second framework.</div>"
+          },
+          {
+            "label": "Q1 · Fast Writes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Sequential vs random I/O</span><div class=\"rp-flow\"><code>B-Tree: Random page seek + rewrite</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">LSM-Tree: Append WAL + RAM MemTable</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Writing a new line at the bottom of a notebook</b> (1 swift stroke) versus <b>hunting for page 314, erasing a line, and rewriting the whole page</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“An <b>LSM-Tree (Log-Structured Merge-Tree)</b> converts random key writes into pure sequential disk appends. On the write path, it only appends to the <b>WAL (Write-Ahead Log)</b> and inserts into an in-memory <b>MemTable</b> in <b>RAM (Random Access Memory)</b> (~<b>0.5 ms (milliseconds)</b>), then flushes large sorted <b>64 MB (megabytes)</b> <b>SSTable (Sorted String Table)</b> files sequentially. A B-Tree must locate and rewrite scattered <b>8 KB (kilobytes)</b>–<b>16 KB (kilobytes)</b> pages on disk — causing random <b>I/O (Input/Output)</b> and occasional page splits.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus nuance</small>Even on an <b>SSD (Solid State Drive)</b> with no spinning arm, sequential large writes align cleanly with flash erase blocks and avoid internal controller garbage collection stalls.</div>"
+          },
+          {
+            "label": "Q2 · Bloom Filter",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Probabilistic read accelerator</span><div class=\"rp-flow\"><code>Key missing in SSTable?</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Bloom says “Definitely NO” → 0 disk reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bouncer holding a compact guest-list summary</b> outside each room: if they say “not in here,” you skip the room 100% safely; if they say “maybe,” you peek inside to confirm!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Because an <b>LSM-Tree (Log-Structured Merge-Tree)</b> spreads keys across multiple <b>SSTable (Sorted String Table)</b> levels, looking up a non-existent key could wastefully read every file on disk. Each SSTable keeps a tiny in-memory <b>Bloom filter</b> — a bit array using hash functions — that guarantees <b>zero false negatives</b>. If it says ‘no,’ we skip that SSTable completely; if it says ‘maybe’ (typically ~1% false positives), we check the SSTable's index block.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out: range queries</small>Standard Bloom filters check exact keys, not ranges — so range scans still merge across levels unless the engine adds prefix Bloom filters.</div>"
+          },
+          {
+            "label": "Q3 · Compaction",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Leveled vs Size-Tiered</span><div class=\"rp-flow\"><code>Compaction stalls I/O?</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Rate-limit compaction + pick right strategy</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Cleaning a restaurant kitchen while dinner service is running</b>: if the crew scrubs too aggressively at 7 PM, orders slow down (tail latency spike); if they never clean, dirty plates bury the counter!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Background <b>compaction</b> merges <b>SSTable (Sorted String Table)</b> files to remove overwritten values, bound read depth, and reclaim space. The hidden risk is a <b>compaction storm</b>: heavy background merge <b>I/O (Input/Output)</b> competes with live user queries and can cause p99 latency spikes or write stalls. I mitigate it by rate-limiting compaction bandwidth, provisioning fast <b>SSD (Solid State Drive)</b> headroom, and picking <b>Size-Tiered</b> for pure write bursts vs <b>Leveled</b> for tight space (~1.1×) and steadier reads.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you know the real operational failure mode of LSM-Trees in production, not just the textbook write advantage.</div>"
+          },
+          {
+            "label": "Q4 · Tombstone Trap",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Append-only delete hazard</span><div class=\"rp-flow\"><code>Millions of deletes → Tombstone wall</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Range scans stall · Use TTL (Time-To-Live) file drops!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Trying to find the next active task in a <b>to-do list where the first 50,000 items are crossed out in red ink</b> — you still have to flip past every single crossed-out line!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“In an <b>LSM-Tree (Log-Structured Merge-Tree)</b>, a <code>DELETE</code> does not erase bytes — it appends a <b>tombstone</b> marker. Space is only reclaimed when <b>compaction</b> merges that tombstone all the way to the bottom level. If you build a job queue on Cassandra and delete millions of processed rows, range scans must wade through mountains of tombstones, causing timeouts and memory pressure. The fix is avoiding queue-like deletes on LSM stores or partitioning by time so expired <b>SSTable (Sorted String Table)</b> files drop whole without tombstones.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Senior signal</small>Calling out the queue-on-LSM tombstone anti-pattern (and recommending a proper broker or time-window file drops) is a classic staff-level answer.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions on fast writes, Bloom filters, compaction storms, and the tombstone trap."
+      ],
+      "learned": 5
+    }
+  ]
+}

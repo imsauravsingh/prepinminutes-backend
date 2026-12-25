@@ -1,0 +1,1169 @@
+{
+  "slug": "social-news-feed",
+  "title": "Design a News Feed (Twitter/X)",
+  "subtitle": "Design a high-scale social News Feed like Twitter/X: size 500M DAU (Daily Active Users) and 300K peak QPS (Queries Per Second), combine Fan-Out on Write (Push) and Fan-Out on Read (Pull) to defeat the Celebrity Problem, cache timelines in Redis RAM (Random Access Memory), and serve ranked feeds under 200 ms (milliseconds) p99 (99th percentile).",
+  "level": "Practice",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Users",
+      "caption": "300K reads/s peak",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "lb",
+      "label": "Load\nBalancer",
+      "sub": "API gateway",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "route",
+      "u": 5.5,
+      "v": 4,
+      "size": 0.94
+    },
+    {
+      "id": "post",
+      "label": "Post\nAPI",
+      "sub": "publish writes",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 11,
+      "v": -1.5,
+      "size": 0.94
+    },
+    {
+      "id": "feed",
+      "label": "Feed\nService",
+      "sub": "merge & rank",
+      "shape": "hex",
+      "color": "server",
+      "icon": "layers",
+      "u": 11,
+      "v": 9.5,
+      "size": 0.94
+    },
+    {
+      "id": "queue",
+      "label": "Fan-Out\nQueue",
+      "sub": "async events",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "layers",
+      "u": 16.5,
+      "v": -3.5,
+      "size": 0.88
+    },
+    {
+      "id": "fanout",
+      "label": "Fan-Out\nWorkers",
+      "sub": "push IDs",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "split",
+      "u": 16.5,
+      "v": 2.5,
+      "size": 0.9
+    },
+    {
+      "id": "inbox",
+      "label": "Redis\nInbox",
+      "sub": "500 IDs / user",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 16.5,
+      "v": 9.5,
+      "size": 0.9
+    },
+    {
+      "id": "graph",
+      "label": "Graph\nDB",
+      "sub": "follow edges",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "users",
+      "u": 22,
+      "v": 2.5,
+      "size": 0.84
+    },
+    {
+      "id": "db",
+      "label": "Post\nDB",
+      "sub": "text & media",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 22,
+      "v": 9.5,
+      "size": 0.84
+    }
+  ],
+  "links": [
+    {
+      "a": "users",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "post",
+      "via": [
+        [
+          8.2,
+          4
+        ],
+        [
+          8.2,
+          -1.5
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "feed",
+      "via": [
+        [
+          8.2,
+          4
+        ],
+        [
+          8.2,
+          9.5
+        ]
+      ]
+    },
+    {
+      "a": "post",
+      "b": "queue",
+      "via": [
+        [
+          13.8,
+          -1.5
+        ],
+        [
+          13.8,
+          -3.5
+        ]
+      ]
+    },
+    {
+      "a": "queue",
+      "b": "fanout"
+    },
+    {
+      "a": "fanout",
+      "b": "graph"
+    },
+    {
+      "a": "fanout",
+      "b": "inbox"
+    },
+    {
+      "a": "feed",
+      "b": "inbox"
+    },
+    {
+      "a": "inbox",
+      "b": "db"
+    },
+    {
+      "a": "post",
+      "b": "db",
+      "dash": true,
+      "via": [
+        [
+          13.8,
+          -1.5
+        ],
+        [
+          13.8,
+          5.5
+        ],
+        [
+          19.2,
+          5.5
+        ],
+        [
+          19.2,
+          9.5
+        ]
+      ]
+    },
+    {
+      "a": "feed",
+      "b": "graph",
+      "dash": true,
+      "via": [
+        [
+          13.8,
+          9.5
+        ],
+        [
+          13.8,
+          6
+        ],
+        [
+          19.2,
+          6
+        ],
+        [
+          19.2,
+          2.5
+        ]
+      ]
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Compare Fan-Out on Write (Push) vs Fan-Out on Read (Pull) and combine them into a Hybrid architecture that handles 100M-follower celebrities",
+    "Size 500M DAU (Daily Active Users), 6K peak write QPS (Queries Per Second), 300K peak read QPS, 40 TB (terabytes)/year storage, and 5 TB Redis inbox RAM (Random Access Memory)",
+    "Keep timeline loads under 200 ms (milliseconds) p99 (99th percentile) using precomputed Redis Sorted Sets, async fan-out queues, and post hydration with CDN (Content Delivery Network) media",
+    "Use cursor-based Snowflake ID pagination instead of SQL (Structured Query Language) OFFSET so live scrolling never skips or duplicates posts",
+    "Answer senior interview follow-ups on the Celebrity Problem, Push vs Pull trade-offs, pagination, and ranking latency budgets cleanly"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, see what a News Feed does for everyday people",
+      "scene": {
+        "kind": "feed-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · End-user view</span><div class=\"rp-flow\"><code>Follow 200 friends & creators</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Visiting 200 profiles manually is impossible</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having to <b>walk to 200 different neighborhood houses every morning</b> just to check if anyone pinned a new note on their front door!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why people need a News Feed</small>Look at your phone on the right: without a feed, pulling to refresh gets stuck checking 200 friends one by one — your screen stays stale and you miss updates from Maya, Sam, and Priya. Press <b>Next</b> to see Maya share a photo!</div>"
+          },
+          {
+            "label": "2 · Post Update",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Creator action · One tap</span><div class=\"rp-flow\"><code>Maya picks a photo → Tap Post Now</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Saved & ready for 1,800 followers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dropping a <b>single postcard at the local post office</b> — Maya writes it once, and the mail service takes care of copying and delivering it to everyone on her list!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens when Maya shares a photo</small>Look at Maya&apos;s phone on the left: she picks a photo, adds a caption, and taps <b>Post Now</b>. She does not need to message 1,800 followers individually — the app accepts the post once and immediately starts delivering it behind the scenes.</div>"
+          },
+          {
+            "label": "3 · Timeline Updates",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Issue resolved · One unified stream</span><div class=\"rp-flow\"><code>200 followed accounts</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Merged into Your Scrolling Feed</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening your <b>personalized morning newspaper</b> that already gathered stories from all 200 people you care about and placed Maya&apos;s freshest photo right on page one!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the Home Timeline solves the pain</small>Look at your scrolling feed on the right: the moment you open the app, Maya&apos;s new photo sits cleanly at the top alongside updates from Sam and Priya — switch between <b>Latest</b> and <b>For You</b> to re-sort instantly.</div>"
+          },
+          {
+            "label": "4 · Scroll & Like",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">End payoff · Instant scroll + reactions</span><div class=\"rp-flow\"><code>Scroll pastel cards · Tap Like ❤</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Live counter syncs back to Maya</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Flipping through a <b>never-ending magazine</b> where tapping a heart instantly lets Maya know you smiled, and new pages glide in before you even reach the bottom!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why this feels magical at global scale</small>Whether you follow 50 friends or 1,000 creators, your feed opens in the blink of an eye, scrolls smoothly without repeating posts, and syncs live likes back to creators. Real apps like <b>X (Twitter)</b>, <b>Instagram</b>, <b>LinkedIn</b>, and <b>Threads</b> all solve this exact problem.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to see what a News Feed does for everyday users before diving into backend architecture."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two ways to build a News Feed: Push (Fan-Out on Write) vs Pull (Fan-Out on Read)",
+      "scene": {
+        "kind": "feed-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Fan-Out on Write (Push)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Precomputed inbox · Ultra-fast reads</span><div class=\"rp-flow\"><code>User posts → Push post ID to every follower's Redis inbox</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Read feed = 1 fast RAM lookup (~20 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Delivering a printed newspaper to every subscriber's doorstep at 5 AM</b>: the delivery truck does extra work upfront, so when you wake up, your paper is already sitting right outside your door!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Fan-Out on Write (Push) works</small>The moment Alice publishes a post, background workers look up all of Alice's followers in the <b>Graph DB (Database)</b> and push Alice's tiny 8-byte <code>post_id</code> into each follower's precomputed timeline list in <b>Redis RAM (Random Access Memory)</b>. When Bob opens the app, the Feed Service simply reads Bob's ready-made inbox in <b>~20 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Where pure Push breaks: the Celebrity Problem</small>If a regular user has 200 followers, 200 tiny pushes finish in milliseconds. But if a celebrity has <b>100 million followers</b>, pushing 100 million copies on a single post clogs queues for minutes and melts write capacity — plus you waste <b>RAM (Random Access Memory)</b> pushing to inactive users who never log in!</div>"
+          },
+          {
+            "label": "2 · Fan-Out on Read (Pull)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">On-demand merge · Zero write amplification</span><div class=\"rp-flow\"><code>User opens feed → Fetch followees' latest posts & merge</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Fast writes · Slow reads at scale</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Walking into a library and pulling the newest issue from 500 different magazine racks yourself</b> every time you want to read the news — publishers do zero delivery work, but you wait while everything is gathered!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Fan-Out on Read (Pull) works</small>When a celebrity posts, the server writes the post <b>once</b> to the <b>Post DB (Database)</b> and stops — zero fan-out! Later, when Bob opens his home timeline, the Feed Service fetches the list of accounts Bob follows, pulls their recent posts, merges them by timestamp, and returns the top 20.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why production feeds use Hybrid (Push + Pull)</small>Pull handles 100M-follower celebrities effortlessly, but pulling 500 regular friends on every single scroll at <b>300,000 QPS (Queries Per Second)</b> is far too slow. The winning architecture combines both: <b>Push for regular users</b>, <b>Pull &amp; merge at read time for celebrities</b>!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Compare Fan-Out on Write (Push) and Fan-Out on Read (Pull) to see why real social feeds combine both into a Hybrid design."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Sizing",
+      "tag": "TECHNIQUE",
+      "title": "Size the traffic, storage, inbox RAM, and celebrity spike before drawing boxes",
+      "scene": {
+        "kind": "feed-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Sizing",
+        "moments": [
+          {
+            "label": "1 · Scope",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify before drawing</span><div class=\"rp-flow\"><code>In scope: Post + Follow + Home Feed</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Target: < 200 ms p99 · High Availability</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Agreeing on <b>how many lanes a bridge needs and its speed limit</b> before pouring concrete — five minutes of scoping keeps your design focused on the real bottlenecks!</div><div class=\"rp-card\" data-kind=\"what\"><small>Lock in functional and non-functional scope</small><b>In scope:</b> publish text/photo posts, follow/unfollow users, and load a fast Home Timeline.<br/><b>Out of scope for initial pass:</b> direct messaging, full-text search, and ad bidding auctions.<br/><b>Non-functional SLA (Service Level Agreement):</b> load home feed under <b>200 ms (milliseconds)</b> at <b>p99 (99th percentile)</b>, <b>HA (High Availability)</b> over strict consistency (a 1–2 second delay before a new post appears is totally acceptable!).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why eventual consistency is your superpower here</small>Unlike a bank transfer, nobody notices if a friend's tweet appears 2 seconds later — that lets us push fan-out work off the critical write path into async queues.</div>"
+          },
+          {
+            "label": "2 · 500M DAU · 6K W/s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Write traffic math · Publish QPS</span><div class=\"rp-flow\"><code>100M posts/day ÷ 86,400 s ≈ 1.2K avg</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">5× peak burst ≈ 6,000 writes/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Counting <b>how many authors drop letters into mailboxes each second</b> — modest compared to readers, until a big live event like the World Cup sends everyone posting at once!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope write QPS (Queries Per Second)</small>Assume <b>500M DAU (Daily Active Users)</b> where ~20% post once per day = <b>100M new posts/day</b>.<br/>• <b>Average writes:</b> 100M ÷ 86,400 seconds ≈ <b>~1,200 QPS (Queries Per Second)</b>.<br/>• <b>Peak writes (5×):</b> breaking news or live sports can spike publishing to <b>~6,000 writes/s</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this number decides</small>6,000 raw post writes/s is easy for a sharded <b>DB (Database)</b> — the hidden write explosion only happens when those posts <b>fan out</b> to millions of followers!</div>"
+          },
+          {
+            "label": "3 · 300K Peak R/s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Read traffic math · ~50:1 read-heavy</span><div class=\"rp-flow\"><code>5B feed loads/day ≈ 60K avg R/s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">5× peak burst ≈ 300,000 reads/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stadium scoreboard</b>: one operator updates the score once a minute, while 50,000 fans glance up at it every few seconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope read QPS (Queries Per Second)</small>If <b>500M DAU (Daily Active Users)</b> open or refresh their Home Timeline ~10 times per day:<br/>• <b>Daily reads:</b> 500M × 10 = <b>5 billion feed loads/day</b>.<br/>• <b>Average reads:</b> 5B ÷ 86,400 s ≈ <b>~60,000 QPS (Queries Per Second)</b>.<br/>• <b>Peak reads (5×):</b> plan for <b>~300,000 reads/s</b> under <b>200 ms (milliseconds)</b> <b>p99 (99th percentile)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>What this number decides</small>You can <b>never</b> run a live multi-table <b>SQL (Structured Query Language)</b> join across 300,000 requests/second — reads must be served straight from precomputed in-memory caches!</div>"
+          },
+          {
+            "label": "4 · 40 TB / Year",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Storage sizing · Text vs Media</span><div class=\"rp-flow\"><code>100M posts/day × 1 KB ≈ 100 GB/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">≈ 36.5–40 TB/yr raw (media on CDN)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping <b>tiny index cards (post text) inside the office filing cabinet</b> while storing bulky framed photo albums in a separate warehouse!</div><div class=\"rp-card\" data-kind=\"what\"><small>Splitting lightweight post rows from heavy media</small>• <b>Post text + metadata:</b> ~1 KB per post × 100M/day ≈ <b>100 GB (gigabytes)/day</b> ≈ <b>~36.5–40 TB (terabytes)/year</b> raw (~110–120 <b>TB (terabytes)</b>/year with 3× replication).<br/>• <b>Photos &amp; videos:</b> if 20% of posts include a 1 MB image/video, that is ~20 <b>TB (terabytes)/day</b> (~7 <b>PB (petabytes)</b>/year) — way too big for the Post <b>DB (Database)</b>! Store blobs in <b>Object Storage (S3)</b> and serve them via a <b>CDN (Content Delivery Network)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this split is mandatory</small>Keeping only tiny text + <b>CDN (Content Delivery Network)</b> links in the Post <b>DB (Database)</b> keeps shards fast, cacheable, and affordable.</div>"
+          },
+          {
+            "label": "5 · 5 TB Inbox RAM",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Redis inbox sizing · IDs only!</span><div class=\"rp-flow\"><code>500M users × 500 post IDs × 8 B = 2 TB raw</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">With Redis overhead + replicas ≈ 4–5 TB RAM</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting only <b>tiny numbered coat-check tickets</b> inside each user's mailbox instead of stuffing 500 bulky winter coats into every single mailbox!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why timelines store post IDs — never full post text</small>If we cached full 1 KB posts in every follower's inbox, memory would explode by 100×. Instead, each user's Redis Sorted Set holds only the latest <b>500 8-byte post IDs</b> (4 KB per user):<br/>• <b>Raw IDs:</b> 500M × 4 KB = <b>2 TB (terabytes)</b>.<br/>• <b>With Redis metadata + replicas:</b> <b>~4–5 TB (terabytes) of RAM (Random Access Memory)</b> spread across a sharded Redis cluster (~80 servers with 64 <b>GB (gigabytes)</b> each).</div><div class=\"rp-card\" data-kind=\"good\"><small>Smart optimization</small>Evict inactive users (no login in 30 days) using a <b>TTL (Time To Live)</b> to cut <b>RAM (Random Access Memory)</b> cost even further — rebuild their inbox lazily if they return!</div>"
+          },
+          {
+            "label": "6 · 100M Celebrity",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">The signature bottleneck · Hot key</span><div class=\"rp-flow\"><code>Regular: 200 followers → 200 pushes (< 5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Celebrity: 100M followers → 100M pushes (minutes!)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking one mailroom clerk to <b>photocopy and hand-deliver 100 million flyers</b> the instant a pop star says “Hello!” — every normal letter in the building gets stuck behind that single job!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why one celebrity post breaks pure Push</small>At 100,000 Redis writes/second per shard, fanning out a single post to <b>100 million followers</b> takes <b>1,000 seconds (~16 minutes)</b> of total write work and floods every Redis shard at once — starving regular users' posts.</div><div class=\"rp-card\" data-kind=\"good\"><small>How this math locks in the Hybrid design</small>Set a follower threshold (e.g., <b>10,000 followers</b>): <b>Push</b> posts from regular users (< 10K) into Redis inboxes, and <b>Pull</b> posts from celebrities (≥ 10K) on read to merge into the feed!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From back-of-the-envelope numbers to Hybrid News Feed architecture",
+        "subtitle": "How 500M DAU, 300K peak read QPS, 5 TB Redis RAM, and 100M-follower celebrities shape every design decision",
+        "chain": [
+          "500M DAU (6K Peak W/s)",
+          "300K Peak R/s (< 200 ms)",
+          "40 TB/yr DB + CDN Media",
+          "5 TB Redis Inbox (IDs Only)",
+          "Hybrid Push + Pull"
+        ],
+        "items": [
+          {
+            "badge": "Reads",
+            "label": "300,000 peak reads/s (~50:1 read-heavy)",
+            "detail": "Rules out live SQL joins on every scroll; demands precomputed in-memory timeline caches.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Storage",
+            "label": "40 TB/yr text DB + Object Storage / CDN for media",
+            "detail": "Separates small 1 KB post rows from heavy photos/videos so DB shards stay fast.",
+            "tone": "info"
+          },
+          {
+            "badge": "RAM",
+            "label": "~5 TB sharded Redis Cluster (post IDs only)",
+            "detail": "Caching 500 8-byte post IDs per active user avoids duplicating post bodies and cuts RAM 100×.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Hot Key",
+            "label": "100M-follower Celebrity Spike → Hybrid Model",
+            "detail": "Push for regular users (< 10K followers), Pull & merge at read time for celebrities.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size DAU, write/read QPS, storage, Redis inbox RAM, and the 100M-follower celebrity spike."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "post",
+        "feed",
+        "queue",
+        "fanout",
+        "inbox",
+        "graph",
+        "db"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every component exists & what breaks without it",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "POST / GET"
+        },
+        {
+          "from": "lb",
+          "to": "post",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45,
+          "label": "6K W/s"
+        },
+        {
+          "from": "lb",
+          "to": "feed",
+          "kind": "lookup",
+          "count": 3,
+          "speed": 0.58,
+          "label": "300K R/s"
+        },
+        {
+          "from": "post",
+          "to": "queue",
+          "kind": "health",
+          "count": 2,
+          "speed": 0.44,
+          "label": "event"
+        },
+        {
+          "from": "queue",
+          "to": "fanout",
+          "kind": "health",
+          "count": 2,
+          "speed": 0.44
+        },
+        {
+          "from": "fanout",
+          "to": "graph",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.4,
+          "label": "followers"
+        },
+        {
+          "from": "fanout",
+          "to": "inbox",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.5,
+          "label": "push IDs"
+        },
+        {
+          "from": "feed",
+          "to": "inbox",
+          "kind": "lookup",
+          "count": 3,
+          "speed": 0.6,
+          "label": "read IDs"
+        },
+        {
+          "from": "inbox",
+          "to": "db",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.4,
+          "label": "hydrate"
+        }
+      ],
+      "captions": {
+        "inbox": "500 IDs / user · ~20 ms",
+        "db": "sharded by post_id"
+      },
+      "explains": "db",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "full",
+          "label": "1 · Map",
+          "title": "Full Hybrid News Feed Architecture — End to End",
+          "html": true,
+          "view": {
+            "explains": "db",
+            "show": [
+              "users",
+              "lb",
+              "post",
+              "feed",
+              "queue",
+              "fanout",
+              "inbox",
+              "graph",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "POST / GET"
+              },
+              {
+                "from": "lb",
+                "to": "post",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45,
+                "label": "6K W/s"
+              },
+              {
+                "from": "lb",
+                "to": "feed",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.58,
+                "label": "300K R/s"
+              },
+              {
+                "from": "post",
+                "to": "queue",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.44,
+                "label": "event"
+              },
+              {
+                "from": "queue",
+                "to": "fanout",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.44
+              },
+              {
+                "from": "fanout",
+                "to": "graph",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.4,
+                "label": "followers"
+              },
+              {
+                "from": "fanout",
+                "to": "inbox",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.5,
+                "label": "push IDs"
+              },
+              {
+                "from": "feed",
+                "to": "inbox",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.6,
+                "label": "read IDs"
+              },
+              {
+                "from": "inbox",
+                "to": "db",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.4,
+                "label": "hydrate"
+              }
+            ],
+            "captions": {
+              "inbox": "500 IDs / user · ~20 ms",
+              "db": "sharded by post_id"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · 300K peak reads/sec</span><div class=\"rp-flow\"><code>Write: Post API → Queue → Fan-Out → Inbox</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Read: Feed Svc → Inbox + Celebrity Pull → Post DB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A giant <b>city newspaper network</b>: reporters file stories at the front desk (<b>Post API</b>), conveyor belts (<b>Fan-Out Queue</b>) hand them to mail sorters (<b>Fan-Out Workers</b>) who check the subscriber book (<b>Graph DB</b>) and drop tiny tickets into home mailboxes (<b>Redis Inbox</b>), while a fast concierge (<b>Feed Service</b>) grabs your tickets, mixes in breaking celebrity headlines, and fetches the full articles (<b>Post DB</b>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to walk through this diagram</small>Press <b>Next point →</b> (or click any pill below) to inspect each component one by one: <b>why we added it</b> and <b>what trade-off or drawback</b> it introduces.</div>"
+        },
+        {
+          "id": "post",
+          "label": "2 · Post API",
+          "title": "Post API (Write Service) — Fast Publish & Decoupled Fan-Out",
+          "html": true,
+          "view": {
+            "explains": "post",
+            "show": [
+              "users",
+              "lb",
+              "post",
+              "queue",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.5,
+                "label": "POST /posts"
+              },
+              {
+                "from": "lb",
+                "to": "post",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.5,
+                "label": "6K W/s"
+              },
+              {
+                "from": "post",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "save post"
+              },
+              {
+                "from": "post",
+                "to": "queue",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.48,
+                "label": "enqueue"
+              }
+            ],
+            "captions": {
+              "post": "returns 201 fast",
+              "queue": "async fan-out"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Write Path · ~6K peak writes/sec</span><div class=\"rp-flow\"><code>POST /posts → Save to Post DB + Enqueue</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">HTTP 201 Created in < 50 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>post office drop counter</b> that stamps your parcel, hands you a receipt immediately, and tosses the parcel onto a back conveyor belt instead of making you wait while trucks drive to every house!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a dedicated Post API (Application Programming Interface)</small>Separating writes from the 300K/s read fleet lets the <b>Post API</b> validate payloads, generate a time-sortable <b>Snowflake ID</b>, persist the post to the <b>Post DB (Database)</b>, drop a lightweight <b>JSON (JavaScript Object Notation)</b> event onto the <b>Fan-Out Queue</b>, and return <b>HTTP (Hypertext Transfer Protocol)</b> <code>201 Created</code> immediately.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Because fan-out happens asynchronously after <code>201 Created</code>, followers see the post <b>1–2 seconds later</b> (eventual consistency). Also, the Load Balancer must run in redundant active-active pairs so the entry point never becomes a <b>SPOF (Single Point of Failure)</b>.</div>"
+        },
+        {
+          "id": "fanout",
+          "label": "3 · Fan-Out",
+          "title": "Fan-Out Queue & Workers — Async Delivery Without Blocking Users",
+          "html": true,
+          "view": {
+            "explains": "fanout",
+            "show": [
+              "post",
+              "queue",
+              "fanout",
+              "graph",
+              "inbox"
+            ],
+            "flows": [
+              {
+                "from": "post",
+                "to": "queue",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.45,
+                "label": "post_id"
+              },
+              {
+                "from": "queue",
+                "to": "fanout",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.48
+              },
+              {
+                "from": "fanout",
+                "to": "graph",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.44,
+                "label": "get followers"
+              },
+              {
+                "from": "fanout",
+                "to": "inbox",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.54,
+                "label": "ZADD IDs"
+              }
+            ],
+            "captions": {
+              "queue": "Kafka / SQS buffer",
+              "fanout": "skips celebrities"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Async Pipeline · Decoupled Push</span><div class=\"rp-flow\"><code>Queue → Workers → Graph DB → Redis Inboxes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Smooths write bursts · Skips celebrities</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>fleet of mail-sorting workers behind a conveyor belt</b>: if 10,000 letters arrive at once during a holiday rush, the belt buffers them safely while workers sort them into mailboxes at steady speed!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we use an async Queue + Fan-Out Workers</small>When a regular user (< 10K followers) posts, workers pull the event from Kafka, query active follower IDs from the <b>Graph DB (Database)</b>, and pipeline <code>ZADD</code> writes into each follower's <b>Redis Inbox</b>. If the author is a celebrity (≥ 10K followers), workers simply <b>skip fan-out</b> so the queue never backs up!</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Adds operational complexity (consumer lag monitoring, dead-letter queues, and idempotent retries so duplicate queue deliveries never insert the same post twice).</div>"
+        },
+        {
+          "id": "inbox",
+          "label": "4 · Inbox RAM",
+          "title": "Redis Inbox Cache — Precomputed Timelines in RAM",
+          "html": true,
+          "view": {
+            "explains": "inbox",
+            "show": [
+              "fanout",
+              "feed",
+              "inbox"
+            ],
+            "flows": [
+              {
+                "from": "fanout",
+                "to": "inbox",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.5,
+                "label": "push post_id"
+              },
+              {
+                "from": "feed",
+                "to": "inbox",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.62,
+                "label": "top 20 IDs"
+              }
+            ],
+            "captions": {
+              "inbox": "5 TB RAM · IDs only"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Speed Layer · ~20 ms Timeline Reads</span><div class=\"rp-flow\"><code>Redis Sorted Set (user_id → 500 post_ids)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">O(1) page fetch · ~5 TB sharded RAM</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving every active member a <b>personal front-desk cubby holding only 500 tiny claim tickets</b> — grabbing the top 20 tickets takes a split second!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we cache precomputed timelines in Redis RAM (Random Access Memory)</small>Each active user gets a Redis Sorted Set keyed by <code>user_id</code>, scored by timestamp/Snowflake ID, capped at <b>500 post IDs</b>. Serving 300,000 peak reads/sec from <b>RAM (Random Access Memory)</b> keeps feed retrieval around <b>~10–20 ms (milliseconds)</b> instead of melting disk databases.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small><b>RAM (Random Access Memory)</b> is expensive (~5 <b>TB (terabytes)</b> total) and volatile. We shard by <code>user_id</code>, replicate across zones for <b>HA (High Availability)</b>, apply a 30-day <b>TTL (Time To Live)</b> to evict inactive users, and rebuild cold inboxes lazily from the <b>Post DB (Database)</b> on cache miss.</div>"
+        },
+        {
+          "id": "graph",
+          "label": "5 · Graph DB",
+          "title": "Social Graph DB — Fast Follower & Following Lookups",
+          "html": true,
+          "view": {
+            "explains": "graph",
+            "show": [
+              "fanout",
+              "feed",
+              "graph"
+            ],
+            "flows": [
+              {
+                "from": "fanout",
+                "to": "graph",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.45,
+                "label": "followers(author)"
+              },
+              {
+                "from": "feed",
+                "to": "graph",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.45,
+                "label": "celebs(user)"
+              }
+            ],
+            "captions": {
+              "graph": "edges + celeb flag"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Relationship Layer · Who Follows Whom</span><div class=\"rp-flow\"><code>Adjacency list: user_id ↔ follower_id</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Powers both Push & Celebrity Pull</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>two-way club directory</b>: open to Page A to see everyone who subscribed to Alice (for Push), or open to Page B to see which celebrities Bob follows (for Pull)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why the Social Graph lives in its own store</small>Follow relationships are queried on <b>both</b> sides: Fan-Out Workers ask “who follows Alice?” and the Feed Service asks “which celebrities does Bob follow?”. Storing edges in a dedicated graph store (like Meta's TAO or sharded adjacency tables + Redis cache) keeps edge lookups under <b>5 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>When a user unfollows someone or a mute/block happens, old post IDs may still linger in the precomputed Redis Inbox until filtered out at read time or evicted.</div>"
+        },
+        {
+          "id": "feed",
+          "label": "6 · Feed Svc",
+          "title": "Feed Service — Hybrid Merge, Hydrate & Rank Under 200 ms",
+          "html": true,
+          "view": {
+            "explains": "feed",
+            "show": [
+              "users",
+              "lb",
+              "feed",
+              "inbox",
+              "graph",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55,
+                "label": "GET /feed"
+              },
+              {
+                "from": "lb",
+                "to": "feed",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.55
+              },
+              {
+                "from": "feed",
+                "to": "inbox",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.58,
+                "label": "regular IDs"
+              },
+              {
+                "from": "feed",
+                "to": "graph",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.42,
+                "label": "celeb IDs"
+              },
+              {
+                "from": "inbox",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "hydrate posts"
+              }
+            ],
+            "captions": {
+              "feed": "merge + rank < 200 ms"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Read Orchestrator · Hybrid Merge</span><div class=\"rp-flow\"><code>Redis Inbox + Celebrity Pull → Hydrate → Rank</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Returns 20 rich posts < 200 ms p99</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>head chef plating a dish in 30 seconds</b>: grab the prepped base from the warm tray (Redis Inbox), toss in fresh celebrity specials (Pull), add the full garnishes (Hydrate), and arrange the best bites on top (Rank)!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Feed Service does on every GET /feed</small>1) Fetch precomputed regular post IDs from the user's <b>Redis Inbox</b>.<br/>2) Pull recent post IDs from the few celebrities this user follows and merge them.<br/>3) Batch-hydrate full text, author names, and <b>CDN (Content Delivery Network)</b> media links from the Post Cache/<b>Post DB (Database)</b>.<br/>4) Run lightweight ranking and return a crisp <b>JSON (JavaScript Object Notation)</b> page.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Pulling celebrity posts and calling a ranking model adds tail latency. We enforce a strict timeout (e.g., 80 <b>ms (milliseconds)</b>) on the ranker and fall back cleanly to chronological order so <b>p99 (99th percentile)</b> stays under <b>200 ms (milliseconds)</b>.</div>"
+        },
+        {
+          "id": "db",
+          "label": "7 · Post DB",
+          "title": "Sharded Post DB — Durable Source of Truth for All Posts",
+          "html": true,
+          "view": {
+            "explains": "db",
+            "show": [
+              "post",
+              "inbox",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "post",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "write post"
+              },
+              {
+                "from": "inbox",
+                "to": "db",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.45,
+                "label": "hydrate misses"
+              }
+            ],
+            "captions": {
+              "db": "40 TB/yr · 3× replicas"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Durable Storage · Sharded by Post ID</span><div class=\"rp-flow\"><code>Post text + metadata + CDN URLs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">40 TB/yr raw · Sharded + Post Cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>fireproof master library vault</b> where every single article is filed safely once by its unique serial number — while everyone's personal mailboxes only store tiny index numbers pointing back here!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why the Post DB (Database) stores every post once</small>Storing each post body once (sharded by <code>post_id</code>, with a hot Post Cache in front for viral posts) handles <b>~40 TB (terabytes)/year</b> cleanly. If an author edits or deletes a post, updating <b>one single row</b> immediately updates what every follower sees on hydration!</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Hydrating 20 post IDs per feed load means multi-get batch queries across shards — which is why we place a hot <b>Post Object Cache</b> in front of the <b>Post DB (Database)</b> so viral celebrity posts never hammer disk.</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Hybrid News Feed system diagram",
+        "subtitle": "Every component on the write path and read path — why it exists and what trade-off it introduces",
+        "chain": [
+          "Users (300K R/s)",
+          "Load Balancer",
+          "Post API → Fan-Out Queue",
+          "Fan-Out Workers + Graph DB",
+          "Redis Inbox + Feed Svc",
+          "Sharded Post DB + CDN"
+        ],
+        "items": [
+          {
+            "badge": "Write",
+            "label": "Post API + Fan-Out Queue",
+            "detail": "Persists the post once and enqueues an async fan-out event so publishing returns HTTP 201 in under 50 ms.",
+            "tone": "info"
+          },
+          {
+            "badge": "Push",
+            "label": "Fan-Out Workers + Graph DB",
+            "detail": "Pushes tiny 8-byte post IDs into active followers' Redis Inboxes for regular users while skipping celebrities.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Cache",
+            "label": "Sharded Redis Inbox (~5 TB RAM)",
+            "detail": "Holds 500 precomputed post IDs per active user so feed reads take ~20 ms instead of live DB joins.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Read",
+            "label": "Feed Service (Hybrid Merge + Rank)",
+            "detail": "Merges Redis Inbox IDs with on-demand celebrity pulls, hydrates post bodies, and ranks under 200 ms p99.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Data",
+            "label": "Sharded Post DB + Object Storage / CDN",
+            "detail": "Stores 40 TB/yr of post text once by post_id and offloads heavy photos/videos to CDN edge servers.",
+            "tone": "info"
+          }
+        ]
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Evolve from a slow SQL join to a resilient Hybrid Push + Pull architecture",
+      "scene": {
+        "kind": "feed-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · Basic SQL Join",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Stage 1 · Naive MVP (Minimum Viable Product)</span><div class=\"rp-flow\"><code>SELECT * FROM posts JOIN follows ORDER BY created_at</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Collapses under 300K peak R/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking one librarian to <b>re-scan 500 people's diaries and hand-sort every page by date</b> every single time someone asks “what's new?”!</div><div class=\"rp-card\" data-kind=\"what\"><small>Stage 1: Single DB (Database) with live SQL (Structured Query Language) joins</small>On day one, a single relational <b>DB (Database)</b> with <code>posts</code> and <code>follows</code> tables works for a few hundred users. Every <code>GET /feed</code> runs a live <code>JOIN</code> + <code>ORDER BY created_at DESC LIMIT 20</code>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Where Stage 1 collapses</small>If a user follows 500 accounts, one feed load scans hundreds of timelines and sorts on the fly. Multiply that by <b>300,000 peak QPS (Queries Per Second)</b> and the database <b>CPU (Central Processing Unit)</b> hits 100% instantly, blowing way past our <b>200 ms (milliseconds)</b> <b>SLA (Service Level Agreement)</b>.</div>"
+          },
+          {
+            "label": "2 · Push Inbox Cache",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 2 · Precomputed Redis Inboxes</span><div class=\"rp-flow\"><code>Post → Queue → Workers → Redis Sorted Set</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">GET /feed reads 20 IDs in ~20 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Pre-packing every subscriber's morning lunchbox overnight</b> so when 300,000 commuters arrive at 8 AM, they just grab their box and walk out in 2 seconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Fan-Out on Write fixes read latency</small>Move the expensive work from read time to write time! When Alice posts, the <b>Post API (Application Programming Interface)</b> drops an event on Kafka. <b>Fan-Out Workers</b> look up Alice's followers and push Alice's 8-byte <code>post_id</code> into each follower's <b>Redis</b> Sorted Set in <b>RAM (Random Access Memory)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Massive read win</small><code>GET /feed</code> drops from a multi-second <b>SQL (Structured Query Language)</b> join down to a single O(1) Redis range query (~10–20 <b>ms (milliseconds)</b>).</div>"
+          },
+          {
+            "label": "3 · Celebrity Bottleneck",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Stage 3 · The Hot-Key Disaster</span><div class=\"rp-flow\"><code>1 Celebrity post (100M followers)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">100M Redis writes → Queue lag & write storm!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A single <b>mega-concert letting 100 million fans rush one tiny subway escalator at once</b> — normal commuters across the whole city get stranded behind the jam!</div><div class=\"rp-card\" data-kind=\"what\"><small>What breaks when pure Push meets a celebrity</small>A normal user's post triggers ~200 Redis writes. A celebrity with <b>100 million followers</b> triggers <b>100 million writes</b> from a single tap! Fan-out queues back up for minutes, Redis clusters spike on write CPU, and friends' normal posts arrive late.</div><div class=\"rp-card\" data-kind=\"why\"><small>Also wastes memory on ghost followers</small>Millions of those 100M accounts have not opened the app in months — pushing IDs into inactive inboxes burns <b>RAM (Random Access Memory)</b> for zero readers.</div>"
+          },
+          {
+            "label": "4 · Hybrid Push + Pull",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 4 · Production Gold Standard</span><div class=\"rp-flow\"><code>Regular (< 10K) → Push to Redis</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Celebrity (≥ 10K) → Pull & merge on read</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Home delivery for local neighborhood newsletters, plus picking up the national front-page paper at the corner stand</b> — no truck ever tries to deliver 100 million copies at once!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Hybrid Fan-Out solves both halves</small>• <b>Regular accounts (< 10,000 followers):</b> keep <b>Fan-Out on Write (Push)</b> into active followers' Redis Inboxes.<br/>• <b>Celebrities (≥ 10,000 followers):</b> <b>skip fan-out</b>! Store their recent posts in a tiny celebrity timeline cache. When Bob opens his feed, the Feed Service merges Bob's Redis Inbox with the 5–10 celebrities Bob follows in memory.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best of both worlds</small>Write queues stay smooth even when a 100M-follower star posts, and read latency stays well under <b>200 ms (milliseconds)</b> because most users follow only a handful of celebrities.</div>"
+          },
+          {
+            "label": "5 · Hydrate & Rank",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 5 · Turn IDs into Rich Posts</span><div class=\"rp-flow\"><code>Merged post_ids → Post Cache / DB + CDN URLs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Filter mutes + Score top 20 posts</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Taking <b>20 coat-check numbers to the counter</b> to fetch the actual coats, checking that none were recalled, and handing you your favorite jacket first!</div><div class=\"rp-card\" data-kind=\"what\"><small>Hydration, filtering, and ranking</small>Because Redis Inboxes store only 8-byte <code>post_id</code>s, the Feed Service runs a batched <code>MGET</code> against a hot <b>Post Object Cache</b> (falling back to the <b>Post DB (Database)</b> on misses) to attach text, author info, like counts, and <b>CDN (Content Delivery Network)</b> image links. It filters deleted/blocked authors and scores the candidates before returning the top 20.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus win on edits & deletes</small>Because post text is hydrated fresh from one source of truth, deleting a toxic post removes it from every feed immediately without hunting through 100M Redis inboxes!</div>"
+          },
+          {
+            "label": "6 · Shards & Failover",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 6 · Sharding & Graceful Degradation</span><div class=\"rp-flow\"><code>Shard Inboxes by user_id · Posts by post_id</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Ranker timeout → Chronological fallback</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having <b>multiple regional power grids and an emergency backup mode</b> — if the fancy lighting dimmer fails, the regular ceiling lights stay on so nobody is left in the dark!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the system survives traffic spikes and outages</small>• <b>Sharding:</b> shard Redis Inboxes by <code>user_id</code> (1 shard per feed read) and the <b>Post DB (Database)</b> by <code>post_id</code> (Snowflake ID).<br/>• <b>Viral hot-key defense:</b> replicate hot celebrity post objects across multiple cache nodes or local app-server memory.<br/>• <b>Graceful degradation:</b> if the <b>ML (Machine Learning)</b> ranker times out (> 80 <b>ms (milliseconds)</b>), return reverse-chronological posts; if a user's Redis Inbox misses, rebuild it lazily from recent followees.</div><div class=\"rp-card\" data-kind=\"good\"><small>High Availability preserved</small>Users always get a fast, working feed even when a secondary subsystem degrades.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Evolving the News Feed architecture to 300K peak QPS",
+        "subtitle": "From naive SQL joins to Hybrid Push + Pull, batched hydration, sharding, and graceful failover",
+        "chain": [
+          "Basic SQL (Too Slow)",
+          "Push to Redis Inbox",
+          "Skip 100M Celebrities",
+          "Hybrid Merge on Read",
+          "Hydrate + Rank (< 200 ms)",
+          "Shard & Fallback"
+        ],
+        "items": [
+          {
+            "badge": "Push",
+            "label": "Async Fan-Out for Regular Users",
+            "detail": "Precomputes 500 post IDs per active user in Redis Sorted Sets for ~20 ms reads.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Hybrid",
+            "label": "On-Demand Pull for Celebrities",
+            "detail": "Eliminates 100M-write storms by merging celebrity posts at read time.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Hydrate",
+            "label": "Batched Post Cache + CDN Media",
+            "detail": "Turns 8-byte IDs into full posts while making edits and deletes instantaneous.",
+            "tone": "info"
+          },
+          {
+            "badge": "HA",
+            "label": "Sharding + Chronological Fallback",
+            "detail": "Shards by user_id and post_id, degrading gracefully if ranking or cache slows down.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to evolve from a naive SQL join to Hybrid Push + Pull, hydration, sharding, and failover."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Trade-offs & Scale",
+      "tag": "TECHNIQUE",
+      "title": "Four critical News Feed trade-offs interviewers always probe",
+      "scene": {
+        "kind": "feed-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-offs & Scale",
+        "moments": [
+          {
+            "label": "1/4 · Hybrid Threshold",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Tuning Push vs Pull</span><div class=\"rp-flow\"><code>Followers < 10K → Push · ≥ 10K → Pull</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Skip inactive users (30-day TTL)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>cafe deciding when to deliver orders to tables versus calling names at the pickup counter</b>: small groups get table service, while a 500-person tour bus picks up at the express counter!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to pick and tune the celebrity cutoff</small>There is no single magic number — teams tune the threshold (commonly <b>5K–50K followers</b>, e.g., <b>10,000</b>) based on write queue capacity and read latency budgets. Pair it with <b>active-user filtering</b>: only push to followers who logged in within the last 30 days (evict dormant inboxes via Redis <b>TTL (Time To Live)</b>).</div><div class=\"rp-card\" data-kind=\"why\"><small>What if someone crosses the threshold overnight?</small>Store a simple <code>is_celebrity</code> flag on the user profile (updated asynchronously when follower count crosses 10K) so Fan-Out Workers and the Feed Service switch strategies seamlessly.</div>"
+          },
+          {
+            "label": "2/4 · Cursor Pagination",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Infinite scroll accuracy</span><div class=\"rp-flow\"><code>OFFSET 20 → Drifts & duplicates posts!</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cursor (before_id = last Snowflake ID) → Exact!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Bookmarking the exact sentence you finished reading</b> instead of saying “give me line 21 from the top” while someone keeps inserting new paragraphs at the top of the page!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why SQL (Structured Query Language) OFFSET breaks live feeds</small>If you request <code>OFFSET 20 LIMIT 20</code> while 3 new posts arrive at the top, every row shifts down by 3 — so page 2 shows <b>3 duplicate posts</b> you already saw! Worse, deep <code>OFFSET 10000</code> forces the database to scan and discard 10,000 rows.</div><div class=\"rp-card\" data-kind=\"good\"><small>How Snowflake cursor pagination fixes both</small>Pass the last seen time-ordered <b>Snowflake ID</b> as a cursor: <code>GET /feed?cursor=984210&amp;limit=20</code>. The query runs <code>WHERE post_id &lt; 984210 LIMIT 20</code> in O(log N) with <b>zero duplicates and zero skipped posts</b>!</div>"
+          },
+          {
+            "label": "3/4 · Media & CDN",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Offload heavy bytes</span><div class=\"rp-flow\"><code>Client → Presigned URL → Object Storage → CDN</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Post DB stores only tiny CDN link</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing guests a <b>tiny coat-check tag pointing to a local cloakroom near their exit</b> instead of mailing a 10-pound suitcase inside every postcard!</div><div class=\"rp-card\" data-kind=\"what\"><small>Keeping photos and videos out of the Post DB (Database)</small>Never stream multi-megabyte videos through your <b>Post API (Application Programming Interface)</b> or store blobs in the <b>Post DB (Database)</b>. Instead, the client requests a presigned upload URL, uploads directly to <b>Object Storage (S3)</b>, triggers async transcoding/thumbnails, and saves only the short <b>CDN (Content Delivery Network)</b> URL in the post row.</div><div class=\"rp-card\" data-kind=\"good\"><small>Huge latency & cost win</small>Viewers download images from a nearby <b>CDN (Content Delivery Network)</b> edge server in ~20 <b>ms (milliseconds)</b> instead of crossing the ocean to your origin database.</div>"
+          },
+          {
+            "label": "4/4 · Ranking & Latency",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Budgeting < 200 ms p99</span><div class=\"rp-flow\"><code>500 Candidates → Fast Filter → ML Scorer → Top 20</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Hard 80 ms timeout → Chronological fallback</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>talent show using two rounds</b>: a 5-second quick screen narrows 500 applicants to 50 finalists, and only those 50 perform for the judges — keeping the whole show on schedule!</div><div class=\"rp-card\" data-kind=\"what\"><small>Staying inside the 200 ms (milliseconds) p99 (99th percentile) budget</small>Break down the 200 <b>ms (milliseconds)</b> budget: ~20 ms Redis Inbox + Celebrity Pull, ~30 ms batch Hydration, ~80 ms two-stage ranking (lightweight filter → ML scorer using recency, affinity, and engagement), and ~70 ms network/serialization headroom.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this common trap</small>Never run a heavy ML model over 10,000 raw posts synchronously — cap candidate retrieval to ~200–500 posts and always wire a <b>chronological fallback</b> if the ranker times out!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Four deep-dive trade-offs in News Feed design",
+        "subtitle": "Hybrid cutoffs, cursor pagination, CDN media offloading, and strict p99 ranking budgets",
+        "chain": [
+          "10K Hybrid Cutoff + TTL",
+          "Snowflake Cursor Paging",
+          "Presigned S3 + CDN Edge",
+          "2-Stage Ranking + Fallback"
+        ],
+        "items": [
+          {
+            "badge": "Cutoff",
+            "label": "10K Follower Threshold + Active-User TTL",
+            "detail": "Balances write amplification against read merges and stops wasting RAM on dormant accounts.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Paging",
+            "label": "Cursor Pagination over SQL OFFSET",
+            "detail": "Uses time-sortable Snowflake IDs so live posts arriving at the top never cause duplicate scroll items.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Media",
+            "label": "Direct Object Storage Upload + CDN Delivery",
+            "detail": "Keeps heavy photos/videos off Post API and Post DB while serving users from nearby edge nodes.",
+            "tone": "info"
+          },
+          {
+            "badge": "Rank",
+            "label": "Bounded 80 ms Scorer + Chronological Fallback",
+            "detail": "Protects the 200 ms p99 SLA even if the ML ranking service slows down during traffic spikes.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to master Hybrid thresholds, cursor pagination, CDN media offloading, and ranking latency budgets."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Pick the right News Feed architecture for 4 real-world apps",
+      "scene": {
+        "kind": "feed-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "Friends-Only App",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Pure Fan-Out on Write (Push)</span><div class=\"rp-flow\"><code>Max ~500 friends per user</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Precomputed Redis Inbox → ~15 ms reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>private family group chat</b> where nobody has more than 50 relatives — sending a copy directly to every member's inbox is effortless and instant!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why closed-friend networks (e.g., BeReal, private family apps) pick Pure Push</small>When the product caps friends at ~500–5,000, the <b>Celebrity Problem does not exist</b>! Pure Fan-Out on Write into <b>Redis</b> Sorted Sets gives ultra-fast ~15 <b>ms (milliseconds)</b> reads with a super simple Feed Service (zero read-time celebrity merge logic).</div><div class=\"rp-card\" data-kind=\"good\"><small>When to switch later</small>Upgrade to <b>Hybrid Push + Pull</b> only if the product introduces public creator accounts with uncapped follower counts.</div>"
+          },
+          {
+            "label": "Celebrity / Global News",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Hybrid Push + Pull + Hot Post Cache</span><div class=\"rp-flow\"><code>Regular → Push · Celebrities (≥ 10K) → Pull & Merge</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero write storms · < 200 ms p99</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Delivering local club flyers door-to-door while posting national breaking headlines on giant highway billboards</b> everyone glances at as they drive by!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Twitter/X and Instagram rely on Hybrid Push + Pull</small>Public social networks have an extreme power-law graph: 99% of users have < 1,000 followers, while 0.01% have 10M–100M followers. Hybrid keeps regular feeds precomputed in <b>Redis RAM (Random Access Memory)</b> while pulling celebrity timelines on read — paired with a replicated <b>Post Object Cache</b> so viral tweets never melt a single shard.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Never treat a 50M-follower account like a regular push user — one breaking tweet will stall your entire fan-out queue!</div>"
+          },
+          {
+            "label": "Brand-New Startup",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Best fit: Fan-Out on Read (Pull) + Indexed DB</span><div class=\"rp-flow\"><code>Indexed SQL / Short Read Cache</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Ship in days · Zero fan-out infra</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running a <b>neighborhood coffee cart before buying a fleet of refrigerated delivery trucks</b> — serve your first 10,000 customers cleanly and add heavy logistics once demand proves it!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why early-stage apps start with Fan-Out on Read (Pull)</small>At 50K <b>DAU (Daily Active Users)</b> (~50–200 <b>QPS (Queries Per Second)</b>), a well-indexed relational <b>DB (Database)</b> plus a short 30-second Redis page cache handles Pull feeds easily — with zero Kafka queues, zero fan-out workers, and zero stale-inbox bugs.</div><div class=\"rp-card\" data-kind=\"good\"><small>When to switch later</small>Introduce async Fan-Out on Write (and Hybrid) once read latency climbs past 150 <b>ms (milliseconds)</b> or read traffic passes ~5K–10K <b>QPS (Queries Per Second)</b>.</div>"
+          },
+          {
+            "label": "Algorithmic For-You",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Best fit: Candidate Retrieval + ML Ranker + Fallback</span><div class=\"rp-flow\"><code>In-Network + Out-of-Network Candidates → 2-Stage Rank</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Personalized discovery < 200 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>smart DJ mixing songs from your own playlist plus trending tracks people like you loved tonight</b> — with a backup playlist ready if the recommender lags!</div><div class=\"rp-card\" data-kind=\"what\"><small>Going beyond strict follow graphs (TikTok / X For-You)</small>When feeds mix posts from accounts you follow (<b>in-network</b> via Hybrid Push + Pull) with recommended posts from strangers (<b>out-of-network</b> via topic/embedding indexes), gather ~500 candidates in parallel, run a fast two-stage ML ranker within an 80 <b>ms (milliseconds)</b> budget, and fall back to the chronological Redis Inbox if the ranker degrades.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love hearing this distinction</small>Shows you understand the difference between a <b>Following feed</b> (graph-driven) and a <b>For-You discovery feed</b> (candidate retrieval + ranking).</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see when Pure Push, Hybrid Push + Pull, Pure Pull, or Algorithmic For-You wins."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "The 30-second pitch and 4 follow-up questions interviewers ask",
+      "scene": {
+        "kind": "feed-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second whiteboard pitch</span><div class=\"rp-flow\"><code>500M DAU · 6K W/s · 300K R/s · 5 TB Redis</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Hybrid Push + Pull · Cursor Paging · < 200 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Explaining a whole newspaper empire in four beats</b>: fast drop-off (Post API + Queue), pre-packed mailboxes for friends (Push), corner newsstands for superstars (Pull), and instant article lookup (Post Cache + CDN)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A News Feed like Twitter/X is ~50:1 read-heavy — around 500M <b>DAU (Daily Active Users)</b>, 6K peak write <b>QPS (Queries Per Second)</b>, and 300K peak read <b>QPS</b> with a 200 <b>ms (milliseconds)</b> <b>p99 (99th percentile)</b> target. Because live <b>SQL (Structured Query Language)</b> joins collapse at 300K reads/s and pure Push melts on 100M-follower celebrities, I use a <b>Hybrid Push + Pull</b> architecture. Regular users' posts fan out asynchronously via Kafka into active followers' <b>Redis</b> Sorted Sets (~5 <b>TB (terabytes)</b> of <b>RAM (Random Access Memory)</b> storing 500 post IDs per user), while celebrity posts are pulled and merged at read time. We batch-hydrate post text from a sharded <b>Post DB (Database)</b> + cache, serve heavy media from a <b>CDN (Content Delivery Network)</b>, and paginate with Snowflake cursors.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Connects read/write sizing directly to Hybrid Push + Pull, memory efficiency, and sub-200 ms p99 latency in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · Celebrity Problem",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up 1 · 100M-Follower Hot Key</span><div class=\"rp-flow\"><code>Skip fan-out for ≥ 10K followers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pull & merge on read + Replicated Post Cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Refusing to mail 100 million paper flyers</b> and instead pinning the celebrity's announcement on a replicated front-window board everyone glances at when they walk in!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“If a celebrity with 100 million followers posts under pure Push, fanning out 100 million writes clogs the async queue for minutes and wastes <b>RAM (Random Access Memory)</b> on inactive followers. I solve this with a <b>Hybrid</b> threshold (e.g., 10K followers): Fan-Out Workers skip celebrity posts completely, and the Feed Service pulls recent posts from the few celebrities a user follows and merges them in memory with their Redis Inbox. To stop viral reads from melting one shard, I replicate hot celebrity post objects across multiple cache nodes.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “just add more Fan-Out Workers” — that still slams the Redis cluster with 100 million writes for one post!</div>"
+          },
+          {
+            "label": "Q2 · Push vs Pull",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 2 · Trade-off Mastery</span><div class=\"rp-flow\"><code>Push = Fast reads, heavy fan-out writes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pull = Fast writes, slow read merges → Hybrid</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Pre-cooking popular dishes before the dinner rush (Push) versus cooking rare specials to order (Pull)</b> — great kitchens do both!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<b>Fan-Out on Write (Push)</b> precomputes each user's timeline in <b>Redis</b> so reads take ~20 <b>ms (milliseconds)</b>, but suffers from write amplification on celebrities and wasted memory for dormant users. <b>Fan-Out on Read (Pull)</b> has zero write amplification and handles celebrities effortlessly, but merging 500 friends on every scroll blows past 200 <b>ms (milliseconds)</b> at 300K <b>QPS (Queries Per Second)</b>. Combining Push for regular active users with Pull for celebrities gives us fast reads and safe writes.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus senior signal</small>Mentioning a 30-day <b>TTL (Time To Live)</b> to skip pushing to inactive accounts shows real production cost awareness.</div>"
+          },
+          {
+            "label": "Q3 · Pagination",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 3 · Infinite Scroll Bugs</span><div class=\"rp-flow\"><code>OFFSET shifts on live writes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Snowflake ID cursor (WHERE id < cursor LIMIT 20)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Placing a sticky note on the exact post you just read</b> rather than counting “20 down from the top” while new posts keep stacking on top!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“In a live News Feed, <b>SQL (Structured Query Language)</b> <code>OFFSET</code> pagination breaks because new posts arriving at the top shift every row down, causing users to see duplicate posts on the next page — and deep offsets scan and discard thousands of rows. Instead, I use <b>cursor-based pagination</b> with time-sortable 64-bit <b>Snowflake IDs</b>: the client sends the last seen <code>post_id</code> as a cursor, and we fetch <code>post_id &lt; cursor LIMIT 20</code> in O(log N) with zero duplicates.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Using raw wall-clock timestamps alone as cursors — two posts created in the same millisecond can tie and get skipped unless you include a unique ID tie-breaker like Snowflake!</div>"
+          },
+          {
+            "label": "Q4 · Ranking Latency",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up 4 · Staying Under 200 ms p99</span><div class=\"rp-flow\"><code>Cap 500 candidates → 2-stage scorer (80 ms max)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Timeout → Chronological fallback</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Setting a strict kitchen timer on plating garnishes</b> — if the fancy sauce takes too long, serve the hot meal right away so no diner ever waits hungry!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“To keep ranked feeds under our <b>200 ms (milliseconds)</b> <b>p99 (99th percentile)</b> <b>SLA (Service Level Agreement)</b>, I budget latency strictly: ~20 ms for Redis Inbox + Celebrity Pull, ~30 ms for batched Post Cache hydration, and a hard ~80 ms cap for two-stage ranking (fast heuristic filter down to ~100 candidates, then a lightweight ML scorer). If the ranking service times out or degrades, the Feed Service degrades gracefully to reverse-chronological order so <b>HA (High Availability)</b> is never compromised.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Shows you design for tail latency and graceful degradation instead of assuming every ML service always replies instantly.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second News Feed pitch and all 4 interview follow-up questions on celebrities, Push vs Pull, pagination, and ranking latency."
+      ],
+      "learned": 5
+    }
+  ]
+}

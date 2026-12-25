@@ -3,95 +3,10 @@
   "title": "Functional & Non-Functional Requirements",
   "subtitle": "Turn “design a URL shortener” into a short list of features and a few numbers that decide the design.",
   "level": "Beginner",
-  "minutes": 9,
+  "minutes": 7,
   "noLegend": true,
-  "nodes": [
-    {
-      "id": "users",
-      "label": "Visitors",
-      "shape": "crowd",
-      "color": "crowd",
-      "u": 0,
-      "v": 4,
-      "size": 1
-    },
-    {
-      "id": "lb",
-      "shape": "hex",
-      "label": "Load\nBalancer",
-      "color": "lb",
-      "icon": "split",
-      "u": 6,
-      "v": 4,
-      "size": 0.95
-    },
-    {
-      "id": "app",
-      "label": "App",
-      "sub": "redirect",
-      "shape": "hex",
-      "color": "server",
-      "icon": "server",
-      "u": 12,
-      "v": 4,
-      "size": 1
-    },
-    {
-      "id": "cache",
-      "label": "Cache",
-      "sub": "Redis",
-      "shape": "hex",
-      "color": "cache",
-      "icon": "key",
-      "u": 18,
-      "v": -2,
-      "size": 0.9
-    },
-    {
-      "id": "db",
-      "label": "Database",
-      "caption": "short → long",
-      "shape": "cyl",
-      "color": "db",
-      "icon": "db",
-      "u": 19,
-      "v": 6,
-      "size": 1
-    },
-    {
-      "id": "replica",
-      "label": "Replica",
-      "shape": "cyl",
-      "color": "db",
-      "icon": "db",
-      "u": 19,
-      "v": 13,
-      "size": 0.85
-    }
-  ],
-  "links": [
-    {
-      "a": "users",
-      "b": "lb"
-    },
-    {
-      "a": "lb",
-      "b": "app"
-    },
-    {
-      "a": "app",
-      "b": "cache"
-    },
-    {
-      "a": "app",
-      "b": "db"
-    },
-    {
-      "a": "db",
-      "b": "replica",
-      "dash": true
-    }
-  ],
+  "nodes": [],
+  "links": [],
   "metricsSpec": [
     {
       "id": "fr",
@@ -107,11 +22,6 @@
       "id": "avail",
       "label": "Availability",
       "icon": "heart"
-    },
-    {
-      "id": "ratio",
-      "label": "Reads : writes",
-      "icon": "activity"
     }
   ],
   "learn": [
@@ -119,10 +29,2930 @@
     "Name who uses the system and what each needs",
     "Say what's in, what's later and what's out",
     "Turn “fast” and “always up” into numbers",
-    "Use read/write ratio and trade-offs to pick a direction",
+    "Use trade-offs to pick a direction",
     "Run the first 5 minutes of an interview"
   ],
   "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Start here",
+      "tag": "PROBLEM",
+      "title": "What are functional and non-functional requirements?",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Start here · Plain English</span>",
+        "<div class=\"rp-flow\"><code>What the app does</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">FR (Functional Requirement)</code></div>",
+        "<div class=\"rp-flow\"><code>How well it does it</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">NFR (Non-Functional Requirement)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Ordering a pizza. <b>What</b> you want (a large Margherita delivered to your door) is a <b>FR (Functional Requirement)</b>. <b>How well</b> it arrives (hot, in under 30 minutes, never dropped) is a <b>NFR (Non-Functional Requirement)</b>.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>What you will do on this screen</small>Read the two everyday examples first, then walk through a food-delivery client's 8 plain-English wishes to see how engineers turn them into a clear, testable requirements sheet.</div>"
+      ],
+      "overview": {
+        "tone": "light",
+        "drill": {
+          "kind": "database",
+          "title": "Food delivery app: from client asks to requirements",
+          "panel": "clean",
+          "plain": {
+            "bubbles": true,
+            "picker": "Story",
+            "events": "Story so far",
+            "stages": [
+              {
+                "label": "1 · Client asks",
+                "from": 0
+              },
+              {
+                "label": "2 · Functional",
+                "from": 1
+              },
+              {
+                "label": "3 · Non-functional",
+                "from": 8
+              }
+            ]
+          },
+          "scenarios": [
+            {
+              "title": "Food delivery app",
+              "frames": [
+                {
+                  "label": "Client asks",
+                  "sql": "",
+                  "note": "This is how a client talks: plain wishes, not requirements yet.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": []
+                    }
+                  ],
+                  "explain": "A client is the person who wants the app built. Here it is someone who runs a food delivery business. They do not talk like an engineer. They say what they wish for, in everyday words.\n\nOn the screen are 8 such wishes, A1 to A8. Some are about things people can do, like “let us order and pay”. Others are about how good the app must be, like “do not make us wait”.\n\nYour first job is only to listen and write them down. Every requirement you make later must come from one of these wishes.",
+                  "bubble": "Hi! I run a food delivery business. These 8 lines are my wishes. I am not an engineer, so I say them in plain words."
+                },
+                {
+                  "label": "Functional",
+                  "sql": "",
+                  "note": "A functional requirement is something a user can do. We pull these out of the asks.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": []
+                    },
+                    {
+                      "name": "Functional",
+                      "zoneLabel": "Functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-means",
+                          "cells": [
+                            "Is",
+                            "What the app does"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A1",
+                        "Client asks/A2",
+                        "Client asks/A3"
+                      ]
+                    }
+                  ],
+                  "explain": "A functional requirement is something a person can do in the app. Think of it as a button or a screen: search, order, pay.\n\nA second table has opened next to the client’s wishes. We will put only actions in it. The dotted lines show which wish each action comes from.\n\nQuick test: can you finish the sentence “A user can …”? If yes, it is functional.",
+                  "bubble": "Some of my wishes are things a person can DO in the app: order, pay, search. Engineers call these functional requirements."
+                },
+                {
+                  "label": "All 5",
+                  "sql": "",
+                  "note": "Five things a user can do. Press Next, or tap one to open it.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": []
+                    },
+                    {
+                      "name": "Functional",
+                      "zoneLabel": "Functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-means",
+                          "cells": [
+                            "Is",
+                            "What the app does"
+                          ]
+                        },
+                        {
+                          "id": "functional-0",
+                          "cells": [
+                            "1",
+                            "Search"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "functional-1",
+                          "cells": [
+                            "2",
+                            "Add to cart"
+                          ],
+                          "opens": 4
+                        },
+                        {
+                          "id": "functional-2",
+                          "cells": [
+                            "3",
+                            "Place order"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "functional-3",
+                          "cells": [
+                            "4",
+                            "Pay"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "functional-4",
+                          "cells": [
+                            "5",
+                            "Track order"
+                          ],
+                          "opens": 7
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A1",
+                        "Client asks/A2",
+                        "Client asks/A3"
+                      ]
+                    }
+                  ],
+                  "explain": "Three of the 8 wishes turned into 5 actions: search, add to cart, place order, pay and track the order.\n\nThis list is what the team will build. If an action is missing here, nobody builds it, and the customer cannot do it.\n\nIn an interview, say this short list out loud first and ask the interviewer if it is enough.",
+                  "bubble": "Here are the 5 actions we pulled out of my wishes. This is the list the team will build."
+                },
+                {
+                  "label": "Search",
+                  "sql": "",
+                  "note": "A user can find food by the name of a dish or a restaurant.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A1"
+                      ]
+                    },
+                    {
+                      "name": "Functional",
+                      "zoneLabel": "Functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-means",
+                          "cells": [
+                            "Is",
+                            "What the app does"
+                          ]
+                        },
+                        {
+                          "id": "functional-0",
+                          "cells": [
+                            "1",
+                            "Search"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "functional-1",
+                          "cells": [
+                            "2",
+                            "Add to cart"
+                          ],
+                          "opens": 4
+                        },
+                        {
+                          "id": "functional-2",
+                          "cells": [
+                            "3",
+                            "Place order"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "functional-3",
+                          "cells": [
+                            "4",
+                            "Pay"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "functional-4",
+                          "cells": [
+                            "5",
+                            "Track order"
+                          ],
+                          "opens": 7
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A1",
+                        "Client asks/A2",
+                        "Client asks/A3"
+                      ],
+                      "highlighted": [
+                        "functional-0"
+                      ]
+                    },
+                    {
+                      "name": "Functional detail",
+                      "zoneLabel": "Functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Search"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-0-why",
+                          "cells": [
+                            "Why",
+                            "Cannot order unseen"
+                          ]
+                        },
+                        {
+                          "id": "functional-0-ask",
+                          "cells": [
+                            "Ask",
+                            "A1, from the client"
+                          ]
+                        },
+                        {
+                          "id": "functional-0-0",
+                          "cells": [
+                            "e.g.",
+                            "Search “paneer”"
+                          ]
+                        },
+                        {
+                          "id": "functional-0-1",
+                          "cells": [
+                            "e.g.",
+                            "Search “Green Bowl”"
+                          ]
+                        },
+                        {
+                          "id": "functional-0-2",
+                          "cells": [
+                            "e.g.",
+                            "Filter: veg only"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Functional/functional-0"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “help people find good food”. That is a wish. “Search” is the action that makes the wish come true.\n\nThe new table shows why we need it, which wish it came from, and examples: searching for paneer, for a restaurant name, or showing only veg food.\n\nExamples make the idea clear. If you cannot give one, ask the client again what they mean.",
+                  "bubble": "I said “help find good food” (A1). So a user must be able to search by dish or restaurant."
+                },
+                {
+                  "label": "Add to cart",
+                  "sql": "",
+                  "note": "A user can collect items and change them before buying.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A2"
+                      ]
+                    },
+                    {
+                      "name": "Functional",
+                      "zoneLabel": "Functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-means",
+                          "cells": [
+                            "Is",
+                            "What the app does"
+                          ]
+                        },
+                        {
+                          "id": "functional-0",
+                          "cells": [
+                            "1",
+                            "Search"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "functional-1",
+                          "cells": [
+                            "2",
+                            "Add to cart"
+                          ],
+                          "opens": 4
+                        },
+                        {
+                          "id": "functional-2",
+                          "cells": [
+                            "3",
+                            "Place order"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "functional-3",
+                          "cells": [
+                            "4",
+                            "Pay"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "functional-4",
+                          "cells": [
+                            "5",
+                            "Track order"
+                          ],
+                          "opens": 7
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A1",
+                        "Client asks/A2",
+                        "Client asks/A3"
+                      ],
+                      "highlighted": [
+                        "functional-1"
+                      ]
+                    },
+                    {
+                      "name": "Functional detail",
+                      "zoneLabel": "Functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Add to cart"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-1-why",
+                          "cells": [
+                            "Why",
+                            "A meal is many items"
+                          ]
+                        },
+                        {
+                          "id": "functional-1-ask",
+                          "cells": [
+                            "Ask",
+                            "A2, from the client"
+                          ]
+                        },
+                        {
+                          "id": "functional-1-0",
+                          "cells": [
+                            "e.g.",
+                            "Add 2 pizzas"
+                          ]
+                        },
+                        {
+                          "id": "functional-1-1",
+                          "cells": [
+                            "e.g.",
+                            "Change 2 to 1"
+                          ]
+                        },
+                        {
+                          "id": "functional-1-2",
+                          "cells": [
+                            "e.g.",
+                            "Remove the drink"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Functional/functional-1"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “let us order and pay”. It sounds like one thing, but it hides several actions. The first is adding food to a cart.\n\nA cart lets a person collect many items and change them before paying: add 2 pizzas, change to 1, remove a drink.\n\nBreaking one big wish into small actions helps the team build and test each one.",
+                  "bubble": "“Let us order and pay” (A2) hides a few actions. First one: put items in a cart and change them."
+                },
+                {
+                  "label": "Place order",
+                  "sql": "",
+                  "note": "A user can turn the cart into an order.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A2"
+                      ]
+                    },
+                    {
+                      "name": "Functional",
+                      "zoneLabel": "Functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-means",
+                          "cells": [
+                            "Is",
+                            "What the app does"
+                          ]
+                        },
+                        {
+                          "id": "functional-0",
+                          "cells": [
+                            "1",
+                            "Search"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "functional-1",
+                          "cells": [
+                            "2",
+                            "Add to cart"
+                          ],
+                          "opens": 4
+                        },
+                        {
+                          "id": "functional-2",
+                          "cells": [
+                            "3",
+                            "Place order"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "functional-3",
+                          "cells": [
+                            "4",
+                            "Pay"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "functional-4",
+                          "cells": [
+                            "5",
+                            "Track order"
+                          ],
+                          "opens": 7
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A1",
+                        "Client asks/A2",
+                        "Client asks/A3"
+                      ],
+                      "highlighted": [
+                        "functional-2"
+                      ]
+                    },
+                    {
+                      "name": "Functional detail",
+                      "zoneLabel": "Functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Place order"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-2-why",
+                          "cells": [
+                            "Why",
+                            "Kitchen must know"
+                          ]
+                        },
+                        {
+                          "id": "functional-2-ask",
+                          "cells": [
+                            "Ask",
+                            "A2, from the client"
+                          ]
+                        },
+                        {
+                          "id": "functional-2-0",
+                          "cells": [
+                            "e.g.",
+                            "Choose home address"
+                          ]
+                        },
+                        {
+                          "id": "functional-2-1",
+                          "cells": [
+                            "e.g.",
+                            "Tap “Place order”"
+                          ]
+                        },
+                        {
+                          "id": "functional-2-2",
+                          "cells": [
+                            "e.g.",
+                            "Get order no. 1042"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Functional/functional-2"
+                      ]
+                    }
+                  ],
+                  "explain": "This comes from the same wish, “order and pay”. Placing the order means the customer says yes to what is in the cart.\n\nFrom this moment the restaurant must know about it. So the app needs a delivery address, a confirm button and an order number.\n\nOne wish can give you more than one requirement.",
+                  "bubble": "Same wish (A2). Placing the order is the user saying yes to the cart. The restaurant now gets told."
+                },
+                {
+                  "label": "Pay",
+                  "sql": "",
+                  "note": "A user can pay for the order in more than one way.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A2"
+                      ]
+                    },
+                    {
+                      "name": "Functional",
+                      "zoneLabel": "Functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-means",
+                          "cells": [
+                            "Is",
+                            "What the app does"
+                          ]
+                        },
+                        {
+                          "id": "functional-0",
+                          "cells": [
+                            "1",
+                            "Search"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "functional-1",
+                          "cells": [
+                            "2",
+                            "Add to cart"
+                          ],
+                          "opens": 4
+                        },
+                        {
+                          "id": "functional-2",
+                          "cells": [
+                            "3",
+                            "Place order"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "functional-3",
+                          "cells": [
+                            "4",
+                            "Pay"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "functional-4",
+                          "cells": [
+                            "5",
+                            "Track order"
+                          ],
+                          "opens": 7
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A1",
+                        "Client asks/A2",
+                        "Client asks/A3"
+                      ],
+                      "highlighted": [
+                        "functional-3"
+                      ]
+                    },
+                    {
+                      "name": "Functional detail",
+                      "zoneLabel": "Functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Pay"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-3-why",
+                          "cells": [
+                            "Why",
+                            "Shop must be paid"
+                          ]
+                        },
+                        {
+                          "id": "functional-3-ask",
+                          "cells": [
+                            "Ask",
+                            "A2, from the client"
+                          ]
+                        },
+                        {
+                          "id": "functional-3-0",
+                          "cells": [
+                            "e.g.",
+                            "Pay by card"
+                          ]
+                        },
+                        {
+                          "id": "functional-3-1",
+                          "cells": [
+                            "e.g.",
+                            "Pay by UPI"
+                          ]
+                        },
+                        {
+                          "id": "functional-3-2",
+                          "cells": [
+                            "e.g.",
+                            "Cash on delivery"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Functional/functional-3"
+                      ]
+                    }
+                  ],
+                  "explain": "Paying also comes from the same wish. We keep it apart from ordering because payment can fail on its own, for example when a card is declined.\n\nIf it is a separate requirement, the team has to decide what happens then: try again, or pick cash.\n\nExamples: pay by card, by UPI, or cash when the food arrives.",
+                  "bubble": "Same wish again. Paying can fail on its own, so it is its own requirement."
+                },
+                {
+                  "label": "Track order",
+                  "sql": "",
+                  "note": "A user can see the order status until the food arrives.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A3"
+                      ]
+                    },
+                    {
+                      "name": "Functional",
+                      "zoneLabel": "Functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-means",
+                          "cells": [
+                            "Is",
+                            "What the app does"
+                          ]
+                        },
+                        {
+                          "id": "functional-0",
+                          "cells": [
+                            "1",
+                            "Search"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "functional-1",
+                          "cells": [
+                            "2",
+                            "Add to cart"
+                          ],
+                          "opens": 4
+                        },
+                        {
+                          "id": "functional-2",
+                          "cells": [
+                            "3",
+                            "Place order"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "functional-3",
+                          "cells": [
+                            "4",
+                            "Pay"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "functional-4",
+                          "cells": [
+                            "5",
+                            "Track order"
+                          ],
+                          "opens": 7
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A1",
+                        "Client asks/A2",
+                        "Client asks/A3"
+                      ],
+                      "highlighted": [
+                        "functional-4"
+                      ]
+                    },
+                    {
+                      "name": "Functional detail",
+                      "zoneLabel": "Functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Track order"
+                      ],
+                      "rows": [
+                        {
+                          "id": "functional-4-why",
+                          "cells": [
+                            "Why",
+                            "People want to know"
+                          ]
+                        },
+                        {
+                          "id": "functional-4-ask",
+                          "cells": [
+                            "Ask",
+                            "A3, from the client"
+                          ]
+                        },
+                        {
+                          "id": "functional-4-0",
+                          "cells": [
+                            "e.g.",
+                            "“Being cooked”"
+                          ]
+                        },
+                        {
+                          "id": "functional-4-1",
+                          "cells": [
+                            "e.g.",
+                            "“Rider has it”"
+                          ]
+                        },
+                        {
+                          "id": "functional-4-2",
+                          "cells": [
+                            "e.g.",
+                            "Rider on a map"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Functional/functional-4"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “show them where the food is”. The action is tracking the order.\n\nThe customer can see: being cooked, picked up by the rider, and the rider on a map.\n\nNow we have all 5 actions. We know what the app does. We still do not know how fast or how safe it must be. That comes next.",
+                  "bubble": "I said “show where food is” (A3). So the user can follow the order until it arrives."
+                },
+                {
+                  "label": "Non-functional",
+                  "sql": "",
+                  "note": "A non-functional requirement is a quality with a target. The same client asks for these too. Numbers are examples.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": []
+                    },
+                    {
+                      "name": "Non-functional",
+                      "zoneLabel": "Non-functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-means",
+                          "cells": [
+                            "Is",
+                            "How well it does it"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A4",
+                        "Client asks/A5",
+                        "Client asks/A6",
+                        "Client asks/A7",
+                        "Client asks/A8"
+                      ]
+                    }
+                  ],
+                  "explain": "A non-functional requirement says how well the app must work. It is not a new button. It is a quality of the whole app: fast, always open, safe.\n\nFive of the client’s wishes are still unused. They are about waiting, dinner time, growing, money and lost orders.\n\nQuick test: if the app can do the job but you are still unhappy, because it is slow or it loses data, that is non-functional.",
+                  "bubble": "My other wishes are not buttons. They say HOW WELL the app must work: fast, always open, safe. These are non-functional."
+                },
+                {
+                  "label": "All 5 qualities",
+                  "sql": "",
+                  "note": "Five qualities, each needs a number. Press Next, or tap one.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": []
+                    },
+                    {
+                      "name": "Non-functional",
+                      "zoneLabel": "Non-functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-means",
+                          "cells": [
+                            "Is",
+                            "How well it does it"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0",
+                          "cells": [
+                            "1",
+                            "Speed"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "non-functional-1",
+                          "cells": [
+                            "2",
+                            "Availability"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "non-functional-2",
+                          "cells": [
+                            "3",
+                            "Scale"
+                          ],
+                          "opens": 12
+                        },
+                        {
+                          "id": "non-functional-3",
+                          "cells": [
+                            "4",
+                            "Security"
+                          ],
+                          "opens": 13
+                        },
+                        {
+                          "id": "non-functional-4",
+                          "cells": [
+                            "5",
+                            "Durability"
+                          ],
+                          "opens": 14
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A4",
+                        "Client asks/A5",
+                        "Client asks/A6",
+                        "Client asks/A7",
+                        "Client asks/A8"
+                      ]
+                    }
+                  ],
+                  "explain": "The five remaining wishes become five qualities: speed, availability, scale, security and durability.\n\nWords like “fast” or “safe” are not enough, because everyone understands them differently. So each quality gets a number or a clear rule.\n\nThese numbers decide how big and how careful your design has to be.",
+                  "bubble": "Five qualities came from my other wishes. Each one needs a number, so we can test it."
+                },
+                {
+                  "label": "Speed",
+                  "sql": "",
+                  "note": "The user should not wait. A number makes speed testable.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A4"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional",
+                      "zoneLabel": "Non-functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-means",
+                          "cells": [
+                            "Is",
+                            "How well it does it"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0",
+                          "cells": [
+                            "1",
+                            "Speed"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "non-functional-1",
+                          "cells": [
+                            "2",
+                            "Availability"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "non-functional-2",
+                          "cells": [
+                            "3",
+                            "Scale"
+                          ],
+                          "opens": 12
+                        },
+                        {
+                          "id": "non-functional-3",
+                          "cells": [
+                            "4",
+                            "Security"
+                          ],
+                          "opens": 13
+                        },
+                        {
+                          "id": "non-functional-4",
+                          "cells": [
+                            "5",
+                            "Durability"
+                          ],
+                          "opens": 14
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A4",
+                        "Client asks/A5",
+                        "Client asks/A6",
+                        "Client asks/A7",
+                        "Client asks/A8"
+                      ],
+                      "highlighted": [
+                        "non-functional-0"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional detail",
+                      "zoneLabel": "Non-functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Speed"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-0-why",
+                          "cells": [
+                            "Why",
+                            "Slow loses orders"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0-ask",
+                          "cells": [
+                            "Ask",
+                            "A4, from the client"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0-target",
+                          "cells": [
+                            "Target",
+                            "Menu in under 2 s"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0-0",
+                          "cells": [
+                            "e.g.",
+                            "Menu on mobile data"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0-1",
+                          "cells": [
+                            "e.g.",
+                            "Fast search results"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Non-functional/non-functional-0"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “do not make us wait”. Speed means how long a person waits after tapping.\n\nWe turn it into a limit, for example the menu opens in under 2 seconds. Now the team can measure it: pass or fail.\n\nIf it is slow, people close the app and order somewhere else.",
+                  "bubble": "“Do not make us wait” (A4). So the menu must open in under 2 seconds. A slow app loses orders."
+                },
+                {
+                  "label": "Availability",
+                  "sql": "",
+                  "note": "The app must be up, most of all at meal times.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A5"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional",
+                      "zoneLabel": "Non-functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-means",
+                          "cells": [
+                            "Is",
+                            "How well it does it"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0",
+                          "cells": [
+                            "1",
+                            "Speed"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "non-functional-1",
+                          "cells": [
+                            "2",
+                            "Availability"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "non-functional-2",
+                          "cells": [
+                            "3",
+                            "Scale"
+                          ],
+                          "opens": 12
+                        },
+                        {
+                          "id": "non-functional-3",
+                          "cells": [
+                            "4",
+                            "Security"
+                          ],
+                          "opens": 13
+                        },
+                        {
+                          "id": "non-functional-4",
+                          "cells": [
+                            "5",
+                            "Durability"
+                          ],
+                          "opens": 14
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A4",
+                        "Client asks/A5",
+                        "Client asks/A6",
+                        "Client asks/A7",
+                        "Client asks/A8"
+                      ],
+                      "highlighted": [
+                        "non-functional-1"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional detail",
+                      "zoneLabel": "Non-functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Availability"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-1-why",
+                          "cells": [
+                            "Why",
+                            "Closed sells nothing"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-1-ask",
+                          "cells": [
+                            "Ask",
+                            "A5, from the client"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-1-target",
+                          "cells": [
+                            "Target",
+                            "99.9% up a month"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-1-0",
+                          "cells": [
+                            "e.g.",
+                            "Open at 2 a.m."
+                          ]
+                        },
+                        {
+                          "id": "non-functional-1-1",
+                          "cells": [
+                            "e.g.",
+                            "Up at dinner rush"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Non-functional/non-functional-1"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “work at dinner time”. Availability means the app is open and working when people need it.\n\n99.9% sounds like always, but it still allows about 43 minutes of failure in a 30-day month.\n\nA higher number costs more, so agree on it with the client before you design.",
+                  "bubble": "“Work at dinner time” (A5). The app must be up 99.9% of the month. That still allows about 43 minutes down."
+                },
+                {
+                  "label": "Scale",
+                  "sql": "",
+                  "note": "Growth in users and orders must not break the app.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A6"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional",
+                      "zoneLabel": "Non-functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-means",
+                          "cells": [
+                            "Is",
+                            "How well it does it"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0",
+                          "cells": [
+                            "1",
+                            "Speed"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "non-functional-1",
+                          "cells": [
+                            "2",
+                            "Availability"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "non-functional-2",
+                          "cells": [
+                            "3",
+                            "Scale"
+                          ],
+                          "opens": 12
+                        },
+                        {
+                          "id": "non-functional-3",
+                          "cells": [
+                            "4",
+                            "Security"
+                          ],
+                          "opens": 13
+                        },
+                        {
+                          "id": "non-functional-4",
+                          "cells": [
+                            "5",
+                            "Durability"
+                          ],
+                          "opens": 14
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A4",
+                        "Client asks/A5",
+                        "Client asks/A6",
+                        "Client asks/A7",
+                        "Client asks/A8"
+                      ],
+                      "highlighted": [
+                        "non-functional-2"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional detail",
+                      "zoneLabel": "Non-functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Scale"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-2-why",
+                          "cells": [
+                            "Why",
+                            "Growth must not slow"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-2-ask",
+                          "cells": [
+                            "Ask",
+                            "A6, from the client"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-2-target",
+                          "cells": [
+                            "Target",
+                            "10,000 orders/hour"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-2-0",
+                          "cells": [
+                            "e.g.",
+                            "5× match night rush"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-2-1",
+                          "cells": [
+                            "e.g.",
+                            "A new city joins"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Non-functional/non-functional-2"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “we want to grow”. Scale means the app keeps working well when many more people use it.\n\nFor example 10,000 orders an hour, which is about 3 orders every second.\n\nThis number helps you decide how many servers and how large a database you need.",
+                  "bubble": "“We want to grow” (A6). It must handle 10,000 orders an hour without slowing down."
+                },
+                {
+                  "label": "Security",
+                  "sql": "",
+                  "note": "Only the right person can see an account or spend money.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A7"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional",
+                      "zoneLabel": "Non-functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-means",
+                          "cells": [
+                            "Is",
+                            "How well it does it"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0",
+                          "cells": [
+                            "1",
+                            "Speed"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "non-functional-1",
+                          "cells": [
+                            "2",
+                            "Availability"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "non-functional-2",
+                          "cells": [
+                            "3",
+                            "Scale"
+                          ],
+                          "opens": 12
+                        },
+                        {
+                          "id": "non-functional-3",
+                          "cells": [
+                            "4",
+                            "Security"
+                          ],
+                          "opens": 13
+                        },
+                        {
+                          "id": "non-functional-4",
+                          "cells": [
+                            "5",
+                            "Durability"
+                          ],
+                          "opens": 14
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A4",
+                        "Client asks/A5",
+                        "Client asks/A6",
+                        "Client asks/A7",
+                        "Client asks/A8"
+                      ],
+                      "highlighted": [
+                        "non-functional-3"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional detail",
+                      "zoneLabel": "Non-functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Security"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-3-why",
+                          "cells": [
+                            "Why",
+                            "Money is at risk"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-3-ask",
+                          "cells": [
+                            "Ask",
+                            "A7, from the client"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-3-target",
+                          "cells": [
+                            "Target",
+                            "No plain card data"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-3-0",
+                          "cells": [
+                            "e.g.",
+                            "Cards are encrypted"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-3-1",
+                          "cells": [
+                            "e.g.",
+                            "Code on a new phone"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-3-2",
+                          "cells": [
+                            "e.g.",
+                            "See only your orders"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Non-functional/non-functional-3"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “keep money safe”. Security means only the right person can see an account or spend money.\n\nNot every target is a speed. Here it is a rule you can check with yes or no, such as: card numbers are never stored as plain text.\n\nOne leak can break the trust of all customers.",
+                  "bubble": "“Keep money safe” (A7). Only the right person sees an account. Card numbers are never plain text."
+                },
+                {
+                  "label": "Durability",
+                  "sql": "",
+                  "note": "Once the app says yes, the record must survive a crash.",
+                  "tables": [
+                    {
+                      "name": "Client asks",
+                      "zoneLabel": "Food delivery app: the client",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "The client says"
+                      ],
+                      "rows": [
+                        {
+                          "id": "A1",
+                          "cells": [
+                            "A1",
+                            "Help find good food"
+                          ]
+                        },
+                        {
+                          "id": "A2",
+                          "cells": [
+                            "A2",
+                            "Let us order and pay"
+                          ]
+                        },
+                        {
+                          "id": "A3",
+                          "cells": [
+                            "A3",
+                            "Show where food is"
+                          ]
+                        },
+                        {
+                          "id": "A4",
+                          "cells": [
+                            "A4",
+                            "Do not make us wait"
+                          ]
+                        },
+                        {
+                          "id": "A5",
+                          "cells": [
+                            "A5",
+                            "Work at dinner time"
+                          ]
+                        },
+                        {
+                          "id": "A6",
+                          "cells": [
+                            "A6",
+                            "We want to grow"
+                          ]
+                        },
+                        {
+                          "id": "A7",
+                          "cells": [
+                            "A7",
+                            "Keep money safe"
+                          ]
+                        },
+                        {
+                          "id": "A8",
+                          "cells": [
+                            "A8",
+                            "Never lose an order"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "A8"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional",
+                      "zoneLabel": "Non-functional requirements",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Requirement"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-means",
+                          "cells": [
+                            "Is",
+                            "How well it does it"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-0",
+                          "cells": [
+                            "1",
+                            "Speed"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "non-functional-1",
+                          "cells": [
+                            "2",
+                            "Availability"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "non-functional-2",
+                          "cells": [
+                            "3",
+                            "Scale"
+                          ],
+                          "opens": 12
+                        },
+                        {
+                          "id": "non-functional-3",
+                          "cells": [
+                            "4",
+                            "Security"
+                          ],
+                          "opens": 13
+                        },
+                        {
+                          "id": "non-functional-4",
+                          "cells": [
+                            "5",
+                            "Durability"
+                          ],
+                          "opens": 14
+                        }
+                      ],
+                      "linkFrom": [
+                        "Client asks/A4",
+                        "Client asks/A5",
+                        "Client asks/A6",
+                        "Client asks/A7",
+                        "Client asks/A8"
+                      ],
+                      "highlighted": [
+                        "non-functional-4"
+                      ]
+                    },
+                    {
+                      "name": "Non-functional detail",
+                      "zoneLabel": "Non-functional detail",
+                      "role": "result",
+                      "columns": [
+                        "",
+                        "Durability"
+                      ],
+                      "rows": [
+                        {
+                          "id": "non-functional-4-why",
+                          "cells": [
+                            "Why",
+                            "Lost order, no trust"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-4-ask",
+                          "cells": [
+                            "Ask",
+                            "A8, from the client"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-4-target",
+                          "cells": [
+                            "Target",
+                            "0 paid orders lost"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-4-0",
+                          "cells": [
+                            "e.g.",
+                            "Order survives crash"
+                          ]
+                        },
+                        {
+                          "id": "non-functional-4-1",
+                          "cells": [
+                            "e.g.",
+                            "Keep receipts 1 year"
+                          ]
+                        }
+                      ],
+                      "linkFrom": [
+                        "Non-functional/non-functional-4"
+                      ]
+                    }
+                  ],
+                  "explain": "The client said “never lose an order”. Durability means saved data stays saved, even if a server crashes.\n\nSo the app writes the paid order safely, with a second copy, before it says “done”.\n\nYou now have 5 actions (functional) and 5 qualities (non-functional). That is your requirement sheet.",
+                  "bubble": "“Never lose an order” (A8). Once the app says yes, the order must survive a crash."
+                }
+              ]
+            }
+          ]
+        },
+        "infographic": {
+          "domain": "system-design",
+          "slug": "requirements-engineering",
+          "title": "Functional & Non-Functional Requirements",
+          "panels": [
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "FUNCTIONAL IN TWO LISTS",
+              "title": "Functional: what the app does",
+              "lead": "<b>Definition:</b> a functional requirement is something the app <b>does</b>: an action a user can take, or a feature it must have. Tap any chip.",
+              "sides": [
+                {
+                  "label": "THE IDEA",
+                  "title": "Something a user can do",
+                  "sub": "A button or a screen.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"user, action, result\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">user</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">action</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">result</text></svg>",
+                  "chips": [
+                    {
+                      "label": "“A user can…”",
+                      "tip": "If you can finish this sentence, it is functional."
+                    },
+                    {
+                      "label": "A feature",
+                      "tip": "You can point at it: a button, a screen, a step."
+                    },
+                    {
+                      "label": "Works or not",
+                      "tip": "It either does the job or it does not."
+                    }
+                  ]
+                },
+                {
+                  "label": "EXAMPLES",
+                  "title": "What counts as functional",
+                  "sub": "High-level examples, in any app.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"login, search, pay\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">login</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">search</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">pay</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Sign up, log in",
+                      "tip": "Create an account, sign in, reset a password."
+                    },
+                    {
+                      "label": "Search and browse",
+                      "tip": "Find items, filter them, sort them, open one."
+                    },
+                    {
+                      "label": "Create, edit, delete",
+                      "tip": "Add an item to a cart, change an address, remove a post."
+                    },
+                    {
+                      "label": "Orders and payments",
+                      "tip": "Place an order, pay by card or UPI, get a receipt."
+                    },
+                    {
+                      "label": "Notifications",
+                      "tip": "Send an email or SMS when the order status changes."
+                    },
+                    {
+                      "label": "Admin and reports",
+                      "tip": "A manager can add a restaurant or export sales."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "pink",
+              "kicker": "NON-FUNCTIONAL IN TWO LISTS",
+              "title": "Non-functional: how well it does it",
+              "lead": "<b>Definition:</b> a non-functional requirement is <b>how well</b> the app does its job: a quality, with a number you can test. Same app: the buttons work, but is it good enough? Tap any chip.",
+              "sides": [
+                {
+                  "label": "THE IDEA",
+                  "title": "A quality with a number",
+                  "sub": "Not a new button.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"app, quality, number\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">app</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">quality</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">number</text></svg>",
+                  "chips": [
+                    {
+                      "label": "A quality",
+                      "tip": "Fast, always open, safe. It covers the whole app."
+                    },
+                    {
+                      "label": "Needs a number",
+                      "tip": "“Fast” means different things. “Under 2 seconds” can be tested."
+                    },
+                    {
+                      "label": "Pass or fail",
+                      "tip": "You measure it and say if the target is met."
+                    }
+                  ]
+                },
+                {
+                  "label": "EXAMPLES",
+                  "title": "What counts as non-functional",
+                  "sub": "High-level examples, in any app.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"speed, uptime, safe\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">speed</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">uptime</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">safe</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Performance",
+                      "tip": "Speed: the menu opens in under 2 seconds."
+                    },
+                    {
+                      "label": "Scalability",
+                      "tip": "Growth: it handles 10,000 orders an hour, and more later."
+                    },
+                    {
+                      "label": "Availability",
+                      "tip": "Uptime: it is up 99.9% of the month, most of all at dinner."
+                    },
+                    {
+                      "label": "Durability",
+                      "tip": "Saved data stays saved: a paid order survives a crash."
+                    },
+                    {
+                      "label": "Security",
+                      "tip": "Only the right person sees an account; card data is never plain text."
+                    },
+                    {
+                      "label": "Accessibility",
+                      "tip": "People using a screen reader or large text can use every screen."
+                    },
+                    {
+                      "label": "Usability",
+                      "tip": "A new user can place a first order without help."
+                    },
+                    {
+                      "label": "Maintainability",
+                      "tip": "The team can fix a bug or add a feature quickly and safely."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "when",
+              "tint": "pink",
+              "kicker": "WHEN EACH ONE MATTERS",
+              "title": "Which one, where?",
+              "columns": [
+                {
+                  "title": "Functional matters when",
+                  "tint": "blue",
+                  "items": [
+                    {
+                      "place": "Deciding what to build",
+                      "pick": "Functional",
+                      "why": "The team needs the list of features first."
+                    },
+                    {
+                      "place": "Designing screens and APIs",
+                      "pick": "Functional",
+                      "why": "Each action becomes a screen or an API."
+                    },
+                    {
+                      "place": "Testing",
+                      "pick": "Functional",
+                      "why": "Each feature gets a pass or fail check."
+                    }
+                  ]
+                },
+                {
+                  "title": "Non-functional matters when",
+                  "tint": "pink",
+                  "items": [
+                    {
+                      "place": "A dinner-time rush",
+                      "pick": "Non-functional",
+                      "why": "Many users at once decide how big to build."
+                    },
+                    {
+                      "place": "A server crashes",
+                      "pick": "Non-functional",
+                      "why": "Availability and durability decide what survives."
+                    },
+                    {
+                      "place": "Choosing the architecture",
+                      "pick": "Non-functional",
+                      "why": "Targets lead to a cache, replicas or more servers."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "title": "What is a functional requirement, and what is a non-functional one?",
+        "context": "A functional requirement is something the system must do: “a user can place an order”. A non-functional requirement is how well it must do it: “the menu loads in under 2 seconds”, “the service is available 24/7”.",
+        "comparisons": [
+          {
+            "label": "Food delivery",
+            "question": "You order dinner on a phone. What must the app do, and how well?",
+            "cases": [
+              {
+                "situation": "Functional: an action you can name. A user can place an order.",
+                "choice": "What it does",
+                "path": [
+                  "Pick a dish",
+                  "Place order",
+                  "Order received"
+                ],
+                "benefit": "Everyone agrees which features to build.",
+                "cost": "Each new feature is more to build and test."
+              },
+              {
+                "situation": "Non-functional: a quality you can measure. The menu loads in under 2 seconds.",
+                "choice": "How well it does it",
+                "path": [
+                  "Open menu",
+                  "Under 2 seconds",
+                  "Menu shown"
+                ],
+                "benefit": "Everyone agrees what “fast” means.",
+                "cost": "A tighter target usually needs more work and money."
+              }
+            ]
+          },
+          {
+            "label": "ATM",
+            "question": "You stand at a cash machine. Which is the action, and which is the quality?",
+            "cases": [
+              {
+                "situation": "Functional: a customer can withdraw cash.",
+                "choice": "What it does",
+                "path": [
+                  "Insert card",
+                  "Enter PIN",
+                  "Get cash"
+                ],
+                "benefit": "The customer can finish the job.",
+                "cost": "Each action needs its own rules, such as a wrong PIN."
+              },
+              {
+                "situation": "Non-functional: the machine is available 24/7.",
+                "choice": "How well it does it",
+                "path": [
+                  "2 a.m. visit",
+                  "Machine is on",
+                  "Get cash"
+                ],
+                "benefit": "The customer can rely on it at any hour.",
+                "cost": "You need backups, monitoring and repair staff."
+              }
+            ]
+          },
+          {
+            "label": "Where needed",
+            "question": "Where is each one needed?",
+            "cases": [
+              {
+                "situation": "Functional: wherever you decide what to build, such as planning, screen design and testing.",
+                "choice": "Deciding the features",
+                "path": [
+                  "User need",
+                  "Feature list",
+                  "Feature tests"
+                ],
+                "benefit": "The team builds the right thing.",
+                "cost": "Features left unsaid get missed."
+              },
+              {
+                "situation": "Non-functional: wherever size, speed or failure matters, such as a dinner rush or a bank outage.",
+                "choice": "Deciding the targets",
+                "path": [
+                  "Expected load",
+                  "Targets with numbers",
+                  "Load tests"
+                ],
+                "benefit": "The system holds up when many people use it.",
+                "cost": "Someone has to agree the numbers early."
+              }
+            ]
+          },
+          {
+            "label": "How used",
+            "question": "Once written down, what does each one change?",
+            "cases": [
+              {
+                "situation": "Functional requirements shape the features and the APIs.",
+                "choice": "Shapes features and APIs",
+                "path": [
+                  "Place an order",
+                  "Order screen",
+                  "POST /orders"
+                ],
+                "benefit": "Each API has a clear job.",
+                "cost": "A changed feature can change the API."
+              },
+              {
+                "situation": "Non-functional requirements shape the design behind those APIs.",
+                "choice": "Shapes the design",
+                "path": [
+                  "Menu under 2 seconds",
+                  "Slow reads found",
+                  "Add a cache"
+                ],
+                "benefit": "Each added part has a reason.",
+                "cost": "A cache is one more part to run, and its data can be old."
+              }
+            ]
+          },
+          {
+            "label": "In system design",
+            "question": "A URL shortener: how do the two work together?",
+            "cases": [
+              {
+                "situation": "Functional: opening a short link goes to the long URL.",
+                "choice": "Build the redirect",
+                "path": [
+                  "Short link",
+                  "Redirect API",
+                  "Long URL"
+                ],
+                "benefit": "You know which request the system must serve.",
+                "cost": "You must store every short and long pair."
+              },
+              {
+                "situation": "Non-functional: the redirect feels instant, even for a popular link.",
+                "choice": "Design for speed",
+                "path": [
+                  "Fast redirect",
+                  "Popular links",
+                  "Cache them"
+                ],
+                "benefit": "Repeat clicks can skip the database.",
+                "cost": "A changed link may stay old in the cache for a while."
+              }
+            ]
+          }
+        ],
+        "stages": [
+          {
+            "label": "What it is",
+            "summary": "Functional: what the system does. Non-functional: how well it does it."
+          },
+          {
+            "label": "Where needed",
+            "summary": "Functional: choosing and testing features. Non-functional: speed, size and failure."
+          },
+          {
+            "label": "How it is used",
+            "summary": "Functional → features and APIs. Non-functional → design choices."
+          },
+          {
+            "label": "Small example",
+            "summary": "Redirect a short link (functional) → make it feel instant (non-functional) → cache popular links."
+          }
+        ]
+      },
+      "learned": 0
+    },
     {
       "show": [],
       "metrics": {
@@ -137,87 +2967,134 @@
         "avail": [
           "?",
           "warn"
-        ],
-        "ratio": [
-          "?",
-          "warn"
         ]
       },
-      "short": "Vague ask",
-      "tag": "PROBLEM",
-      "title": "“Design a URL shortener.” Now what?",
+      "short": "FR vs NFR",
+      "tag": "TECHNIQUE",
+      "title": "What it does vs how well it does it",
       "text": [
-        "The interviewer gives one line and waits. Candidates who start drawing boxes now design the wrong thing.",
-        "On the board is everything people <b>might</b> mean by “URL shortener”. Some are features, some are qualities, and some don't belong in this interview at all."
+        "<span class=\"rp-pill\" data-tone=\"info\">Core split · FR vs NFR</span>",
+        "<div class=\"rp-flow\"><code>Verb: “The user can…”</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">FR (Functional Requirement)</code></div>",
+        "<div class=\"rp-flow\"><code>Number or “-ility”</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">NFR (Non-Functional Requirement)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Buying a car. Steering, brakes, and headlights are <b>FR (Functional Requirements)</b> — actions the car must perform. Top speed, fuel mileage, and 5-star crash safety are <b>NFR (Non-Functional Requirements)</b> — measurable qualities.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Why this split matters in interviews</small><b>FR (Functional Requirements)</b> shape your screens and <b>API (Application Programming Interface)</b> endpoints. <b>NFR (Non-Functional Requirements)</b> shape your architecture: caches, database replicas, and servers. Step through each row on the left for the quick test.</div>"
       ],
       "board": {
         "mode": "columns",
-        "prompt": "Ten things someone could mean. Which ones matter?",
+        "prompt": "Two kinds of requirement",
+        "compare": {
+          "rows": [
+            "Answers",
+            "Example",
+            "Written as",
+            "Checked by",
+            "If you skip it",
+            "Quick test"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "FR (Functional Requirement) answers <i>what can a user do</i>. NFR (Non-Functional Requirement) answers <i>how fast, how big, how reliable</i> it must be.",
+            "Same URL (Uniform Resource Locator) shortener, two kinds of need: opening a link is a feature; opening it in under 50 ms is a quality target.",
+            "FR (Functional Requirement) is written as a feature (“the user can…”). NFR (Non-Functional Requirement) is written as a target with a number.",
+            "A feature either works or it doesn't. A quality target is measured: p99 (99th percentile latency), uptime %, and load tests.",
+            "Miss a functional one and you build the wrong thing. Miss a non-functional one and the right thing falls over under load.",
+            "Quick sort: a verb (create, open, delete) is functional. A number or an “-ility” (latency, availability) is non-functional."
+          ],
+          "summary": {
+            "title": "In short: what to say in an interview",
+            "points": [
+              "<b>FR (Functional Requirement)</b>: what the system does; it shapes the API (Application Programming Interface).",
+              "<b>NFR (Non-Functional Requirement)</b>: how well it does it, with numbers; it shapes the architecture (cache, replicas, regions).",
+              "Ask for both in the first minutes, and write the numbers down before you design."
+            ]
+          }
+        },
         "columns": [
           {
-            "id": "all",
-            "label": "Everything on the table"
+            "id": "fr",
+            "label": "Functional",
+            "help": "What it does",
+            "tone": "good"
+          },
+          {
+            "id": "nfr",
+            "label": "Non-functional",
+            "help": "How well it does it",
+            "tone": "warn"
           }
         ],
         "cards": [
           {
-            "id": "create",
-            "text": "Turn a long URL into a short link",
-            "col": "all"
+            "id": "f1",
+            "text": "What can a user do?",
+            "col": "fr"
           },
           {
-            "id": "redirect",
-            "text": "Opening the short link goes to the long URL",
-            "col": "all"
+            "id": "f2",
+            "text": "Open a short link and land on the long URL",
+            "col": "fr"
           },
           {
-            "id": "fast",
-            "text": "The redirect feels instant",
-            "col": "all"
+            "id": "f3",
+            "text": "A feature: “the user can …”",
+            "col": "fr"
           },
           {
-            "id": "expire",
-            "text": "Links can expire after a date",
-            "col": "all"
+            "id": "f4",
+            "text": "A test: does it work, yes or no",
+            "col": "fr"
           },
           {
-            "id": "lose",
-            "text": "A link, once made, is never lost",
-            "col": "all"
+            "id": "f5",
+            "text": "You build the wrong product",
+            "col": "fr"
           },
           {
-            "id": "analytics",
-            "text": "Click analytics dashboard",
-            "col": "all"
+            "id": "f6",
+            "text": "Starts with a verb",
+            "sub": "create, open, delete",
+            "col": "fr"
           },
           {
-            "id": "down",
-            "text": "Keeps working when a server dies",
-            "col": "all"
+            "id": "n1",
+            "text": "How fast, how big, how often up?",
+            "col": "nfr"
           },
           {
-            "id": "guess",
-            "text": "Short links can't be guessed",
-            "col": "all"
+            "id": "n2",
+            "text": "The redirect takes under 50 ms",
+            "col": "nfr"
           },
           {
-            "id": "domains",
-            "text": "Custom branded domains",
-            "col": "all"
+            "id": "n3",
+            "text": "A target with a number",
+            "col": "nfr"
           },
           {
-            "id": "scale",
-            "text": "Handles 100M new links a month",
-            "col": "all"
+            "id": "n4",
+            "text": "Measuring: p99, uptime %, load tests",
+            "col": "nfr"
+          },
+          {
+            "id": "n5",
+            "text": "You build it, and it falls over",
+            "col": "nfr"
+          },
+          {
+            "id": "n6",
+            "text": "Has a number or ends in “-ility”",
+            "sub": "latency, availability",
+            "col": "nfr"
           }
         ]
       },
       "note": {
-        "type": "warn",
-        "title": "Common mistake",
-        "text": "Drawing a load balancer in minute one. You can't size anything until you know what it must do and how well."
+        "type": "insight",
+        "title": "Why both",
+        "text": "FR (Functional Requirements) decide the API (Application Programming Interface). NFR (Non-Functional Requirements) decide the architecture: the cache, the replicas, the regions."
       },
-      "learned": 0
+      "learned": 1
     },
     {
       "show": [],
@@ -232,20 +3109,18 @@
         "avail": [
           "?",
           "warn"
-        ],
-        "ratio": [
-          "?",
-          "warn"
         ]
       },
       "short": "Sort them",
       "tag": "TECHNIQUE",
-      "title": "What it does vs how well it does it",
+      "title": "Your turn: sort the ten asks",
       "text": [
-        "<b>Functional</b> = what the system does: features, actions, inputs and outputs. “Open the short link, land on the long URL.”",
-        "<b>Non-functional</b> = how well it does them: speed, uptime, safety, size. “The redirect feels instant.”",
-        "<b>Out of scope</b> = real wants you choose not to design today. Saying this out loud is a skill, not a gap.",
-        "Sort the cards: tap a card, then a column."
+        "<span class=\"rp-pill\" data-tone=\"info\">Hands-on sort · 10 cards</span>",
+        "<div class=\"rp-flow\"><code>Action a user takes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">FR (Functional Requirement)</code></div>",
+        "<div class=\"rp-flow\"><code>Speed, safety, or scale</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">NFR (Non-Functional Requirement)</code></div>",
+        "<div class=\"rp-flow\"><code>Real idea, not today</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Out of scope</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Packing a carry-on bag for a 2-day trip. Must-have clothes go in, rain protection is a quality check, and the ski gear stays home (<b>Out of scope</b>) so the bag actually zips shut.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>Interview habit</small>Tap a card on the left, then tap its column. Naming what is <b>Out of scope</b> out loud is a senior skill, not a gap — it shows you respect the 45-minute interview clock.</div>"
       ],
       "board": {
         "mode": "sort",
@@ -336,7 +3211,7 @@
       "note": {
         "type": "tip",
         "title": "Quick test",
-        "text": "If you can write it as “the user can …”, it's functional. If it ends in a number or “-ility”, it's non-functional."
+        "text": "If you can write it as “the user can …”, it is a FR (Functional Requirement). If it has a number or “-ility”, it is a NFR (Non-Functional Requirement)."
       },
       "learned": 1
     },
@@ -353,18 +3228,16 @@
         "avail": [
           "?",
           "warn"
-        ],
-        "ratio": [
-          "?",
-          "warn"
         ]
       },
       "short": "Who uses it",
       "tag": "TECHNIQUE",
       "title": "Name the users, then their features",
       "text": [
-        "Features come from people. A URL shortener has three kinds of users, and they want different things.",
-        "Visitors are by far the biggest group, and they only ever do one thing: open a link. Remember that; it decides the design later."
+        "<span class=\"rp-pill\" data-tone=\"info\">Actors first · Hidden features</span>",
+        "<div class=\"rp-flow\"><code>1 Creator makes a link</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">100+ Visitors click it</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A public library. Authors write a handful of books, thousands of readers borrow them, and librarians pull damaged or unsafe books off the shelf. If you forget the librarian, nobody can remove bad content.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Why naming users works</small>Every <b>FR (Functional Requirement)</b> comes from a real user group. Listing <b>Creator</b>, <b>Visitor</b>, and <b>Admin</b> uncovers hidden needs (like blocking malware links) and shows that <b>Visitors</b> drive almost all traffic and <b>DAU (Daily Active Users)</b> — a huge clue for read-heavy scaling.</div>"
       ],
       "board": {
         "mode": "columns",
@@ -442,18 +3315,17 @@
         "avail": [
           "?",
           "warn"
-        ],
-        "ratio": [
-          "?",
-          "warn"
         ]
       },
       "short": "Must / later",
       "tag": "TECHNIQUE",
       "title": "Cut it down to what you'll actually design",
       "text": [
-        "You have about 35 minutes of design time. Pick 2–3 core features and design them well.",
-        "Say the cut out loud: “I'll focus on create and redirect. Expiry and delete are small; I'll mention them. Analytics and custom domains are out.”"
+        "<span class=\"rp-pill\" data-tone=\"warn\">Scope control · 35 min budget</span>",
+        "<div class=\"rp-flow\"><code>10 wishlist ideas</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">2–3 core features designed deep</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Cooking dinner for guests in 35 minutes. Nail the main dish and one side (<b>Must</b>), warm up store-bought bread (<b>Later</b>), and skip the three-layer cake (<b>Out of scope</b>) so dinner is served hot.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>Exact sentence to say out loud</small>“I will design <b>create</b> and <b>redirect</b> in full depth. <b>Expiry</b> and <b>delete</b> are small add-ons I will mention. <b>Analytics</b>, <b>custom domains</b>, and <b>QR (Quick Response) codes</b> are out of scope for today.”</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Trying to design every feature on the board spreads your 35 minutes thin and leaves zero time for storage, caching, and failure handling.</div>"
       ],
       "board": {
         "mode": "columns",
@@ -538,18 +3410,17 @@
         ],
         "avail": [
           "99.99%"
-        ],
-        "ratio": [
-          "?",
-          "warn"
         ]
       },
       "short": "NFR checklist",
       "tag": "TECHNIQUE",
       "title": "Seven qualities, each with a number",
       "text": [
-        "Go through the same checklist every time so you never forget one. Tap each card to see the target for a URL shortener.",
-        "A non-functional requirement without a number can't be checked. “Fast” is a wish; “p99 under 50 ms” is a requirement."
+        "<span class=\"rp-pill\" data-tone=\"info\">7-point NFR checklist</span>",
+        "<div class=\"rp-flow\"><code>“Make it fast” (vague)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">p99 under 50 ms (testable)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Hiring a courier. Saying “be fast and reliable” means nothing. Saying “99 out of 100 parcels arrive under 50 minutes — an <b>SLO (Service Level Objective)</b> — and zero parcels get lost” is a real contract.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Numbers that drive architecture</small>Tap each card on the left to flip it. Real <b>NFR (Non-Functional Requirement)</b> targets use concrete metrics: <b>RPS (Requests Per Second)</b> and <b>QPS (Queries Per Second)</b> for scale, <b>p95/p99 (95th/99th percentile latency)</b> for speed, <b>SLA (Service Level Agreement)</b> / <b>SLO (Service Level Objective)</b> / <b>SLI (Service Level Indicator)</b> for uptime, <b>RTO (Recovery Time Objective)</b> / <b>RPO (Recovery Point Objective)</b> for crash recovery, and <b>TLS (Transport Layer Security)</b> / <b>HTTPS (Hypertext Transfer Protocol Secure)</b>, <b>JWT (JSON Web Token)</b> auth, and <b>PII (Personally Identifiable Information)</b> protection for security.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Why p99 beats average</small>An average of 20 ms can hide 1 in 100 users waiting 2 full seconds. Measuring <b>p95 (95th percentile latency)</b> or <b>p99 (99th percentile latency)</b> protects your slowest real users.</div>"
       ],
       "board": {
         "mode": "flip",
@@ -602,7 +3473,7 @@
       "note": {
         "type": "insight",
         "title": "p99, not average",
-        "text": "An average of 20 ms can hide 1 in 100 users waiting 2 s. Targets are written as p95 or p99."
+        "text": "An average of 20 ms can hide 1 in 100 users waiting 2 s. Targets are written as p95 (95th percentile latency) or p99 (99th percentile latency)."
       },
       "learned": 4
     },
@@ -619,247 +3490,6 @@
         ],
         "avail": [
           "99.99%",
-          "good"
-        ],
-        "ratio": [
-          "?",
-          "warn"
-        ]
-      },
-      "short": "Nines",
-      "tag": "TECHNIQUE",
-      "title": "What “always up” costs",
-      "text": [
-        "Availability is written as a percentage, and each extra 9 cuts downtime by 10×, while cost and work climb fast.",
-        "Pick each option to see the downtime it allows and what you'd have to build."
-      ],
-      "board": {
-        "mode": "pick",
-        "prompt": "Pick an availability target",
-        "options": [
-          {
-            "id": "99",
-            "label": "99%",
-            "rows": [
-              [
-                "Down per year",
-                "3.65 days",
-                "bad"
-              ],
-              [
-                "Down per month",
-                "7.3 h"
-              ],
-              [
-                "What it takes",
-                "One server, nightly backup"
-              ],
-              [
-                "Cost",
-                "$"
-              ]
-            ],
-            "verdict": "Fine for an internal tool. For a public link service, users notice 3.65 days down a year."
-          },
-          {
-            "id": "99.9",
-            "label": "99.9%",
-            "rows": [
-              [
-                "Down per year",
-                "8.8 h",
-                "warn"
-              ],
-              [
-                "Down per month",
-                "43.8 min"
-              ],
-              [
-                "What it takes",
-                "Two servers + load balancer"
-              ],
-              [
-                "Cost",
-                "$$"
-              ]
-            ],
-            "verdict": "A common default. Most SaaS products promise this."
-          },
-          {
-            "id": "99.99",
-            "label": "99.99%",
-            "rows": [
-              [
-                "Down per year",
-                "52.6 min",
-                "good"
-              ],
-              [
-                "Down per month",
-                "4.4 min"
-              ],
-              [
-                "What it takes",
-                "Replicas, auto failover, no single point of failure"
-              ],
-              [
-                "Cost",
-                "$$$"
-              ]
-            ],
-            "verdict": "The right ask for redirects: every broken link is someone else's broken page."
-          },
-          {
-            "id": "99.999",
-            "label": "99.999%",
-            "rows": [
-              [
-                "Down per year",
-                "5.3 min",
-                "warn"
-              ],
-              [
-                "Down per month",
-                "26 s"
-              ],
-              [
-                "What it takes",
-                "Several regions, tested failover, on-call"
-              ],
-              [
-                "Cost",
-                "$$$$$"
-              ]
-            ],
-            "verdict": "5 minutes a year. Even one deploy can use it up. Ask whether the business needs it before promising it."
-          }
-        ],
-        "start": "99.99"
-      },
-      "note": {
-        "type": "tip",
-        "title": "Different parts, different targets",
-        "text": "Redirects need 99.99%. The create page can live with 99.9%: a creator can retry, a visitor just sees a broken link."
-      },
-      "learned": 4
-    },
-    {
-      "show": [],
-      "metrics": {
-        "fr": [
-          "2 core",
-          "good"
-        ],
-        "nfr": [
-          "7",
-          "good"
-        ],
-        "avail": [
-          "99.99%",
-          "good"
-        ],
-        "ratio": [
-          "100 : 1",
-          "good"
-        ]
-      },
-      "short": "Reads vs writes",
-      "tag": "TECHNIQUE",
-      "title": "One number that points the design",
-      "text": [
-        "Ask how often data is read compared with written. Links are made once and opened again and again.",
-        "Pick a ratio and see what it tells you to build. For a URL shortener, about 100 reads per write is a fair guess."
-      ],
-      "board": {
-        "mode": "pick",
-        "prompt": "How many reads for each write?",
-        "start": "100",
-        "options": [
-          {
-            "id": "1",
-            "label": "1 : 1",
-            "rows": [
-              [
-                "Like",
-                "Chat messages, logs"
-              ],
-              [
-                "Pressure on",
-                "Writes",
-                "warn"
-              ],
-              [
-                "Build first",
-                "Fast write path, partitioning"
-              ]
-            ],
-            "verdict": "Caching helps little: most data is read once."
-          },
-          {
-            "id": "10",
-            "label": "10 : 1",
-            "rows": [
-              [
-                "Like",
-                "Social posts, orders"
-              ],
-              [
-                "Pressure on",
-                "Both"
-              ],
-              [
-                "Build first",
-                "Read replicas"
-              ]
-            ],
-            "verdict": "Read replicas take most reads; writes stay on one primary."
-          },
-          {
-            "id": "100",
-            "label": "100 : 1",
-            "rows": [
-              [
-                "Like",
-                "URL shortener, product pages"
-              ],
-              [
-                "Pressure on",
-                "Reads",
-                "good"
-              ],
-              [
-                "Build first",
-                "Cache in front of the database"
-              ]
-            ],
-            "verdict": "A cache with a high hit rate serves almost every redirect without touching the database."
-          }
-        ]
-      },
-      "note": {
-        "type": "next",
-        "title": "Next topic",
-        "text": "Back-of-the-Envelope turns these numbers into requests per second and storage."
-      },
-      "learned": 5
-    },
-    {
-      "show": [],
-      "metrics": {
-        "fr": [
-          "2 core",
-          "good"
-        ],
-        "nfr": [
-          "7",
-          "good"
-        ],
-        "avail": [
-          "99.99%",
-          "good"
-        ],
-        "ratio": [
-          "100 : 1",
           "good"
         ]
       },
@@ -867,36 +3497,129 @@
       "tag": "TECHNIQUE",
       "title": "Qualities pull against each other",
       "text": [
-        "You can't max out every quality. Strong interviews name the conflict and pick a side for <b>this</b> product.",
-        "Tap each pair to see the choice a URL shortener makes, and why."
+        "<span class=\"rp-pill\" data-tone=\"warn\">Trade-offs · Pick a side</span>",
+        "<div class=\"rp-flow\"><code>Availability vs Strict Consistency</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pick Availability for redirects</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A phone battery versus maximum screen brightness. You cannot max out both at once — you pick what matters most for the moment you are in.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>What interviewers listen for</small>You can never max out every <b>NFR (Non-Functional Requirement)</b>. Strong candidates name the tension out loud and tie the choice to the product — for example, favouring availability over instant global consistency because a new link appearing 1 second late hurts nobody, while keeping writes durable so zero links are lost (near-zero <b>RPO — Recovery Point Objective</b>).</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>Step through the 4 conflicts</small>Use Next point on the left to walk through network splits, cache budget, durable writes, and short-code length.</div>"
       ],
       "board": {
-        "mode": "flip",
-        "prompt": "Tap each pair to see which side wins here",
+        "mode": "columns",
+        "prompt": "Pick a side, for this product",
+        "compare": {
+          "rows": [
+            "Network split",
+            "Cache size",
+            "Saving a link",
+            "Code length"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "When the network splits you must choose: refuse answers until copies agree, or keep answering. A shortener keeps answering; a link appearing a second late hurts nobody.",
+            "Caching everything is fast but costly. About 20% of links get most clicks, so caching only those gives speed cheaply.",
+            "New links are rare and must never be lost, so waiting ~50 ms for a second copy is worth it.",
+            "6 characters are short but easy to guess. 7 random characters give 3.5 trillion codes: still short, hard to guess."
+          ],
+          "summary": {
+            "title": "In short: what to say in an interview",
+            "points": [
+              "Every quality costs another one; name the trade-off out loud.",
+              "For a URL shortener: <b>availability</b> over strict consistency, <b>cache hot links</b> only, <b>durable writes</b>, <b>7-character</b> random codes.",
+              "Always give the reason from the product (“a late new link hurts nobody”)."
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "a",
+            "label": "Option A"
+          },
+          {
+            "id": "b",
+            "label": "Option B"
+          },
+          {
+            "id": "pick",
+            "label": "URL shortener picks",
+            "tone": "good"
+          }
+        ],
         "cards": [
           {
-            "id": "ca",
-            "text": "Consistency vs availability",
-            "sub": "during a network split",
-            "back": "Availability. A link that takes 1 s to appear everywhere is fine; a redirect that fails is not."
+            "id": "a1",
+            "text": "Consistency",
+            "sub": "every copy agrees first",
+            "col": "a"
           },
           {
-            "id": "lc",
-            "text": "Latency vs cost",
-            "sub": "more cache = more money",
-            "back": "Latency. Cache only the hot links (~20% get most clicks) to keep the bill small."
+            "id": "a2",
+            "text": "Lower latency",
+            "sub": "cache more links",
+            "col": "a"
           },
           {
-            "id": "ds",
-            "text": "Durability vs write speed",
-            "sub": "wait for copies or not",
-            "back": "Durability. Wait for 2 copies before saying “created”; creates are rare, so 50 ms more is fine."
+            "id": "a3",
+            "text": "Durability",
+            "sub": "wait for 2 copies",
+            "col": "a"
           },
           {
-            "id": "sl",
-            "text": "Short codes vs safety",
-            "sub": "7 chars or 10?",
-            "back": "7 random characters: 3.5 trillion codes, too many to guess, still short.",
+            "id": "a4",
+            "text": "Short codes",
+            "sub": "6 characters",
+            "col": "a"
+          },
+          {
+            "id": "b1",
+            "text": "Availability",
+            "sub": "always answer",
+            "col": "b"
+          },
+          {
+            "id": "b2",
+            "text": "Lower cost",
+            "sub": "cache less",
+            "col": "b"
+          },
+          {
+            "id": "b3",
+            "text": "Faster writes",
+            "sub": "reply before copying",
+            "col": "b"
+          },
+          {
+            "id": "b4",
+            "text": "Hard to guess",
+            "sub": "longer codes",
+            "col": "b"
+          },
+          {
+            "id": "p1",
+            "text": "Availability",
+            "sub": "a new link appearing 1 s late hurts nobody",
+            "col": "pick",
+            "tone": "good"
+          },
+          {
+            "id": "p2",
+            "text": "Latency, cheaply",
+            "sub": "cache only hot links (~20% get most clicks)",
+            "col": "pick",
+            "tone": "good"
+          },
+          {
+            "id": "p3",
+            "text": "Durability",
+            "sub": "creates are rare; 50 ms more is fine",
+            "col": "pick",
+            "tone": "good"
+          },
+          {
+            "id": "p4",
+            "text": "7 random characters",
+            "sub": "3.5 trillion codes: short and unguessable",
+            "col": "pick",
             "tone": "good"
           }
         ]
@@ -909,175 +3632,6 @@
       "learned": 5
     },
     {
-      "show": [
-        "users",
-        "lb",
-        "app",
-        "cache",
-        "db",
-        "replica"
-      ],
-      "metrics": {
-        "fr": [
-          "2 core",
-          "good"
-        ],
-        "nfr": [
-          "7",
-          "good"
-        ],
-        "avail": [
-          "99.99%",
-          "good"
-        ],
-        "ratio": [
-          "100 : 1",
-          "good"
-        ]
-      },
-      "short": "Shape design",
-      "tag": "SOLUTION",
-      "title": "Each number becomes a part of the design",
-      "text": [
-        "Now the boxes make sense: every part is there because a requirement asked for it.",
-        "Tap a requirement above the diagram to see which part it puts there."
-      ],
-      "flows": [
-        {
-          "from": "users",
-          "to": "lb",
-          "kind": "request",
-          "count": 3
-        },
-        {
-          "from": "lb",
-          "to": "app",
-          "kind": "request",
-          "count": 3
-        },
-        {
-          "from": "app",
-          "to": "cache",
-          "kind": "lookup",
-          "count": 2
-        }
-      ],
-      "focus": [
-        {
-          "id": "lat",
-          "label": "Redirect < 50 ms",
-          "text": "100 reads per write, so a cache answers most redirects from memory in about 1 ms.",
-          "view": {
-            "state": {
-              "cache": "ok"
-            },
-            "badges": {
-              "cache": {
-                "text": "≈ 95% of redirects",
-                "tone": "good",
-                "icon": "gauge"
-              }
-            }
-          }
-        },
-        {
-          "id": "avail",
-          "label": "99.99% up",
-          "text": "No single point of failure: a load balancer over several app servers, and a replica ready to take over.",
-          "view": {
-            "state": {
-              "lb": "ok",
-              "replica": "ok"
-            },
-            "badges": {
-              "lb": {
-                "text": "server dies → route around",
-                "tone": "good",
-                "icon": "heart"
-              },
-              "replica": {
-                "text": "takes over in seconds",
-                "tone": "good"
-              }
-            }
-          }
-        },
-        {
-          "id": "dur",
-          "label": "Never lose a link",
-          "text": "Every new link is written to the database and copied to the replica before the creator sees “done”.",
-          "view": {
-            "state": {
-              "db": "ok",
-              "replica": "ok"
-            },
-            "badges": {
-              "db": {
-                "text": "write → 2 copies",
-                "tone": "good",
-                "icon": "db"
-              }
-            },
-            "flows": [
-              {
-                "from": "app",
-                "to": "db",
-                "kind": "request",
-                "count": 2,
-                "label": "new link"
-              },
-              {
-                "from": "db",
-                "to": "replica",
-                "kind": "response",
-                "count": 2
-              }
-            ]
-          }
-        },
-        {
-          "id": "scale",
-          "label": "10B redirects / month",
-          "text": "App servers keep no state, so you add more behind the load balancer as traffic grows.",
-          "view": {
-            "state": {
-              "app": "ok"
-            },
-            "badges": {
-              "app": {
-                "text": "stateless: add more",
-                "tone": "good",
-                "icon": "server"
-              }
-            }
-          }
-        },
-        {
-          "id": "cons",
-          "label": "Fresh within 1 s",
-          "text": "Eventual consistency is allowed, so the cache and replica can lag a moment behind the database.",
-          "view": {
-            "badges": {
-              "cache": {
-                "text": "may lag ≤ 1 s",
-                "tone": "warn"
-              },
-              "replica": {
-                "text": "may lag ≤ 1 s",
-                "tone": "warn"
-              }
-            }
-          }
-        }
-      ],
-      "note": {
-        "type": "insight",
-        "title": "Requirements → design",
-        "text": "If you can't say which requirement a box serves, you probably don't need that box."
-      },
-      "learned": 5
-    },
-    {
       "show": [],
       "metrics": {
         "fr": [
@@ -1091,18 +3645,17 @@
         "avail": [
           "99.99%",
           "good"
-        ],
-        "ratio": [
-          "100 : 1",
-          "good"
         ]
       },
       "short": "Recap",
       "tag": "RECAP",
       "title": "Your requirements sheet, and the 5-minute script",
       "text": [
-        "<b>Minute 1:</b> who uses it and the core features. <b>Minute 2:</b> say what's out. <b>Minutes 3–4:</b> the NFR checklist, each with a number. <b>Minute 5:</b> read/write ratio and the one trade-off that matters, then check with the interviewer.",
-        "Mistakes to avoid: drawing before scoping, NFRs without numbers, designing every feature, and promising 99.999% without asking."
+        "<span class=\"rp-pill\" data-tone=\"ok\">5-minute interview script</span>",
+        "<div class=\"rp-flow\"><code>Minutes 1–2: Users + Scope</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Minutes 3–5: NFR numbers + Trade-off</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A pilot's pre-flight checklist. Five calm minutes checking the runway, fuel, and weather before takeoff prevents every disaster mid-flight.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>Minute-by-minute game plan</small><b>Minute 1:</b> Name users and 2–3 core <b>FR (Functional Requirements)</b>.<br /><b>Minute 2:</b> State what is <b>Out of scope</b>.<br /><b>Minutes 3–4:</b> Walk the <b>NFR (Non-Functional Requirement)</b> checklist with numbers — scale in <b>RPS (Requests Per Second)</b>, <b>p99 (99th percentile latency)</b>, uptime <b>SLO (Service Level Objective)</b>, durability, and security (<b>HTTPS — Hypertext Transfer Protocol Secure</b>, <b>TLS — Transport Layer Security</b>, rate limits, no leaked <b>PII — Personally Identifiable Information</b>).<br /><b>Minute 5:</b> State the read/write ratio and top trade-off, then check with the interviewer.</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>4 mistakes to avoid</small>Drawing boxes before scoping · Writing <b>NFR (Non-Functional Requirements)</b> without numbers · Designing every feature · Promising 99.999% <b>SLA (Service Level Agreement)</b> without asking.</div>"
       ],
       "board": {
         "mode": "columns",
@@ -1185,7 +3738,7 @@
       "note": {
         "type": "next",
         "title": "Up next",
-        "text": "Back-of-the-Envelope: turn 100M links a month into requests per second, storage and servers."
+        "text": "Back-of-the-Envelope: turn 100M links a month into RPS (Requests Per Second), storage, and servers."
       },
       "learned": 6
     }

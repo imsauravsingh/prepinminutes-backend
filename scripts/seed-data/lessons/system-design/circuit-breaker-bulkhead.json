@@ -1,0 +1,378 @@
+{
+  "slug": "circuit-breaker-bulkhead",
+  "title": "Circuit Breakers, Retries, Jitter & Bulkheads",
+  "subtitle": "Learn why one slow dependency kills an app — and how circuit breakers, safe retries, and bulkheads keep checkout alive.",
+  "level": "Intermediate",
+  "minutes": 14,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Explain why slow is worse than down using threads = rate × latency",
+    "Walk the circuit breaker lifecycle: Closed, Open (fail fast), and Half-Open probes",
+    "Retry safely: transient errors only, exponential backoff with full jitter, idempotency keys, and a 10% retry budget",
+    "Isolate dependencies with bulkheads, pass a shared deadline budget, and return honest fallbacks",
+    "Stack resilience guards in outside-in order and pick the right tool for each real outage"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "3 Pillars",
+      "tag": "PROBLEM",
+      "title": "Why one slow dependency kills checkout — and the 3 pillars that stop it",
+      "scene": {
+        "kind": "resilience-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Resilience pillars",
+        "moments": [
+          {
+            "label": "1 · Circuit Breaker",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Stop calling what is broken</span><div class=\"rp-flow\"><code>50% failures</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Open breaker → Fail fast in ~1 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>electrical breaker box in your home</b> — when a toaster shorts out, the switch flips off right away so the bad wire does not burn down the whole house!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it solves</small>Watches recent calls to a partner service (like Payments). When half of them fail or time out, it <b>trips open</b> and fails new calls in ~1 ms instead of letting 200 req/s (requests per second) pile up and hang.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Gives the struggling partner a breather to recover while your own workers stay free for healthy traffic.</div>"
+          },
+          {
+            "label": "2 · Safe Retries",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Hide brief blips safely</span><div class=\"rp-flow\"><code>503 / timeout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Idempotency key + Backoff + Jitter</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Redialing a friend whose call dropped in a tunnel</b> — you wait a few random seconds before trying again, and you do not send the same money transfer twice without checking!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it solves</small>Smooths over tiny 1-second network hiccups like a <code>503</code> (Service Unavailable — temporary “server busy” error) using <b>exponential backoff</b> (doubling the wait after each try) with <b>full jitter</b> (random waits), an <code>Idempotency-Key</code> (unique request ID so a retry never double-charges), and a <b>10% retry budget</b> so retries never become an outage.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Blind retries across 3 layers (3 × 3 × 3 = 27×) turn 200 req/s (requests per second) into 5,400 req/s and crush a recovering server!</div>"
+          },
+          {
+            "label": "3 · Bulkheads",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Contain the blast radius</span><div class=\"rp-flow\"><code>Shared pool clogs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Separate pools + Deadlines + Fallback</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Watertight doors inside a ship's hull</b> — if one compartment floods, the sealed walls stop water from sinking the rest of the ship!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it solves</small>Gives each dependency its own separate pool of <b>threads</b> (worker slots handling one request at a time), called a <i>bulkhead</i> — e.g., <b>50 threads</b> for Payments and <b>20 threads</b> for optional Recommendations — paired with a shared request <b>deadline</b> and honest fallbacks.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Even if Recommendations slows down to 3 s, ~97% of orders still finish in 100 ms with a simple popular-items fallback.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to see how circuit breakers, safe retries, and bulkheads keep one slow partner from crashing your whole app."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Circuit Breaker",
+      "tag": "TECHNIQUE",
+      "title": "Circuit Breaker: stop calling a failing service before your threads run out",
+      "scene": {
+        "kind": "resilience-breaker",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Circuit breaker states",
+        "moments": [
+          {
+            "label": "1 · Closed (Normal)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Normal traffic · Counting</span><div class=\"rp-flow\"><code>Checkout → Breaker (Closed)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Payments answers in 100 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>green traffic light with a smart counter</b> — every car drives straight through while the light quietly tracks how many cars break down in the last 20 tries.</div><div class=\"rp-card\" data-kind=\"what\"><small>How Closed works</small>In <b>Closed</b> state, all calls pass through to Payments normally. The breaker keeps a rolling count of the last <b>20 calls</b>. If only 2 of 20 (10%) or 8 of 20 (40%) fail, it stays closed and lets retries and timeouts handle small blips.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why track a window, not 1 error</small>A single random blip should never shut off Payments — you only trip when a clear pattern of failure appears.</div>"
+          },
+          {
+            "label": "2 · Open (Fail Fast)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Tripped at 50% · Fail in ~1 ms</span><div class=\"rp-flow\"><code>10 of 20 failed (50%)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Breaker Open (30 s) → 1 ms error</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting a <b>“Bridge Closed” barrier at the highway entrance</b> — drivers turn around in 1 second instead of sitting in a 5-mile dead-end traffic jam!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Open saves your service</small>Once failures hit <b>50% (10 of 20 calls)</b> — including slow timeouts — the breaker trips <b>Open for 30 s</b>. Every call fails immediately in ~<b>1 ms</b>, holding just <code>200 × 0.001 = 0.2 threads</code> (rate × wait time) instead of 1,000!</div><div class=\"rp-card\" data-kind=\"good\"><small>Double win</small>Your Checkout threads stay free, and the overloaded Payments server gets 30 seconds of quiet to heal.</div>"
+          },
+          {
+            "label": "3 · Half-Open (Probe)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Careful test · 3 probes</span><div class=\"rp-flow\"><code>After 30 s → Half-Open</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">3/3 ok → Closed · 1 fail → Open</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Sending 3 scouts across a repaired bridge</b> before letting 200 trucks roll over at once — if all 3 cross safely, reopen the highway; if even 1 slips, close the gate again!</div><div class=\"rp-card\" data-kind=\"what\"><small>How recovery works</small>After the <b>30 s</b> cooldown, the breaker moves to <b>Half-Open</b> and lets just <b>3 probe calls</b> through. If <b>3 of 3 succeed</b>, it closes and normal traffic resumes. If <b>any probe fails</b>, it snaps back Open for another 30 s.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why not open the floodgates</small>Dumping 200 req/s (requests per second) onto a barely-recovered server immediately crashes it a second time.</div>"
+          },
+          {
+            "label": "4 · Thresholds & State",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Tune per dependency</span><div class=\"rp-flow\"><code>20-call window · 50% · 30 s · 3 probes</code><span aria-hidden=\"true\">→</span><code>Count slow calls + errors</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Setting <b>different thermostat limits for your fridge and your oven</b> — a fast cache breaker should trip much sooner than a slow bank-transfer breaker!</div><div class=\"rp-card\" data-kind=\"what\"><small>What counts as a failure</small>Numbers like <b>20 calls, 50%, 30 s, 3 probes</b> are illustrative defaults. Always count <b>slow calls and timeouts</b> alongside <code>5xx</code> (Server Errors — partner broke) responses, and pair the breaker with timeouts — a breaker adds to timeouts, it never replaces them.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Do not trip the breaker on <code>400 Bad Request</code> errors (caller/user mistake) — an invalid credit card number does not mean Payments is down!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Circuit Breaker Lifecycle Flow",
+        "subtitle": "How a breaker spots a failing dependency, fails fast to protect threads, and safely probes recovery.",
+        "chain": [
+          "Normal calls",
+          "50% failures",
+          "Open (fail fast)",
+          "Half-open probes",
+          "Recover"
+        ],
+        "items": [
+          {
+            "badge": "Closed",
+            "label": "Normal calls pass through",
+            "detail": "Requests reach Payments (~100 ms) while the breaker tracks the last 20 calls.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Trip",
+            "label": "Failure rate hits 50% (10 of 20)",
+            "detail": "Errors and slow timeouts cross the threshold and trip the switch.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Open",
+            "label": "Fail fast in ~1 ms for 30 s",
+            "detail": "Calls return a clear error or fallback immediately (0.2 threads vs 1,000) so Payments can rest.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Probe",
+            "label": "Half-open lets 3 test calls through",
+            "detail": "Tests whether Payments is healthy without unleashing a full traffic herd.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Recover",
+            "label": "3 of 3 probes ok → Close again",
+            "detail": "Traffic resumes cleanly; if any probe fails, the breaker reopens for another 30 s.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to walk the circuit breaker states: Closed, Open, Half-Open, and how to tune thresholds per service."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Safe Retries",
+      "tag": "TECHNIQUE",
+      "title": "Safe Retries: fix brief blips without starting a retry storm",
+      "scene": {
+        "kind": "resilience-retries",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Safe retries & jitter",
+        "moments": [
+          {
+            "label": "1 · Retryable Errors",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Transient only · Skip 4xx Client Errors</span><div class=\"rp-flow\"><code>503 / timeout → Retry</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">400 invalid card → Fail now</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Knocking again when someone is briefly on another call</b> (temporary), versus <b>knocking ten times at an empty house with a “Wrong Address” sign</b> (permanent)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Which errors to retry</small>Retry only <b>transient</b> (temporary) failures: <code>503 Service Unavailable</code>, <code>504 Gateway Timeout</code>, network timeouts, or connection resets. Never retry permanent <code>400 Bad Request</code> or <code>404 Not Found</code> errors — sending the same bad card 3 times just wastes load.</div><div class=\"rp-card\" data-kind=\"why\"><small>Special case: 429 Too Many Requests</small>When a provider replies <code>429 Too Many Requests</code> with <code>Retry-After: 2 s</code>, obey that wait time (plus small jitter) instead of hammering faster.</div>"
+          },
+          {
+            "label": "2 · Backoff + Jitter",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Spread the crowd out</span><div class=\"rp-flow\"><code>Ceilings: 100, 200, 400, 800 ms</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">sleep = random(0, ceiling)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>1,000 concertgoers all walking out at random seconds</b> instead of rushing the single exit door on the exact same “3, 2, 1, GO!” count!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why full jitter beats plain backoff</small>Plain exponential backoff doubles wait ceilings (<b>100, 200, 400, 800 ms</b>), so callers who failed together wake up together in synchronized waves. <b>Full jitter</b> picks <code>random(0, ceiling)</code> (averaging <b>50, 100, 200, 400 ms</b>) so a recovering server sees a gentle trickle.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Breaks up synchronized <i>thundering herds</i> (that concert-exit rush all hitting the door at once) with one line of math.</div>"
+          },
+          {
+            "label": "3 · Idempotency Key",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Charge once, never twice</span><div class=\"rp-flow\"><code>POST /charge (Idempotency-Key: k-91)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Retry returns same receipt</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a <b>unique check number (#k-91) on a paper check</b> — if the mail gets delayed and you send a copy with the same number, the bank sees #k-91 was already cashed and refuses to pay it twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>How idempotency makes retries safe</small>When a charge times out, the money may already have moved while the reply got lost. Attach <code>Idempotency-Key: k-91</code> so the provider remembers the first result and returns it on retry. <b>Without an idempotency key, never retry a payment!</b></div><div class=\"rp-card\" data-kind=\"why\"><small>Plain-English meaning</small><i>Idempotent</i> simply means “doing the same action twice produces the exact same result as doing it once.”</div>"
+          },
+          {
+            "label": "4 · Retry Amplification",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">27× storm vs 10% budget</span><div class=\"rp-flow\"><code>3 × 3 × 3 = 27× (5,400 req/s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">10% budget → 220 req/s cap</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Three people in a phone chain each redialing 3 times</b> — one missed call turns into 27 frantic phone calls ringing the same desk at once!</div><div class=\"rp-card\" data-kind=\"what\"><small>How layers multiply & how budgets stop it</small>If 3 service layers each try 3 times, 1 request becomes <code>3 × 3 × 3 = 27 attempts</code> — turning <b>200 req/s (requests per second) into 5,400 req/s</b>! Fix it by retrying at <b>one layer only</b> and enforcing a <b>10% retry budget</b> (at most 20 extra req/s, capping total load at <b>220 req/s</b>).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Always place <b>Retry outside the Circuit Breaker</b> (<code>Retry → Breaker → Network</code>): Retry runs first and calls through the Breaker, so the breaker counts every attempt and stops retries immediately once open.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Safe Retry & Budget Flow",
+        "subtitle": "How to recover from brief 503 (Service Unavailable) errors or timeouts without double-charging customers or causing a retry storm.",
+        "chain": [
+          "503 / timeout",
+          "Check idempotent",
+          "Backoff + jitter",
+          "10% retry budget"
+        ],
+        "items": [
+          {
+            "badge": "Signal",
+            "label": "Receive transient 503 or timeout",
+            "detail": "Confirm the error is temporary; fail fast on permanent 400 (Bad Request) errors.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Safety",
+            "label": "Verify Idempotency-Key (k-91)",
+            "detail": "Ensure the provider deduplicates repeats so the customer is never charged twice.",
+            "tone": "info"
+          },
+          {
+            "badge": "Wait",
+            "label": "Sleep random(0, ceiling) with full jitter",
+            "detail": "Spread retries across 100/200/400/800 ms ceilings to avoid synchronized waves.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Budget",
+            "label": "Enforce 10% retry budget (220 req/s)",
+            "detail": "Cap extra traffic at 10% (220 requests per second) and retry at one layer only so 27× amplification never happens.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to learn which errors are safe to retry, why full jitter matters, how idempotency keys stop double charges, and how retry budgets prevent 27× storms."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Bulkheads",
+      "tag": "TECHNIQUE",
+      "title": "Bulkheads, deadlines & honest fallbacks: keep failures small",
+      "scene": {
+        "kind": "resilience-bulkhead",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Bulkheads & deadlines",
+        "moments": [
+          {
+            "label": "1 · Slow Kills Pool",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Slow is worse than down!</span><div class=\"rp-flow\"><code>threads = rate × latency</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">200 × 5 s = 1,000 vs pool of 50</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>50 supermarket cashiers all stuck waiting 5 minutes for one slow price-check</b> — even shoppers buying a single apple (Cart) get trapped in line behind them!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why slow beats down for damage</small>Use Little's Law: <b>threads needed = rate × latency</b>. At <b>200 req/s (requests per second)</b>, normal 100 ms calls need <code>200 × 0.1 = 20</code> threads (30 spare in a pool of 50). When Payments slows to <b>5 s</b>, you need <code>200 × 5 = 1,000</code> threads — all 50 fill up and healthy Cart stalls too! A fast crash (5 ms) only holds <code>200 × 0.005 = 1</code> thread.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why timeouts come first</small>An 800 ms timeout caps holds to <code>200 × 0.8 = 160</code> threads — much better than 1,000, though still above 50, which is why you also need breakers and bulkheads.</div>"
+          },
+          {
+            "label": "2 · Separate Pools",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Isolate each dependency</span><div class=\"rp-flow\"><code>Payments: 50 · Recs: 20</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Recs slow (3 s) → ~97% orders in 100 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Giving the gift-wrapping counter its own 20-person line</b> separate from the 50-cashier checkout — if gift wrapping gets backed up, regular shoppers still pay and leave in seconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Bulkhead math in action</small>If optional Recommendations slows to <b>3 s</b> on a shared pool, it demands <code>200 × 3 = 600</code> threads and stalls Checkout. With its own <b>bulkhead of 20 threads</b> (or a simple max-in-flight counter, called a <i>semaphore</i>), it serves <code>20 ÷ 3 = 6.7 req/s</code> (requests per second), rejects the other 193.3 at once to a fallback, and <b>Payments keeps its 50 threads</b> so <b>~97% of orders still finish in 100 ms</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>One noisy, optional feature can never starve your core money-making path.</div>"
+          },
+          {
+            "label": "3 · Deadlines",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Pass the remaining clock</span><div class=\"rp-flow\"><code>2,000 ms deadline · 800 ms/try</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">After 2 tries (400 ms left) → Skip #3</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A pizza delivery promised in 20 minutes</b> — if 16 minutes have already passed and baking a fresh pie takes 8 minutes, stop and call the customer now instead of baking a late pizza nobody will eat!</div><div class=\"rp-card\" data-kind=\"what\"><small>How deadline budgets work</small>Carry one overall <b>2,000 ms deadline</b> from the edge across every hop, with each attempt capped at a smaller <b>800 ms timeout</b>. After 2 timeouts (1,600 ms used), only <b>400 ms</b> remain — not enough for an 800 ms try, so Checkout skips Attempt 3 and fails cleanly inside its 2,000 ms promise.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why inner timeout &lt; outer deadline</small>Stops “zombie work” where downstream servers keep running long after the user's browser already gave up.</div>"
+          },
+          {
+            "label": "4 · Honest Fallbacks",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Never fake success!</span><div class=\"rp-flow\"><code>Recs → Popular items</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Payments → Clear error or PENDING</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A restaurant saying <b>“We're out of today's special, here's our classic burger”</b> (optional) versus <b>never handing you an empty box and claiming your meal is paid for</b> (critical)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Honest fallbacks & outside-in stack order</small>Optional <b>Recommendations</b> can degrade quietly to popular items or an empty list. Critical <b>Payments</b> must return a clear <code>503 Service Unavailable</code> error or save <code>PENDING</code> (payment in progress, reconciled later with <code>k-91</code>) — <b>never fake success</b>. Stack guards <b>outside-in</b> (the outermost wrapper runs first, while <code>Timeout</code> sits closest to the network call): <code>Fallback → Deadline → Retry → Breaker → Bulkhead → Timeout → Call</code>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>After a timeout, never tell the user “Not charged” because the charge might have succeeded — say “We are checking” and reconcile with <code>k-91</code>.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Bulkhead Isolation, Deadlines & Honest Fallback Flow",
+        "subtitle": "How separate pools, deadline propagation, and outside-in guard stacking keep checkout fast under partial failure.",
+        "chain": [
+          "Shared pool clogs",
+          "Split bulkheads",
+          "Pass deadline",
+          "Honest fallback"
+        ],
+        "items": [
+          {
+            "badge": "Problem",
+            "label": "Shared pool clogs on slow calls",
+            "detail": "threads = rate × latency: slow Recommendations (3 s) needs 600 threads and stalls Checkout.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Isolate",
+            "label": "Split into separate bulkheads",
+            "detail": "Payments gets 50 threads; Recommendations gets 20 (serves 6.7 req/s — requests per second — and rejects overflow instantly).",
+            "tone": "ok"
+          },
+          {
+            "badge": "Budget",
+            "label": "Propagate 2,000 ms deadline (800 ms/try)",
+            "detail": "Skip any retry whose timeout exceeds the remaining deadline budget.",
+            "tone": "info"
+          },
+          {
+            "badge": "Fallback",
+            "label": "Return honest fallback per dependency",
+            "detail": "Popular items for optional Recommendations (~97% orders in 100 ms); clear 503 (Service Unavailable) or PENDING (verifying status) for Payments.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see why slow kills shared pools, how bulkheads isolate damage, how deadlines stop zombie work, and how to stack guards outside-in."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Match each real failure to the right resilience tool",
+      "scene": {
+        "kind": "resilience-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "When to pick which",
+        "moments": [
+          {
+            "label": "1 · Payments slow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Timeout + Breaker + Bulkhead</span><div class=\"rp-flow\"><code>p99 climbs 100 ms → 5 s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">800 ms timeout → Open breaker (~1 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Closing a flooded highway ramp</b> before the backup spills onto every city street — a few drivers take a detour, while the rest of the city keeps moving!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>When <b>p99</b> (99th percentile — the slowest 1% of requests) jumps to 5 s at 200 req/s (requests per second), calls demand 1,000 threads against a pool of 50. Timeouts cap holds, the <b>circuit breaker</b> trips at 50% and fails fast in ~1 ms (0.2 threads), and Payments' own <b>bulkhead</b> keeps Cart healthy.</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>Some orders get an honest <code>503 Service Unavailable</code> error or <code>PENDING</code> (verifying payment status) state during the slowdown. If slow calls are rare 1-second blips, a timeout plus one jittered retry may be enough.</div>"
+          },
+          {
+            "label": "2 · Flaky 503s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Retry + Full Jitter + 10% Budget</span><div class=\"rp-flow\"><code>Brief 503 bursts</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Idempotency-Key: k-91 + random(0, ceil)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Trying a busy elevator button once more after a couple of random seconds</b> — brief hiccups vanish seamlessly without jamming the lobby!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Short <code>503 Service Unavailable</code> blips are transient. Retrying with <code>Idempotency-Key: k-91</code> prevents double charges, full jitter across 100/200/400/800 ms spreads callers out, and a <b>10% retry budget</b> (220 req/s — requests per second — max) prevents storms.</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>Slightly higher latency and up to 10% extra load. If 503 (Service Unavailable) errors last longer than a few retries, let the circuit breaker open instead of retrying endlessly.</div>"
+          },
+          {
+            "label": "3 · Optional recs down",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Bulkhead (20) + Popular Fallback</span><div class=\"rp-flow\"><code>Recs 3 s or down</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cap at 20 threads → ~97% orders 100 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Serving a hot meal even when the dessert display is broken</b> — nobody walks out of checkout just because “You might also like” is slow!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Giving Recommendations its own <b>bulkhead of 20 threads</b> caps slow calls at <code>20 ÷ 3 = 6.7 req/s</code> (requests per second) and immediately routes the rest to a generic <b>popular-items fallback</b>, keeping Payments' 50 threads untouched.</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>Less personalized suggestions while Recommendations recovers. If Recommendations ever becomes revenue-critical, give it a dedicated <b>SLA</b> (Service Level Agreement — uptime/speed promise) and stronger pool budget.</div>"
+          },
+          {
+            "label": "4 · 429 rate-limit",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Back off · Honour Retry-After</span><div class=\"rp-flow\"><code>429 Retry-After: 2 s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Wait 2 s + jitter · Slow caller</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A bouncer saying “Wait 2 minutes, we're at capacity”</b> — pushing harder against the door only gets you kicked to the back of the line!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>A <code>429 Too Many Requests</code> means you exceeded the provider's quota, not that it crashed. Respect <code>Retry-After: 2 s</code> plus small jitter and throttle your outgoing rate — a circuit breaker alone does not fix a quota.</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>Delayed orders during peak bursts. If 429 (Too Many Requests) errors happen all day, request a higher quota or buffer non-urgent work in a queue.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each outage scenario to see which resilience guard fits best and what trade-off you consciously accept."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Circuit Breakers, Retries & Bulkheads in an interview",
+      "scene": {
+        "kind": "resilience-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>Outside-in stack</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fallback → Deadline → Retry → Breaker → Bulkhead → Timeout</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A ship with watertight doors (Bulkheads), an electrical fuse (Breaker), and a calm redial rule (Retries + Jitter)</b> — so one slow partner never sinks Checkout!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Slow is worse than down because <b>threads = rate × latency</b>. I stack guards outside-in: <code>Fallback → Deadline (2,000 ms) → Retry (transient only, idempotency key k-91, full jitter, 10% budget) → Circuit Breaker (50% over 20 calls, 30 s open, 3 probes) → Bulkhead (50 Payments / 20 Recommendations) → Timeout (800 ms)</code>. Retry sits outside the breaker. Recommendations falls back to popular items; Payments fails honestly with 503 (Service Unavailable) or goes PENDING (verifying status), never fake success.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Shows you know the exact math, the exact outside-in order, and the difference between optional and critical fallbacks in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · Breaker vs Retry",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Retry sits outside Breaker</span><div class=\"rp-flow\"><code>Retry (10% budget)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Breaker (counts each try & stops storm)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Knocking twice on a door, then stopping the instant a “Closed” sign flips up</b> — the breaker sees every knock and cuts off wasted retries immediately!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<b>Retries</b> fix brief 1-second blips (503 Service Unavailable or timeouts) on idempotent calls using <code>Idempotency-Key: k-91</code> and a 10% budget (220 req/s instead of 3×3×3 = 27× or 5,400 req/s — requests per second). A <b>Circuit Breaker</b> handles sustained outages by tripping Open at 50% failures — only after a minimum call volume (e.g. 20 calls, so 1 failure at 3 AM doesn't trip it) — and failing fast in ~1 ms. I put <b>Retry outside the Breaker</b> (<code>Retry → Breaker → Network</code>) so every attempt is counted and an open breaker stops further retries right away.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you understand how retries and breakers cooperate instead of fighting each other.</div>"
+          },
+          {
+            "label": "Q2 · Why Jitter",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Break thundering herds</span><div class=\"rp-flow\"><code>Ceilings: 100, 200, 400, 800 ms</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">random(0, ceiling) → Smooth trickle</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Staggering dismissal times after a movie</b> — if 1,000 people all wait exactly 200 ms and walk back at once, they jam the doorway all over again!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Plain exponential backoff (100, 200, 400, 800 ms) keeps callers synchronized in waves, so a recovering server gets hammered again at the exact same millisecond. Adding <b>full jitter</b> — <code>sleep = random(0, ceiling)</code>, averaging 50, 100, 200, 400 ms — spreads retries evenly over time and lets the server recover cleanly. For <code>429 Too Many Requests</code> with <code>Retry-After: 2 s</code>, I honour the server's wait plus jitter.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “just use exponential backoff” without mentioning jitter — synchronized retries still create waves!</div>"
+          },
+          {
+            "label": "Q3 · Slow vs Down",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">threads = rate × latency</span><div class=\"rp-flow\"><code>5 s slow → 1,000 threads</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 ms open breaker → 0.2 threads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A customer who takes 5 minutes to find their wallet at checkout</b> clogs the line far worse than a “Lane Closed” sign that turns people away in 1 second!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“By Little's Law, <b>threads = rate × latency</b>. At 200 req/s (requests per second) against a pool of 50, a fast crash (5 ms) uses 1 thread, and an open breaker (1 ms) uses 0.2 threads. A slow 5 s dependency demands <b>1,000 threads</b>, fills the pool, and stalls healthy endpoints like Cart. That is why we start with tight per-attempt timeouts (800 ms) inside a 2,000 ms deadline, then add breakers and bulkheads.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “I'll just raise the thread pool to 1,000” — a slower partner still fills any pool and gets crushed by 1,000 in-flight calls.</div>"
+          },
+          {
+            "label": "Q4 · Bulkhead + Fallback",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Isolate + Be honest</span><div class=\"rp-flow\"><code>Payments (50) · Recs (20)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Recs → Popular · Payments → Honest error</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Watertight ship compartments plus honest signs</b> — flood one optional room without sinking the engine room, and never tell a customer their card was charged when you don't know!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“I give each dependency its own <b>bulkhead</b>: 50 threads for Payments and 20 for optional Recommendations. When Recommendations slows to 3 s, its pool serves <code>20 ÷ 3 = 6.7 req/s</code> (requests per second) and rejects the rest straight to a <b>popular-items fallback</b>, so ~97% of orders finish in 100 ms. For Payments, I <b>never fake success</b> — I return a clear 503 (Service Unavailable) error when the breaker is open, or save <code>PENDING</code> (verifying payment status) for timed-out calls and reconcile via a webhook or background job using <code>Idempotency-Key: k-91</code>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Checks whether you protect critical money paths from optional features and design trustworthy user-facing fallbacks.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions covering Circuit Breakers, Safe Retries + Jitter, Slow vs Down, and Bulkheads + Honest Fallbacks."
+      ],
+      "learned": 6
+    }
+  ]
+}

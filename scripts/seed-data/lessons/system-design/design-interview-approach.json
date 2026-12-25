@@ -1,0 +1,412 @@
+{
+  "slug": "design-interview-approach",
+  "title": "Interview Approach",
+  "subtitle": "Master the 45-minute System Design interview framework: scope requirements, run quick QPS (Queries Per Second) math, draw a clean HLD (High-Level Design), and drive deep dives with clear trade-offs.",
+  "level": "Practice",
+  "minutes": 15,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Run a repeatable 45-minute interview playbook from Requirements and Scale to API (Application Programming Interface), HLD (High-Level Design), Deep Dives, and Wrap-up",
+    "Estimate QPS (Queries Per Second), storage in GB (Gigabytes) / TB (Terabytes), and 80/20 cache RAM (Random Access Memory) in under 3 minutes using clean rounded math",
+    "Recognize what interviewers score at Mid, Senior, and Staff levels across Requirements, High-Level Design, Deep Dives, and Trade-Offs",
+    "Avoid the 4 most common interview traps: jumping straight to boxes, skipping trade-offs, over-engineering early, and thinking in silence",
+    "Handle real interview pivots cleanly: asking scoping questions first, evolving MVP (Minimum Viable Product) to scale, picking 2 deep dives, and recovering when stuck"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "The 4-Step Map",
+      "tag": "PROBLEM",
+      "title": "Two halves of every winning System Design interview",
+      "scene": {
+        "kind": "approach-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "The 4-Step Map",
+        "moments": [
+          {
+            "label": "1 · Requirements First",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">First 15 min · Align before drawing</span><div class=\"rp-flow\"><code>Vague prompt</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">FR + NFR + Scale + API (Application Programming Interface)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>architect visiting a family before sketching a house</b>: you ask how many bedrooms they need, their budget, and whether the land floods before drawing a single wall!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens in the first half</small>System design prompts like <i>“Design YouTube”</i> or <i>“Design a URL (Uniform Resource Locator) Shortener”</i> are deliberately vague. Before touching a single server box, spend the first 10–15 minutes locking down <b>FR (Functional Requirement)</b> features (what users do), <b>NFR (Non-Functional Requirement)</b> goals (latency in <b>ms (milliseconds)</b>, availability, consistency), back-of-the-envelope <b>QPS (Queries Per Second)</b> scale, and the core <b>API (Application Programming Interface)</b> contract.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>If you skip scoping and draw Kafka plus 12 microservices in minute 2, you risk solving the wrong problem and burning half your clock on features the interviewer never wanted.</div>"
+          },
+          {
+            "label": "2 · Draw & Scale",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Next 30 min · MVP first, then deep dive</span><div class=\"rp-flow\"><code>Working HLD (High-Level Design)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">2 Deep Dives + Bottlenecks + Trade-Offs</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Sketching a rough pencil outline of a portrait</b> before shading the eyes: once the whole face is on the page, you zoom into the hardest details instead of perfecting one ear while the rest of the canvas stays blank!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens in the second half</small>Start by drawing a clean end-to-end <b>MVP (Minimum Viable Product)</b> in your <b>HLD (High-Level Design)</b> — client, load balancer, stateless servers, and <b>DB (Database)</b> — and trace one write and one read flow. Once the interviewer agrees the core flow works, zoom into the 2 toughest bottlenecks (caching, sharding, hot keys, or fan-out), explain trade-offs aloud, and close with failure modes and monitoring.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this 2-half rhythm works</small>Even if time runs out at minute 42, you already have a complete, working architecture on the board plus deep engineering proof on the hardest parts.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each half to see why top candidates align on requirements and APIs first, then draw a working HLD before scaling."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "45-Min Playbook",
+      "tag": "TECHNIQUE",
+      "title": "The minute-by-minute 45-minute interview roadmap",
+      "scene": {
+        "kind": "approach-minutes",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "45-Min Playbook",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">6 timed phases · Zero panic</span><div class=\"rp-flow\"><code>45 minutes total</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Scope → Scale → API → HLD → Deep → Wrap</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Pacing a 5-kilometer race with split markers</b>: instead of sprinting the first 500 meters and collapsing, you check your watch at each checkpoint so you finish strong with energy left!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why time-boxing saves interviews</small>Most candidates do not fail because they lack knowledge — they fail because they spend 25 minutes on requirements or schema tables and leave 3 minutes for scaling. Splitting 45 minutes into 6 crisp blocks keeps you in the driver's seat while giving the interviewer clear checkpoints to steer you.</div><div class=\"rp-card\" data-kind=\"good\"><small>Pro habit</small>Write the 6 mini headings along the left edge of the whiteboard in the first 30 seconds — it signals calm structure immediately.</div>"
+          },
+          {
+            "label": "2 · Min 0–5 Scope",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Min 0–5 · Functional & Non-Functional</span><div class=\"rp-flow\"><code>Broad prompt</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3–4 FR (Functional Requirement) + 3 NFR (Non-Functional Requirement)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Ordering at a restaurant for a group</b>: agree on the 3 main dishes everyone wants and any allergies (budget, speed) before the chef starts cooking!</div><div class=\"rp-card\" data-kind=\"what\"><small>What to lock down in minutes 0–5</small>Confirm 3–4 core <b>FR (Functional Requirement)</b> user actions (for example, <i>create short link</i> and <i>redirect</i>) and explicitly state what is <i>out of scope</i> (such as analytics dashboards or user billing). Then pin down 3 <b>NFR (Non-Functional Requirement)</b> targets: read vs write ratio, <b>SLA (Service Level Agreement)</b> uptime (such as 99.9%), latency target in <b>ms (milliseconds)</b>, and whether strong or eventual consistency is needed.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why explicit exclusions help</small>Saying “I'll treat auth and billing as out of scope unless you'd like me to dive in” prevents scope creep and shows senior prioritization.</div>"
+          },
+          {
+            "label": "3 · Min 5–10 Scale",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Min 5–10 · Back-of-the-envelope math</span><div class=\"rp-flow\"><code>DAU (Daily Active Users)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">QPS (Queries Per Second) + GB/TB Storage + Cache RAM</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Checking the guest count before booking a venue</b>: 20 friends fit in a living room, 200 need a banquet hall, and 20,000 need a stadium — the rough count picks the architecture!</div><div class=\"rp-card\" data-kind=\"what\"><small>What to estimate in minutes 5–10</small>Turn <b>DAU (Daily Active Users)</b> into average and peak <b>QPS (Queries Per Second)</b>, 5-year storage in <b>GB (Gigabytes)</b> or <b>TB (Terabytes)</b>, and hot cache memory in <b>RAM (Random Access Memory)</b>. Keep math fast and rounded — the goal is order-of-magnitude clarity (100 vs 100,000 QPS), not 4 decimal places.</div><div class=\"rp-card\" data-kind=\"good\"><small>Tie every number to a decision</small>End your math with one sentence: “At 50,000 read QPS and 500 write QPS, we are 100:1 read-heavy, so a cache layer is essential.”</div>"
+          },
+          {
+            "label": "4 · Min 10–15 API",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Min 10–15 · Contract & Data Model</span><div class=\"rp-flow\"><code>Core user flows</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">2–3 API endpoints + Core DB (Database) tables</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Designing the electrical outlets and light switches of a room</b> before wiring behind the walls: once the plugs and shapes are agreed, both frontend and backend teams know how they connect!</div><div class=\"rp-card\" data-kind=\"what\"><small>What to sketch in minutes 10–15</small>Write 2–3 clean <b>API (Application Programming Interface)</b> endpoints (method, path, key request/response fields, and status codes) plus the 2–3 core entities in your <b>DB (Database)</b> schema with primary keys and indexes. Skip boilerplate fields like <code>updated_by</code> unless they matter.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why API + Schema before boxes</small>Concrete payloads expose hidden requirements early — like pagination cursors, idempotency keys for retries, or media upload <b>URLs (Uniform Resource Locators)</b>.</div>"
+          },
+          {
+            "label": "5 · Min 15–30 HLD",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Min 15–30 · End-to-End Architecture</span><div class=\"rp-flow\"><code>Client → Load Balancer → App</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache + DB (Database) + Async Queue</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Drawing a subway map of the main lines first</b>: connect the airport, downtown, and suburbs end-to-end so passengers can ride today before adding express bypass tunnels!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to draw a crisp HLD (High-Level Design)</small>Start with a simple working <b>MVP (Minimum Viable Product)</b> diagram: Client → Load Balancer → Stateless App Servers → Primary <b>DB (Database)</b>. Walk through the write path and the read path step by step with arrows. Only then add components justified by your earlier math — such as a Redis cache, read replicas, object storage, or a message queue.</div><div class=\"rp-card\" data-kind=\"good\"><small>Check-in question at minute 28</small>Pause and ask: “This covers our end-to-end flow — would you like me to deep dive into hot-key caching and database sharding next, or another area?”</div>"
+          },
+          {
+            "label": "6 · Min 30–40 Deep",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Min 30–40 · Pick 2 Hard Bottlenecks</span><div class=\"rp-flow\"><code>Core HLD</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Zoom into 2 toughest scaling & failure problems</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Zooming a camera lens onto the two tightest turns on a racetrack</b>: anyone can drive a straightaway, so judges watch how you engineer the two hardest corners!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to win the deep dive</small>Pick the 2 highest-impact bottlenecks for this specific problem (for example, celebrity fan-out + feed ranking, or double-booking locks + payment idempotency). Compare at least 2 concrete options for each, state the trade-off in latency, consistency, and cost, and choose one clearly.</div><div class=\"rp-card\" data-kind=\"why\"><small>Where Senior & Staff offers are won</small>The HLD gets you a solid pass; deep dives that anticipate failure modes, race conditions, and hot partitions push you into Strong Hire.</div>"
+          },
+          {
+            "label": "7 · Min 40–45 Wrap",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Min 40–45 · Reliability & Trade-Offs</span><div class=\"rp-flow\"><code>Working scaled system</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">SPOF check + Monitoring + Graceful degradation</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A pilot's pre-flight safety walkaround</b>: before signing off on the plane, you check backup engines, dashboard warning lights, and what happens if one sensor fails!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to close strong in the final 5 minutes</small>Scan your diagram left-to-right for any <b>SPOF (Single Point of Failure)</b>, mention key metrics to alert on (error rate, <b>P99 (99th Percentile)</b> latency in <b>ms (milliseconds)</b>, cache hit ratio, queue lag), and summarize the top trade-offs you made. Mention one future improvement if traffic grew 10×.</div><div class=\"rp-card\" data-kind=\"good\"><small>Memorable finish</small>Ending with “If our cache dies, we rate-limit non-critical reads and shed load gracefully instead of melting the primary DB” leaves a lasting senior impression.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "45-Minute System Design Timeline",
+        "subtitle": "Follow 6 timed checkpoints so you always finish with a working design, deep bottleneck analysis, and a calm wrap-up.",
+        "chain": [
+          "0–5 Scope",
+          "5–10 Scale",
+          "10–15 API",
+          "15–30 HLD",
+          "30–40 Deep",
+          "40–45 Wrap"
+        ],
+        "items": [
+          {
+            "badge": "0–5m",
+            "label": "Scope FR & NFR",
+            "detail": "Lock 3–4 FR (Functional Requirement) actions, explicit exclusions, and NFR (Non-Functional Requirement) targets like latency and SLA (Service Level Agreement).",
+            "tone": "info"
+          },
+          {
+            "badge": "5–10m",
+            "label": "Estimate Scale",
+            "detail": "Convert DAU (Daily Active Users) into rounded QPS (Queries Per Second), 5-year storage in GB/TB, and 80/20 cache RAM (Random Access Memory).",
+            "tone": "warn"
+          },
+          {
+            "badge": "10–15m",
+            "label": "Define API & Data Model",
+            "detail": "Sketch 2–3 API (Application Programming Interface) endpoints and core DB (Database) tables with primary keys.",
+            "tone": "info"
+          },
+          {
+            "badge": "15–30m",
+            "label": "Draw End-to-End HLD",
+            "detail": "Build a working MVP (Minimum Viable Product) HLD (High-Level Design) first, trace reads/writes, then add cache, replicas, or queues justified by math.",
+            "tone": "ok"
+          },
+          {
+            "badge": "30–40m",
+            "label": "Drive 2 Deep Dives",
+            "detail": "Zoom into the 2 toughest bottlenecks, compare options with clear trade-offs, and solve race conditions or hot partitions.",
+            "tone": "warn"
+          },
+          {
+            "badge": "40–45m",
+            "label": "Wrap Reliability & Metrics",
+            "detail": "Check for any SPOF (Single Point of Failure), name key P99 latency alerts, and summarize key trade-offs.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→7 to master every time block of a 45-minute System Design interview from minute 0 to minute 45."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Estimation Cheat",
+      "tag": "TECHNIQUE",
+      "title": "Back-of-the-envelope math in under 3 minutes",
+      "scene": {
+        "kind": "approach-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Estimation Cheat",
+        "moments": [
+          {
+            "label": "1 · Why Math",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Decisions, not arithmetic</span><div class=\"rp-flow\"><code>Rough order of magnitude</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Single DB vs Sharded DB + Cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Estimating luggage weight before a trip</b>: you don't need a lab scale to the gram — you just need to know whether it fits in a backpack, a car trunk, or needs a moving truck!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why interviewers ask for estimation</small>Nobody expects exact decimals. Back-of-the-envelope estimation proves whether your design needs 1 <b>DB (Database)</b> server or 20 shards, whether data fits in <b>RAM (Random Access Memory)</b> or needs <b>SSD (Solid State Drive)</b> clusters, and whether a single machine can handle peak <b>QPS (Queries Per Second)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Never compute 6 numbers and then ignore them! Always link each estimate directly to a box you draw on the whiteboard.</div>"
+          },
+          {
+            "label": "2 · QPS Formula",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">1 day ≈ 100,000 seconds</span><div class=\"rp-flow\"><code>DAU × Actions / 100,000</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Avg QPS · Peak ≈ 2× to 3× Avg</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Counting coffee cups sold per minute at a cafe</b>: divide daily cups by the open minutes for the average, then multiply by 3× for the 8:30 AM morning rush!</div><div class=\"rp-card\" data-kind=\"what\"><small>The 2-line QPS (Queries Per Second) shortcut</small>A day has 86,400 seconds — round it to <b>100,000 seconds</b> (<code>10^5</code>) for instant mental division. Example: <b>10M DAU (Daily Active Users)</b> × <b>10 requests/day</b> = 100M requests/day ÷ 100,000 sec = <b>1,000 avg QPS</b>. Multiply by <b>2×–3×</b> for traffic spikes → <b>~3,000 peak QPS</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Separate Read vs Write QPS</small>If your read-to-write ratio is 10:1, split them right away: ~2,700 read QPS (easy to cache) vs ~300 write QPS (fits comfortably on one primary DB).</div>"
+          },
+          {
+            "label": "3 · Storage",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Writes/day × Row size × Years</span><div class=\"rp-flow\"><code>1M rows/day × 1 KB × 5 yrs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">≈ 1.8 TB (Terabytes) total storage</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Sizing a garage for photo albums</b>: count how many boxes you add each year, multiply by 5 years, and double it for safety copies so you know if one shelf or a warehouse is needed!</div><div class=\"rp-card\" data-kind=\"what\"><small>Fast storage math in KB, MB, GB, and TB</small>Memorize clean unit jumps: <b>1,000 KB (Kilobytes) = 1 MB (Megabytes)</b>, <b>1,000 MB = 1 GB (Gigabytes)</b>, <b>1,000 GB = 1 TB (Terabytes)</b>. Example: 1M new posts/day × <b>1 KB</b> metadata = <b>1 GB/day</b>. Over 1 year (~365 days, round to 400) that is ~<b>400 GB/year</b>, or ~<b>2 TB</b> over 5 years — easily handled by a single modern <b>SSD (Solid State Drive)</b> DB, while media files (say 1 MB each → 1 TB/day) must go to object storage!</div><div class=\"rp-card\" data-kind=\"why\"><small>Remember replication overhead</small>Multiply raw storage by <b>3×</b> if you keep 3 replicas for durability — interviewers love when you catch that.</div>"
+          },
+          {
+            "label": "4 · 80/20 Cache",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Hot 20% in RAM (Random Access Memory)</span><div class=\"rp-flow\"><code>Daily read data × 20%</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache RAM needed (e.g., 20 GB)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Keeping the 20% most-borrowed bestsellers on the front library desk</b> while the other 80% stay in the back stacks: 8 out of 10 visitors get their book in 2 seconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing cache memory with the 80/20 rule</small>By the <b>80/20 rule</b>, roughly 80% of reads hit the hottest 20% of items. To size your in-memory cache, take 1 day of active read volume and multiply by <b>0.2</b>. Example: 100M reads/day × 1 KB = 100 GB/day; caching the hot 20% needs only <b>20 GB of RAM (Random Access Memory)</b> — which fits comfortably on a single Redis node (64 GB RAM)!</div><div class=\"rp-card\" data-kind=\"good\"><small>Add eviction policy</small>Pair your RAM estimate with an eviction rule like <b>LRU (Least Recently Used)</b> and a <b>TTL (Time to Live)</b> so stale entries never fill memory.</div>"
+          },
+          {
+            "label": "5 · Latencies",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Know your speed hierarchy</span><div class=\"rp-flow\"><code>RAM (<1 ms) → SSD (~1 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Same-region DB (~5 ms) → Cross-ocean (~150 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Fetching a note from your pocket (1 second), walking to your desk drawer (10 seconds), driving across town (5 minutes), or flying across an ocean (10 hours)</b> — the distance dictates the wait!</div><div class=\"rp-card\" data-kind=\"what\"><small>Numbers every engineer should know in ms (milliseconds)</small>Keep these 4 illustrative latency anchors in your head:<br/>• <b>RAM (Random Access Memory) / local Redis</b>: ~<b>0.5–1 ms (milliseconds)</b><br/>• <b>SSD (Solid State Drive) random read</b>: ~<b>0.1–1 ms</b><br/>• <b>Same-datacenter network / DB query</b>: ~<b>2–10 ms</b><br/>• <b>Cross-continent round trip (US ↔ Europe/Asia)</b>: ~<b>100–150 ms</b>.<br/>If your <b>SLA (Service Level Agreement)</b> target is <b>50 ms</b>, you cannot afford 3 sequential cross-region hops — you need edge caching or a <b>CDN (Content Delivery Network)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this impresses interviewers</small>Spot-checking latency budgets immediately explains <i>why</i> you add a CDN, cache, or async queue instead of making users wait.</div>"
+          },
+          {
+            "label": "6 · Round Easy",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Clean powers of 10 win</span><div class=\"rp-flow\"><code>86,400 sec · 365 days · 1,024 bytes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Round to 100k · 400 · 1,000</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Estimating a grocery bill by rounding $4.89 to $5</b>: you get the total in 3 seconds with zero stress and stay within 5% of the exact receipt!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to keep math error-free under pressure</small>Always state your rounding aloud: “I'll round 86,400 seconds/day to 100,000 and 365 days to 400 so the math stays clean.” Stick to <b>powers of 10</b> (<code>10^3 = K</code>, <code>10^6 = M</code>, <code>10^9 = B</code>) so multiplying and dividing is just adding or subtracting zeros. Never freeze trying to compute <code>86,400 × 365</code> by hand.</div><div class=\"rp-card\" data-kind=\"good\"><small>Sanity-check rule</small>Pause for 3 seconds after each result and ask: “Does 2 TB over 5 years feel right for 1M text posts/day?” A quick sanity check catches 1000× unit typos immediately.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "3-Minute Estimation Cheat Sheet",
+        "subtitle": "Convert DAU into actionable architecture numbers without getting stuck on messy arithmetic.",
+        "chain": [
+          "Start from DAU",
+          "Compute QPS",
+          "Size Storage",
+          "Size 80/20 Cache",
+          "Check Latency"
+        ],
+        "items": [
+          {
+            "badge": "Input",
+            "label": "Start from DAU & actions/user",
+            "detail": "Ask or propose DAU (Daily Active Users) and average daily reads/writes per user.",
+            "tone": "info"
+          },
+          {
+            "badge": "Traffic",
+            "label": "Divide by 100,000 for QPS",
+            "detail": "Use 100,000 seconds/day for avg QPS (Queries Per Second), and multiply by 2×–3× for peak traffic.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Disk",
+            "label": "Multiply writes/day × size × 5 yrs",
+            "detail": "Separate tiny metadata (KB → TB in DB) from large media blobs (MB → PB (Petabytes) in object storage).",
+            "tone": "info"
+          },
+          {
+            "badge": "Cache",
+            "label": "Cache the hot 20% in RAM",
+            "detail": "Take 20% of daily read bytes to estimate Redis RAM (Random Access Memory) capacity.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Speed",
+            "label": "Check ms (milliseconds) budget",
+            "detail": "Compare RAM (~1 ms), SSD (~1 ms), local DB (~5 ms), and cross-ocean (~150 ms) against your SLA.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to master QPS math, GB/TB storage sizing, 80/20 cache RAM, latency anchors, and clean rounding."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Level Signals",
+      "tag": "TECHNIQUE",
+      "title": "What interviewers score at Mid, Senior, and Staff levels",
+      "scene": {
+        "kind": "approach-signals",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Level Signals",
+        "moments": [
+          {
+            "label": "1/4 · Requirements",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Axis 1 · Scoping & Ambiguity</span><div class=\"rp-flow\"><code>Mid: Needs hints</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Senior: Drives FR/NFR · Staff: Ties to business SLA</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Hiring a contractor for a store remodel</b>: a junior waits for a checklist, a senior asks about foot traffic and budget, and a lead architect flags zoning laws and phased rollout before day one!</div><div class=\"rp-card\" data-kind=\"what\"><small>How levels differ on Requirements</small>• <b>Mid-level (L4)</b>: gathers basic <b>FR (Functional Requirement)</b> features when nudged, but often misses scale or consistency <b>NFR (Non-Functional Requirement)</b> constraints.<br/>• <b>Senior (L5)</b>: proactively narrows scope, states explicit exclusions, runs <b>QPS (Queries Per Second)</b> math, and ties numbers to design choices.<br/>• <b>Staff (L6)</b>: identifies the 1–2 non-obvious product constraints (like regulatory retention, multi-region <b>SLA (Service Level Agreement)</b>, or cost ceilings) that reshape the whole architecture.</div><div class=\"rp-card\" data-kind=\"good\"><small>Quick level-up habit</small>Always state <i>why</i> each NFR matters: “Because users expect instant redirects under 50 ms, read latency matters more than strong write consistency.”</div>"
+          },
+          {
+            "label": "2/4 · High-Level Design",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Axis 2 · Clarity & End-to-End Flow</span><div class=\"rp-flow\"><code>Mid: Working boxes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Senior: Clean MVP → Scale · Staff: Crisp boundaries</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Explaining a city's water system</b>: a solid guide names the pipes, a senior traces water from river to faucet cleanly, and a staff engineer shows how each district isolates leaks without flooding the whole city!</div><div class=\"rp-card\" data-kind=\"what\"><small>How levels differ on HLD (High-Level Design)</small>• <b>Mid-level (L4)</b>: draws standard components (load balancer, app, <b>DB (Database)</b>) but may leave data flows vague or mix responsibilities.<br/>• <b>Senior (L5)</b>: builds a clean <b>MVP (Minimum Viable Product)</b> first, traces exact <b>API (Application Programming Interface)</b> payloads end-to-end, and justifies every cache, replica, or queue with math.<br/>• <b>Staff (L6)</b>: defines crisp service boundaries, data ownership, backpressure, and evolution paths so multiple teams could actually build and deploy it safely.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why clean diagrams score higher</small>A tidy 6-box diagram you can trace end-to-end always beats a tangled 20-box spaghetti chart you cannot defend.</div>"
+          },
+          {
+            "label": "3/4 · Deep Dives",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Axis 3 · Bottlenecks & Edge Cases</span><div class=\"rp-flow\"><code>Mid: Answers prompts</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Senior: Spots bottlenecks · Staff: Solves systemic failure</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Testing a bridge design</b>: a junior checks if cars fit, a senior calculates rush-hour load and wind sway, and a staff engineer plans what happens if one support cable snaps during an earthquake!</div><div class=\"rp-card\" data-kind=\"what\"><small>How levels differ on Deep Dives</small>• <b>Mid-level (L4)</b>: dives in only when the interviewer points at a bottleneck, and gives textbook answers (for example, “just add sharding”).<br/>• <b>Senior (L5)</b>: proactively identifies the 2 hardest bottlenecks (hot keys, celebrity fan-out, double-spend locks, cache stampede) and walks through concrete fixes.<br/>• <b>Staff (L6)</b>: reasons about tail latency (<b>P99 (99th Percentile)</b>), partial outages, retry storms, graceful degradation, and zero-downtime migrations.</div><div class=\"rp-card\" data-kind=\"good\"><small>Magic phrase to drive the room</small>“The biggest risk in this design is a hot celebrity key hammering one shard — let me walk through two ways to isolate it.”</div>"
+          },
+          {
+            "label": "4/4 · Trade-Offs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Axis 4 · Engineering Judgment</span><div class=\"rp-flow\"><code>Mid: Names 1 tool</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Senior: Compares 2 options · Staff: Weighs cost & ops</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Choosing between a sports car and a delivery van</b>: neither is universally “better” — a great driver explains the exact trade-off in speed, cargo space, and fuel cost for today's job!</div><div class=\"rp-card\" data-kind=\"what\"><small>How levels differ on Trade-Offs</small>• <b>Mid-level (L4)</b>: picks one favorite technology (like “use NoSQL (Not Only SQL)”) without stating what it gives up.<br/>• <b>Senior (L5)</b>: compares 2 concrete alternatives (for example, SQL (Structured Query Language) vs NoSQL, push vs pull fan-out, sync vs async writes) and explains the exact cost in latency, consistency, and complexity.<br/>• <b>Staff (L6)</b>: factors in operational burden, team maintenance cost, hardware spend, and when you would revisit the choice at 10× scale.</div><div class=\"rp-card\" data-kind=\"why\"><small>The #1 signal interviewers write in feedback</small>“Candidate articulated clear trade-offs and didn't treat any database or pattern as a silver bullet.”</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "4-Axis Interview Scoring Rubric",
+        "subtitle": "Every System Design debrief scores these 4 pillars from Mid (L4) to Senior (L5) and Staff (L6).",
+        "chain": [
+          "1. Requirements",
+          "2. High-Level Design",
+          "3. Deep Dives",
+          "4. Trade-Offs"
+        ],
+        "items": [
+          {
+            "badge": "Axis 1",
+            "label": "Requirements & Scope",
+            "detail": "Turn an open-ended prompt into crisp FR, NFR, explicit exclusions, and math-backed scale.",
+            "tone": "info"
+          },
+          {
+            "badge": "Axis 2",
+            "label": "High-Level Design (HLD)",
+            "detail": "Draw a clean MVP first, trace APIs and data flows end-to-end, and add components only when justified.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Axis 3",
+            "label": "Deep Dives & Failures",
+            "detail": "Proactively spot the 2 hardest bottlenecks, race conditions, hot keys, and failure modes.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Axis 4",
+            "label": "Trade-Offs & Judgment",
+            "detail": "Compare concrete alternatives on latency, consistency, cost, and operational simplicity.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to see exactly how interviewers distinguish Mid, Senior, and Staff performance on each rubric axis."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Common Traps",
+      "tag": "SOLUTION",
+      "title": "Avoid the 4 traps that sink otherwise strong engineers",
+      "scene": {
+        "kind": "approach-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Common Traps",
+        "moments": [
+          {
+            "label": "Jumping to Boxes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Trap #1 · Premature drawing</span><div class=\"rp-flow\"><code>Hear prompt → Draw Kafka + 8 boxes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Wrong scope · Wasted 15 minutes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Driving onto the highway before typing the destination into your map app</b>: you look busy moving fast, but you might be heading in the exact opposite direction!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why jumping straight to boxes hurts</small>Many candidates hear <i>“Design a Chat App”</i> and immediately draw WebSockets, Kafka, Cassandra, and Redis before asking if it is 1-on-1 chat, 10,000-person group rooms, or needs message history forever. Without agreed <b>FR (Functional Requirement)</b> and <b>NFR (Non-Functional Requirement)</b> targets, every box is a guess.</div><div class=\"rp-card\" data-kind=\"good\"><small>Exact fix</small>Keep your hands off the drawing canvas for the first 5 minutes. Write 3–4 functional bullets, 3 non-functional goals, and confirm with the interviewer before drawing box #1.</div>"
+          },
+          {
+            "label": "Skipping Trade-Offs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Trap #2 · Buzzword picking</span><div class=\"rp-flow\"><code>“We'll just use Cassandra”</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">No reason · No downside mentioned</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Recommending a parachute on every flight without saying why</b>: naming a cool piece of gear proves you heard of it, not that you know when it helps or hurts!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why one-sided tool picks lower your level</small>Saying “We'll use NoSQL because it scales” or “Add a cache so it's fast” without naming the alternative and its downside reads as memorized buzzwords. Every choice trades something away — like cache staleness, extra write latency in <b>ms (milliseconds)</b>, or weaker transactions in a <b>DB (Database)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Exact fix — use the 1-sentence formula</small>Say: <i>“I'm picking Option A over Option B because [specific NFR/math reason]; the trade-off is [downside], which we mitigate by [guardrail].”</i></div>"
+          },
+          {
+            "label": "Over-Engineering",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Trap #3 · Premature complexity</span><div class=\"rp-flow\"><code>500 QPS app → 15 microservices</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Unnecessary cost · Fragile ops</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Building a 4-lane highway bridge over a backyard garden stream</b>: it looks impressive on paper, costs 100× too much, and takes forever to maintain!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why over-engineering fails Senior & Staff bars</small>Adding multi-region active-active replication, Kubernetes service meshes, and 3 different databases for a workload with <b>500 QPS (Queries Per Second)</b> and <b>200 GB (Gigabytes)</b> of data tells the interviewer you cannot size systems pragmatically. Complexity is a cost you only pay when the numbers demand it.</div><div class=\"rp-card\" data-kind=\"good\"><small>Exact fix</small>Start with the simplest working <b>MVP (Minimum Viable Product)</b> — often 1 stateless service tier + 1 relational <b>DB (Database)</b> — and only add caches, queues, or shards when your scale math proves a bottleneck.</div>"
+          },
+          {
+            "label": "Silent Thinking",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Trap #4 · Going quiet for 2 minutes</span><div class=\"rp-flow\"><code>Silent head-down thinking</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Interviewer has zero signal to score</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A chess grandmaster playing behind a curtain</b>: even if your mental strategy is brilliant, the judge outside the curtain cannot award points for thoughts they never hear!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why silence breaks collaboration</small>System Design interviews are collaborative design sessions, not solo written exams. If you go silent for 90 seconds, the interviewer cannot tell if you are stuck or weighing two great designs — and they miss the chance to give you a helpful nudge.</div><div class=\"rp-card\" data-kind=\"good\"><small>Exact fix</small>Narrate your thought process out loud in short bursts: “I'm deciding between pull-on-read and push-on-write for feeds; let me check our celebrity user case for 10 seconds.”</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each common trap to see why strong engineers lose points — and the exact 1-line fix to stay in control."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to navigate live System Design interview moments",
+      "scene": {
+        "kind": "approach-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second opening pitch</span><div class=\"rp-flow\"><code>Scope → Scale → API</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">MVP HLD → 2 Deep Dives → Wrap</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A captain announcing the flight plan before takeoff</b>: passengers immediately relax when they hear the route, cruising altitude, and estimated landing time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in the first 30 seconds</small><i>“Before drawing, I'd like to spend 5 minutes aligning on core <b>FR (Functional Requirement)</b> and <b>NFR (Non-Functional Requirement)</b> goals, do quick <b>QPS (Queries Per Second)</b> and storage math, sketch our core <b>API (Application Programming Interface)</b> and data model, and then build a working <b>MVP (Minimum Viable Product)</b> <b>HLD (High-Level Design)</b>. Once the end-to-end flow looks solid, we can deep dive into the 2 toughest bottlenecks and wrap up with reliability and trade-offs. Does that plan sound good?”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>You immediately establish structure, invite collaboration, and show calm executive control of the 45-minute clock.</div>"
+          },
+          {
+            "label": "Q1 · Ask First",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">First 5 questions to ask</span><div class=\"rp-flow\"><code>Open prompt</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Users · Read/Write ratio · Latency · Consistency · Scope</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A doctor asking 5 focused triage questions</b> before prescribing medicine — each answer eliminates 10 wrong paths at once!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“To make sure we design the right system, let me clarify 5 things: (1) Who are the users and roughly how many <b>DAU (Daily Active Users)</b>? (2) Are we read-heavy or write-heavy? (3) What is our target latency in <b>ms (milliseconds)</b> and <b>SLA (Service Level Agreement)</b> uptime? (4) Do we need strong consistency or is brief eventual consistency okay? (5) Are auth, payments, or analytics out of scope for today?”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why these 5 questions work on every prompt</small>They work identically for Uber, Instagram, TinyURL, or WhatsApp — and directly drive your database, cache, and queue decisions.</div>"
+          },
+          {
+            "label": "Q2 · MVP → Scale",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Evolve step by step</span><div class=\"rp-flow\"><code>Simple 1-DB MVP</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Spot bottleneck → Add Cache / Replicas / Shards</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Upgrading a busy food stall</b>: start with 1 chef and 1 grill so orders flow end-to-end, then add a prep counter (cache) when the line grows, and a second kitchen (shards) when one grill maxes out!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Let me start with a simple working <b>MVP (Minimum Viable Product)</b>: Client → Load Balancer → Stateless App → Primary <b>DB (Database)</b>. This handles the core write and read paths cleanly. Now, looking back at our earlier math of 50,000 read <b>QPS (Queries Per Second)</b>, a single DB will saturate — so I'll add a Redis cache in <b>RAM (Random Access Memory)</b> for the hot 20% and read replicas to keep P99 latency under 20 <b>ms (milliseconds)</b>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love incremental scaling</small>Every single box on your diagram has a clear “before” pain point and a measurable “after” win — zero decorative buzzwords.</div>"
+          },
+          {
+            "label": "Q3 · Pick 2 Deep",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Drive the deep dive proactively</span><div class=\"rp-flow\"><code>Core HLD done (~min 28)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Propose 2 hardest problems → Ask interviewer</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A tour guide finishing the city overview and offering two backstage passes</b>: you show you know where the real magic happens while letting the guest pick their favorite!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Our end-to-end <b>HLD (High-Level Design)</b> handles the normal flow. Looking at where this system breaks at peak load, I see two critical deep dives: (1) preventing hot-key overload and cache stampedes, and (2) ensuring idempotent writes with zero double-charging during retries. Would you like me to tackle both in that order, or is there another area you'd prefer to focus on?”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why this signals Senior & Staff ownership</small>Instead of waiting passively to be quizzed, you diagnose your own architecture's weakest joints and steer the conversation.</div>"
+          },
+          {
+            "label": "Q4 · Handle Stuck",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Recover calmly under pressure</span><div class=\"rp-flow\"><code>Hit a blank or tough pushback</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Anchor on NFR + Compare 2 options aloud</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A hiker checking the compass when a trail splits</b>: you don't panic or sprint randomly — you pause for 10 seconds, check which direction is north (your NFRs), and pick the clearest path!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“That's a great edge case — give me 15 seconds to think through it aloud. Our top <b>NFR (Non-Functional Requirement)</b> here is preventing duplicate writes even if a server crashes. Two ways to handle that are a unique idempotency key in the <b>DB (Database)</b> or a distributed lock in Redis; let me compare both on latency and failure recovery before picking one.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Never bluff a forgotten detail</small>If you forget a specific tool flag, name the underlying principle (like quorum majority or write-ahead log) — interviewers score engineering reasoning, not trivia.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second opening pitch and 4 live interview maneuvers: scoping first, scaling MVP cleanly, driving 2 deep dives, and recovering when stuck."
+      ],
+      "learned": 5
+    }
+  ]
+}

@@ -1,0 +1,416 @@
+{
+  "slug": "db-replication-sharding",
+  "title": "Replication & Sharding",
+  "subtitle": "Master Replication (copying data across servers for reads and survival) and Sharding (splitting huge tables across machines for writes and storage) to scale real databases.",
+  "level": "Advanced",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Tell Replication (copying the same data to multiple servers) apart from Sharding (splitting one giant dataset across multiple machines)",
+    "Compare Synchronous vs Asynchronous replication, fix read-after-write lag, and choose Single-Leader, Multi-Leader, or Leaderless topologies",
+    "Pick the right shard key and strategy (Range-Based, Hash-Based, or Geo / Directory) while preventing hot-shard celebrity meltdowns",
+    "Combine Sharding + Replication in production, avoid cross-shard joins, and rebalance live clusters with consistent hashing and virtual nodes",
+    "Answer senior interview follow-ups on replication lag, hot partitions, shard-key selection, and cross-shard transactions cleanly"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Replication vs Sharding",
+      "tag": "PROBLEM",
+      "title": "Two ways to scale a database when one machine is not enough",
+      "scene": {
+        "kind": "replshard-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Replication vs Sharding",
+        "moments": [
+          {
+            "label": "1 · Replication",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Copy the same data · Scale reads & survive crashes</span><div class=\"rp-flow\"><code>1 Leader DB (100% data)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">2+ Follower copies (100% data each)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Photocopying a <b>popular recipe book into 3 identical copies</b> for 3 chefs: 3 times as many cooks can read recipes at once, and if one copy spills into the soup, the kitchen never stops!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Replication solves</small><b>Replication</b> keeps identical copies of the same <b>DB (database)</b> on multiple servers. It solves two core problems: <b>read throughput</b> (spread read queries across followers) and <b>high availability / disaster recovery</b> (if the leader crashes, a follower takes over). Every replica still stores the full dataset.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Where Replication hits a wall</small>Copying data does <i>not</i> shrink disk usage or multiply write capacity on a single leader — if your table grows to an illustrative <b>10 TB (terabytes)</b> or receives <b>100,000 TPS (Transactions Per Second)</b> of writes, one leader still chokes.</div>"
+          },
+          {
+            "label": "2 · Sharding",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Split data across machines · Scale writes & storage</span><div class=\"rp-flow\"><code>10 TB (terabytes) table</code><span aria-hidden=\"true\">→</span><code>Shard 1 (A–M) + Shard 2 (N–Z)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Splitting an <b>encyclopedia from A to Z into 4 separate volumes</b> on 4 desks: no single desk has to hold all 10,000 pages, and 4 writers can edit different letters at the exact same time!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Sharding solves</small><b>Sharding (horizontal partitioning)</b> splits rows of one giant table across independent database servers called <b>shards</b>. Each shard holds only a slice of the data (for example, <b>2.5 TB (terabytes)</b> per shard out of an illustrative <b>10 TB (terabytes)</b> orders table), scaling both <b>storage capacity</b> and <b>write throughput</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Rule of thumb</small>Start with <b>Replication</b> first (much simpler) to handle read traffic and crashes. Add <b>Sharding</b> only when a single machine's disk, memory, or write <b>TPS (Transactions Per Second)</b> truly maxes out.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to compare Replication (same data copied for reads and survival) vs Sharding (data split for writes and storage)."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Replication",
+      "tag": "TECHNIQUE",
+      "title": "Replication deep dive: sync vs async, lag, and leader topologies",
+      "scene": {
+        "kind": "replshard-replication",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Replication mechanics",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Continuous copy via write log</span><div class=\"rp-flow\"><code>Write hits Leader</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Stream WAL (Write-Ahead Log) → Followers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>head chef calling out every order into a microphone</b> while two assistant chefs write the exact same orders onto their own kitchen boards — every board stays in sync!</div><div class=\"rp-card\" data-kind=\"what\"><small>How database replication actually works</small>When an app updates a row, the leader first appends the change to its <b>WAL (Write-Ahead Log)</b> — an ordered, append-only journal on disk. Replicas stream that <b>WAL (Write-Ahead Log)</b> over the network and replay every change in the exact same order so each follower holds a live mirror of the <b>DB (database)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why a log instead of copying files</small>Streaming tiny sequential log records takes a few <b>ms (milliseconds)</b>, whereas copying a <b>500 GB (gigabytes)</b> database file would saturate the network for minutes.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">3 big wins · Read-heavy apps first</span><div class=\"rp-flow\"><code>90% reads · 10% writes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3 Followers handle reads · Leader takes writes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting <b>3 museum tour guides in different rooms reading from the same binder</b>: visitors get answers right next to them with zero queue, and if one guide calls in sick, the museum stays open!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why teams add replicas & where they shine</small>Replication delivers three immediate wins: <b>1) Read scaling</b> (offload 80–95% read traffic in blogs, catalogs, and dashboards), <b>2) High availability</b> (automatic failover when the primary crashes), and <b>3) Geo-locality</b> (place a read replica near European or Asian users to cut round-trip latency from ~150 <b>ms (milliseconds)</b> down to ~15 <b>ms (milliseconds)</b>).</div><div class=\"rp-card\" data-kind=\"good\"><small>Always step one before sharding</small>Nearly every production PostgreSQL or MySQL system starts with 1 primary + 2 read replicas before ever considering sharding.</div>"
+          },
+          {
+            "label": "3 · Sync Write",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Zero data loss · Higher write latency</span><div class=\"rp-flow\"><code>Leader writes → Wait for Follower ACK (confirm)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Commit (~25 ms) · RPO = 0</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sending a <b>signed contract by courier and refusing to shake hands until the second office confirms it is locked in their safe</b> — slower, but zero chance the contract disappears in a fire!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Synchronous Replication works</small>In <b>Synchronous Replication</b>, the leader writes to its <b>WAL (Write-Ahead Log)</b>, sends it to at least one follower, and <i>waits</i> for confirmation before returning success to the client. This guarantees <b>RPO (Recovery Point Objective) = 0</b> (zero committed transactions lost on a crash) and fresh reads on that follower.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off to watch</small>Write latency jumps (for example, from ~5 <b>ms (milliseconds)</b> to ~25–120 <b>ms (milliseconds)</b> cross-region), and if the synchronous follower stalls, writes pause. Many teams use <b>semi-synchronous</b> mode (1 sync follower + 1 async follower) to balance safety and uptime.</div>"
+          },
+          {
+            "label": "4 · Async Write",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Fast writes · Small data-loss window</span><div class=\"rp-flow\"><code>Leader writes → Reply ~5 ms</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Followers copy in background (50–500 ms lag)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing a <b>customer their receipt immediately</b> and letting the cash register email a backup copy to headquarters a few seconds later — super fast checkout, unless the register burns down before the email sends!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Asynchronous Replication works</small>In <b>Asynchronous Replication</b>, the leader commits locally and replies to the user in ~<b>5 ms (milliseconds)</b> without waiting for followers. Followers catch up moments later. Writes stay fast even if a follower is offline or in another continent.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Crash risk (RPO > 0)</small>If the leader crashes hard before shipping the last few <b>ms (milliseconds)</b> of its <b>WAL (Write-Ahead Log)</b>, those recent commits are lost — meaning <b>RPO (Recovery Point Objective)</b> is non-zero (typically milliseconds to a few seconds), even if failover <b>RTO (Recovery Time Objective)</b> is fast.</div>"
+          },
+          {
+            "label": "5 · Read Lag",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Classic async bug · Stale reads</span><div class=\"rp-flow\"><code>User posts comment → Leader</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Page refresh hits lagging Follower → Missing!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating your <b>address at the front desk</b>, walking immediately to Window 2, and hearing “we still have your old address” because the paper slip has not reached Window 2 yet!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Replication Lag causes</small>Under <b>Asynchronous Replication</b>, followers trail the leader by <b>50–500 ms (milliseconds)</b> (or seconds under heavy load). A user who edits their profile and immediately refreshes may hit a lagging follower and see old data — violating <b>Read-Your-Own-Writes</b> consistency.</div><div class=\"rp-card\" data-kind=\"good\"><small>Three proven fixes</small>1) <b>Route the author's own reads to the leader</b> for a few seconds after a write; 2) track the write's <b>LSN (Log Sequence Number)</b> in a session token and only read from a follower caught up to that position; or 3) use <b>monotonic reads</b> (pin a user to one replica so time never appears to jump backward).</div>"
+          },
+          {
+            "label": "6 · Topologies (1/3) — Single-Leader",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Industry default · Simple & conflict-free</span><div class=\"rp-flow\"><code>All writes → 1 Leader</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Reads → Leader + N Followers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>classroom where only the teacher writes on the whiteboard</b> while 30 students copy notes into their notebooks — zero arguments over who wrote what first!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Single-Leader Replication works</small>One <b>Leader (Primary)</b> accepts all writes; followers are read-only mirrors. Used by default in <b>PostgreSQL</b>, <b>MySQL</b>, and <b>MongoDB</b>. Because every write passes through one node, there are zero write-write conflicts.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Limits</small>All writes must travel to the single leader's region (adding cross-ocean latency for distant writers), and failover requires careful leader election to avoid <b>split-brain</b> (two nodes both thinking they are leader).</div>"
+          },
+          {
+            "label": "6 · Topologies (2/3) — Multi-Leader",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Fast global writes · Conflict headaches</span><div class=\"rp-flow\"><code>US Leader + EU Leader accept writes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Async sync both ways → Resolve conflicts</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>editors editing offline copies of the same document on different flights</b>: both type fast with zero wait, but once they land, someone has to merge two conflicting edits to sentence #4!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Multi-Leader Replication works</small>Multiple datacenters each run their own leader (for example, US-East and EU-West), accepting local writes in ~<b>10 ms (milliseconds)</b> and syncing asynchronously across oceans. Great for collaborative apps, offline-first tools, and multi-region uptime.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The hardest part: write conflicts</small>If two users edit the same row on different leaders at the same moment, you must resolve conflicts using <b>LWW (Last-Write-Wins)</b> (risky due to clock skew — can silently drop edits), a <b>CRDT (Conflict-free Replicated Data Type)</b>, or custom application merge logic.</div>"
+          },
+          {
+            "label": "6 · Topologies (3/3) — Leaderless",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">No single leader · Quorum math (W + R > N)</span><div class=\"rp-flow\"><code>Write to W=2 of N=3 nodes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Read from R=2 → Overlap guarantees fresh value</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating a <b>club's member count with 2 out of 3 committee members</b>, then later asking any 2 members for the count: at least 1 person you ask is guaranteed to have the newest number!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Leaderless Replication works</small>Used by <b>Apache Cassandra</b>, <b>Amazon DynamoDB</b>, and <b>Riak</b>: there is no leader at all. The client (or coordinator) sends writes directly to multiple replicas and reads from multiple replicas. With <code>N = 3</code> replicas, setting write quorum <code>W = 2</code> and read quorum <code>R = 2</code> satisfies <code>W + R &gt; N</code>, ensuring overlap on the latest version.</div><div class=\"rp-card\" data-kind=\"good\"><small>Self-healing mechanisms</small>Stale replicas catch up via <b>read repair</b> (coordinator fixes outdated nodes during a read) and background <b>anti-entropy</b> (Merkle-tree sync) — zero failover downtime if one node dies!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-End Replication Lifecycle",
+        "subtitle": "How a user write flows through the leader's Write-Ahead Log to followers, handles lag, and survives node crashes.",
+        "chain": [
+          "User writes",
+          "Leader WAL",
+          "Sync or Async copy",
+          "Followers apply",
+          "Reads scale & failover"
+        ],
+        "items": [
+          {
+            "badge": "Write",
+            "label": "User sends write to the Leader",
+            "detail": "The app routes INSERT/UPDATE queries to the primary node (or local leader in multi-leader / quorum nodes in leaderless).",
+            "tone": "info"
+          },
+          {
+            "badge": "Journal",
+            "label": "Leader appends to WAL (Write-Ahead Log)",
+            "detail": "Every change is recorded sequentially on disk so it is durable and ready to stream.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Ship",
+            "label": "Sync or Async replication across network",
+            "detail": "Sync waits for follower ACK (acknowledgement) (RPO (Recovery Point Objective) = 0, higher latency); Async replies in ~5 ms (milliseconds) with a small lag window.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Replay",
+            "label": "Followers replay log & serve reads",
+            "detail": "Read replicas absorb 80–95% of read traffic; route author reads to the leader or check LSN (Log Sequence Number) to hide lag.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Failover",
+            "label": "Promote healthy replica on crash",
+            "detail": "If the leader dies, a caught-up follower is promoted to restore writes within your RTO (Recovery Time Objective) target.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→8 to trace WAL (Write-Ahead Log) streaming, Sync vs Async trade-offs, Read Lag fixes, and Single-Leader, Multi-Leader, and Leaderless topologies."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Sharding",
+      "tag": "TECHNIQUE",
+      "title": "Sharding deep dive: splitting tables, shard keys, and hot-shard traps",
+      "scene": {
+        "kind": "replshard-sharding",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Sharding mechanics",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Horizontal partitioning across servers</span><div class=\"rp-flow\"><code>1 Giant Table (10 TB)</code><span aria-hidden=\"true\">→</span><code>4 Shards (2.5 TB each) via Shard Key</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Replacing <b>one overflowing filing cabinet with 4 separate cabinets in 4 rooms</b>, with a label on each drawer telling clerks exactly which cabinet holds a customer's folder!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Sharding is</small><b>Sharding</b> splits a single logical table horizontally into smaller chunks (<b>shards</b>) hosted on separate database machines. A chosen column — the <b>shard key</b> (such as <code>user_id</code> or <code>tenant_id</code>) — determines which shard owns each row. Every shard runs the same schema, but stores a disjoint subset of rows.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why horizontal instead of vertical</small>Buying a bigger single server (vertical scaling) hits hardware and budget ceilings fast; sharding lets you add commodity nodes horizontally to scale storage and write <b>TPS (Transactions Per Second)</b>.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Use only when 1 node truly maxes out</span><div class=\"rp-flow\"><code>Storage > 2–5 TB or Writes > 20k TPS</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Split across N shards</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening a <b>second warehouse only after your first warehouse's loading dock is jammed 24/7</b> — running two warehouses adds shipping complexity, so you never split early!</div><div class=\"rp-card\" data-kind=\"what\"><small>When sharding is actually justified</small>Before sharding, exhaust simpler wins: indexing, query tuning, caching, read replicas, and vertical upgrades. Shard when: 1) your table outgrows one disk or memory working set (for example, an illustrative <b>10 TB (terabytes)</b> orders table), 2) write <b>TPS (Transactions Per Second)</b> saturates one primary <b>CPU (Central Processing Unit)</b>, or 3) data residency laws require keeping regional rows physically isolated.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Operational cost</small>Sharding breaks single-node joins, complicates backups, and makes schema migrations harder — interviewers love hearing you say “I would only shard once vertical scaling and read replicas are exhausted.”</div>"
+          },
+          {
+            "label": "3 · Range Shard",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Contiguous slices · Great for range scans</span><div class=\"rp-flow\"><code>IDs 1–1M → Shard 1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">IDs 1M–2M → Shard 2 · Fast BETWEEN queries</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sorting a <b>library by publication year</b>: Shelf 1 holds 2022, Shelf 2 holds 2023, Shelf 3 holds 2024 — grabbing all books from “Jan–Mar 2024” only visits one shelf!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Range-Based Sharding works</small>Rows are assigned by continuous key ranges — such as alphabetical ranges (<code>A–M</code>, <code>N–Z</code>), numeric ID bands, or dates (<code>2026-Q1</code>, <code>2026-Q2</code>). Range queries like <code>WHERE created_at BETWEEN ...</code> stay inside one or two shards instead of scanning the whole cluster.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for chronological hot spots</small>If you shard strictly by <code>created_at</code> timestamp, 100% of today's new writes slam the single newest shard while older shards sit idle!</div>"
+          },
+          {
+            "label": "4 · Hash Shard",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Even write spread · Loses range locality</span><div class=\"rp-flow\"><code>hash(user_id) % N</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Uniform spread across all N shards</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dealing a <b>shuffled deck of cards evenly to 4 players</b>: every player gets the exact same workload, even if new cards arrive in numbered order!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Hash-Based Sharding works</small>A deterministic hash function turns the shard key into a uniformly distributed number and maps it to a shard (using <b>consistent hashing</b> in production so adding a shard does not reshuffle every row). Consecutive keys like <code>order_1001</code> and <code>order_1002</code> land on different shards, spreading write load evenly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off: scatter-gather range queries</small>Because neighboring keys are scattered across all shards, a range scan like “all orders from last week” must query every shard and merge results in memory.</div>"
+          },
+          {
+            "label": "5 · Hot Shard",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Celebrity key meltdown · 1 shard at 100% CPU</span><div class=\"rp-flow\"><code>90% traffic hits user_id = celebrity</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Shard 2 melts · Shards 1, 3, 4 idle</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening <b>10 stadium gates by last name</b>, only for 50,000 fans with the same superstar ticket code to crowd into Gate 2 while the other 9 gates stand completely empty!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why even hash sharding still suffers hot shards</small>Hashing spreads <i>distinct keys</i> evenly, but if one single key — like a mega-celebrity account, a viral flash-sale product, or a giant enterprise tenant — gets 100x normal traffic, all of its rows still hash to the <b>same single shard</b>, pinning that shard's <b>CPU (Central Processing Unit)</b> at 100%.</div><div class=\"rp-card\" data-kind=\"good\"><small>How senior engineers fix hot shards</small>1) <b>Key salting</b>: append a random suffix (<code>celebrity_0</code> .. <code>celebrity_9</code>) to spread writes across 10 shards and merge on read; 2) <b>isolate VIP tenants</b> onto dedicated shards via a lookup directory; or 3) absorb hot reads in a distributed cache.</div>"
+          },
+          {
+            "label": "6 · Strategies (1/3) — Range-Based",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Strategy 1 · Ordered & scan-friendly</span><div class=\"rp-flow\"><code>Range map (e.g. A–F, G–M, N–Z)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">1-shard range scans · Risk of skew</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Organizing <b>phone books by city neighborhood</b>: listing everyone in Downtown is instant, though fast-growing neighborhoods need splitting into Downtown North and Downtown South!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where Range-Based Sharding shines</small>Used by <b>Google Spanner</b>, <b>CockroachDB</b>, and <b>Apache HBase</b> (often with automatic range splitting). Excels when queries fetch contiguous slices — time-series logs per tenant, ordered ledger pages, or alphabetical directories.</div><div class=\"rp-card\" data-kind=\"why\"><small>How modern DBs tame range skew</small>Instead of static manual ranges, systems like CockroachDB automatically split any range that exceeds a size threshold (for example, <b>512 MB (megabytes)</b>) and move half to a quieter node.</div>"
+          },
+          {
+            "label": "6 · Strategies (2/3) — Hash-Based",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Strategy 2 · Balanced & point-lookup king</span><div class=\"rp-flow\"><code>consistent_hash(key) → Ring vnode (virtual node)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Even writes · Minimal reshuffle on resize</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Placing <b>luggage lockers around a circular carousel</b>: adding one new locker only takes a few bags from its immediate neighbor instead of emptying the entire airport!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where Hash-Based Sharding shines</small>Used by <b>Amazon DynamoDB</b>, <b>Apache Cassandra</b>, and <b>Redis Cluster</b>. Ideal for high-throughput point lookups (<code>GET user_id = 42</code>) and write-heavy workloads where avoiding hot spots matters more than global range scans.</div><div class=\"rp-card\" data-kind=\"good\"><small>Pro pattern: Composite Shard Key</small>Combine hash + range (for example, partition by <code>hash(user_id)</code> and sort within that shard by <code>created_at</code>) to get <i>both</i> balanced writes across users and fast time-range timelines for each user!</div>"
+          },
+          {
+            "label": "6 · Strategies (3/3) — Geo / Directory",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Strategy 3 · Lookup table & data residency</span><div class=\"rp-flow\"><code>tenant_id → Directory lookup</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Route EU user → EU Shard · VIP → Dedicated</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>hotel concierge desk holding a guest-to-room ledger</b>: VIP guests can be moved to a quiet penthouse suite anytime without renumbering every other room in the hotel!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Geo & Directory-Based Sharding works</small>A lightweight lookup service (cached aggressively in memory) maps each <code>tenant_id</code> or <code>country_code</code> to a specific shard. This unlocks <b>data residency compliance</b> like <b>GDPR (General Data Protection Regulation)</b> (EU data stays in Frankfurt) and lets you move a noisy enterprise customer to its own dedicated shard effortlessly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out: Single Point of Failure</small>The lookup directory sits on every request path — replicate and cache it heavily so a directory outage never takes down the entire cluster.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-End Sharded Request Routing",
+        "subtitle": "How an application query uses the shard key and router to hit exactly one shard without melting a hot partition.",
+        "chain": [
+          "App request",
+          "Read shard key",
+          "Router picks shard",
+          "Hit 1 of N shards",
+          "Watch hot keys"
+        ],
+        "items": [
+          {
+            "badge": "Request",
+            "label": "Application sends query with shard key",
+            "detail": "Every high-volume query should include the shard key (e.g., user_id or tenant_id) so the router avoids scanning all shards.",
+            "tone": "info"
+          },
+          {
+            "badge": "Extract",
+            "label": "Router inspects the shard key",
+            "detail": "A proxy or smart DB (database) driver reads the key value from the SQL (Structured Query Language) or API (Application Programming Interface) call.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Map",
+            "label": "Apply Range, Hash, or Directory rule",
+            "detail": "Consistent hashing spreads writes evenly; range maps preserve scans; directory tables enforce GDPR (General Data Protection Regulation) geo placement.",
+            "tone": "info"
+          },
+          {
+            "badge": "Execute",
+            "label": "Query hits 1 of N independent shards",
+            "detail": "Only that shard's disk and CPU (Central Processing Unit) do work — scaling storage and write TPS (Transactions Per Second) linearly.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Protect",
+            "label": "Monitor & mitigate hot shards",
+            "detail": "Spot skewed keys early and apply key salting, caching, or dedicated VIP shards before one node hits 100% load.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→8 to learn how sharding splits a 10 TB (terabytes) table, compare Range vs Hash vs Geo/Directory strategies, and stop hot-shard meltdowns."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Real World",
+      "tag": "TECHNIQUE",
+      "title": "Real-world architecture: combining both, cross-shard joins, and rebalancing",
+      "scene": {
+        "kind": "replshard-together",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Production sharding + replication",
+        "moments": [
+          {
+            "label": "1 · Combining Both",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Production standard · Every shard is a replica set</span><div class=\"rp-flow\"><code>4 Shards (scale writes & TB)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">× 3 Replicas each (survive crash & scale reads)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running <b>4 regional bank vaults (Shards) where every vault keeps 2 live mirror safes (Replicas)</b> — splitting the money handles huge volume, and mirroring each vault guarantees no branch crash ever loses a dollar!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why production systems always combine Sharding + Replication</small>Sharding alone is dangerous: if Shard 3's disk dies, 25% of your users go offline and lose data! In production (MongoDB Replica-Set Shards, Vitess/MySQL, Citus/PostgreSQL, DynamoDB), <b>each shard is itself a replicated group</b> (typically 1 leader + 2 followers). Sharding scales writes and <b>TB (terabytes)</b>; Replication scales reads and guarantees uptime.</div><div class=\"rp-card\" data-kind=\"good\"><small>Quick capacity math</small>An illustrative <b>10 TB (terabytes)</b> dataset split across <b>4 shards</b> (<b>2.5 TB (terabytes)</b> per shard) with <b>3x replication</b> uses 12 total nodes — surviving any single-node crash in every shard with zero downtime.</div>"
+          },
+          {
+            "label": "2 · Cross-Shard Joins",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Hidden sharding tax · Avoid scatter-gather</span><div class=\"rp-flow\"><code>JOIN users + orders across 8 shards</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Network fan-out → Slow tail latency</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking a <b>clerk to cross-check receipts stored in 8 different buildings across town</b> — driving between buildings takes 10 times longer than reading a folder on one desk!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why cross-shard SQL joins hurt at scale</small>On a single <b>DB (database)</b>, a <b>SQL (Structured Query Language)</b> <code>JOIN</code> happens in local memory in a few <b>ms (milliseconds)</b>. Once <code>users</code> and <code>orders</code> live on different shards, joining them forces a <b>scatter-gather</b> query over the network, multiplying latency and risking partial failures.</div><div class=\"rp-card\" data-kind=\"good\"><small>Three clean production workarounds</small>1) <b>Co-locate related tables</b> using the same shard key (shard both <code>users</code> and <code>orders</code> by <code>user_id</code> so every user's orders sit on the exact same shard); 2) <b>Denormalize</b> small lookup fields (store <code>user_name</code> directly on the order row); or 3) stream changes via <b>CDC (Change Data Capture)</b> into an analytics warehouse for heavy cross-shard reporting.</div>"
+          },
+          {
+            "label": "3 · Rebalancing",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Live cluster growth · Zero-downtime moves</span><div class=\"rp-flow\"><code>hash(k) % 4 → % 5 (80% moves!)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Consistent Hash + vnodes (~20% moves)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Adding a <b>5th cashier lane at a grocery store</b>: instead of making every single shopper in Lanes 1–4 switch lines, you gently invite just the last 2 shoppers from each lane to step into Lane 5!</div><div class=\"rp-card\" data-kind=\"what\"><small>How live shard rebalancing works safely</small>Naive modulo hashing (<code>hash(key) % N</code>) is a disaster when growing from 4 to 5 shards — roughly <b>80%</b> of all keys change owners and must be copied across the network! Production clusters use <b>Consistent Hashing with virtual nodes (vnodes)</b> or fixed logical shards (e.g., 1,024 virtual buckets mapped to physical machines) so adding a 5th machine only moves ~<b>1/5 (20%)</b> of data.</div><div class=\"rp-card\" data-kind=\"why\"><small>Safe cutover steps (Dual-Write / CDC)</small>Copy historical rows in the background, stream live mutations via <b>CDC (Change Data Capture)</b> until caught up, verify checksums, then flip the router pointer atomically — zero downtime for users.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Production Sharded & Replicated Architecture",
+        "subtitle": "How real large-scale databases combine sharding with replication, keep joins local, and grow live clusters safely.",
+        "chain": [
+          "App request",
+          "Route to shard",
+          "Replicate inside shard",
+          "Avoid cross-shard joins",
+          "Rebalance with vnodes"
+        ],
+        "items": [
+          {
+            "badge": "Route",
+            "label": "Send request to the owning shard",
+            "detail": "Router hashes or looks up the shard key (e.g., user_id) to target one shard.",
+            "tone": "info"
+          },
+          {
+            "badge": "Protect",
+            "label": "Replicate every shard (1 Leader + 2 Followers)",
+            "detail": "Every shard is a full replica set so any single server crash fails over cleanly with zero data loss.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Co-locate",
+            "label": "Keep joins local & avoid scatter-gather",
+            "detail": "Share the same shard key across parent/child tables, denormalize hot fields, or offload analytics via CDC (Change Data Capture).",
+            "tone": "warn"
+          },
+          {
+            "badge": "Grow",
+            "label": "Rebalance live with virtual nodes (vnodes)",
+            "detail": "Move only ~1/N of data using consistent hashing and background streaming instead of reshuffling the whole cluster.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→3 to see how production systems combine Sharding + Replication, eliminate cross-shard joins, and rebalance live clusters."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Choose the right Replication & Sharding design for 4 real workloads",
+      "scene": {
+        "kind": "replshard-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick architecture by workload",
+        "moments": [
+          {
+            "label": "Read-Heavy Blog",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: Single-Leader + Read Replicas (No Sharding)</span><div class=\"rp-flow\"><code>95% reads · 50 GB (gigabytes) data</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 Leader + 3 Async Replicas + Cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Printing <b>extra copies of a popular newsletter</b> instead of tearing the newsletter into 4 separate booklets — everyone reads smoothly, and the editor only updates one master copy!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Replication alone wins</small>An illustrative <b>50 GB (gigabytes)</b> blog or news site with <b>95% reads</b> and modest writes fits comfortably on one primary machine. Adding <b>2–3 Asynchronous Read Replicas</b> (plus a cache) scales read traffic effortlessly and provides failover without paying any sharding complexity tax.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why Sharding would be a mistake</small>Sharding a <b>50 GB (gigabytes)</b> database adds cross-shard join headaches, harder migrations, and extra ops cost for zero benefit.</div>"
+          },
+          {
+            "label": "10 TB Orders Table",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: Hash Shard by user_id + 3x Replicas</span><div class=\"rp-flow\"><code>10 TB (terabytes) · 60k write TPS</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">8 Shards (hash user_id) × 3 Replicas</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Assigning <b>every shopper's order history to one dedicated warehouse aisle</b> (with 2 backup binders in that aisle) so checking “My Orders” visits 1 aisle, while checkout writes spread across 8 aisles!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Hash Sharding by user_id + Replication wins</small>In an example <b>10 TB (terabytes)</b> orders table with heavy checkout writes (illustrative <b>60,000 TPS (Transactions Per Second)</b>), one primary cannot keep up. Hash-sharding by <code>user_id</code> (and sorting locally by <code>created_at</code>) spreads writes evenly across 8 shards (~<b>1.25 TB (terabytes)</b> each), keeps every customer's “My Orders” query on a single shard, and 3x synchronous/semi-sync replication per shard protects financial order data.</div><div class=\"rp-card\" data-kind=\"why\"><small>How admin analytics still work</small>Stream order updates via <b>CDC (Change Data Capture)</b> to an analytics warehouse for global sales reports instead of running cross-shard <code>JOIN</code>s on production.</div>"
+          },
+          {
+            "label": "Global Social App",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Winner: Hash Shard + Multi-Region Replicas + Key Salting</span><div class=\"rp-flow\"><code>Global posts & celebrity spikes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Shard by post/user + Salt hot keys + Local reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Placing <b>local newsstands in every continent</b> for instant browsing, while splitting a <b>mega-celebrity's fan mail across 10 postboxes</b> so no single mailbox overflows!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why a layered global architecture wins</small>A global social network faces three pressures at once: huge storage, cross-continent latency, and viral celebrity spikes. Combine <b>Hash-Based Sharding</b> (with <b>key salting</b> for celebrity accounts), <b>multi-region read replicas</b> (or multi-leader / leaderless clusters for local writes), and <b>Read-Your-Own-Writes</b> routing so users always see their own fresh posts immediately.</div><div class=\"rp-card\" data-kind=\"good\"><small>Latency win</small>Users in Tokyo, London, and New York read feeds in ~<b>15 ms (milliseconds)</b> locally instead of waiting ~<b>180 ms (milliseconds)</b> for a cross-ocean round trip.</div>"
+          },
+          {
+            "label": "Multi-Tenant SaaS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: Directory / Geo Sharding by tenant_id + Replicas</span><div class=\"rp-flow\"><code>tenant_id → Lookup Directory</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Small tenants shared · Enterprise VIP isolated</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>office park where startups share a co-working floor</b>, while a <b>10,000-employee enterprise gets its own private building</b> — and European companies get a building inside Europe!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Directory + Geo Sharding by tenant_id wins</small>In a B2B (Business-to-Business) <b>SaaS (Software as a Service)</b> platform, almost every query is scoped to one company (<code>tenant_id</code>). Sharding by <code>tenant_id</code> keeps all of a company's tables co-located (zero cross-shard joins!), a <b>Directory lookup</b> lets you isolate noisy enterprise tenants onto dedicated shards, and <b>Geo-placement</b> satisfies <b>GDPR (General Data Protection Regulation)</b> residency rules — with 3x replication per shard for enterprise <b>SLA (Service Level Agreement)</b> uptime.</div><div class=\"rp-card\" data-kind=\"good\"><small>Zero noisy-neighbor impact</small>If one enterprise customer runs a huge data import, dedicated-shard isolation ensures thousands of smaller tenants never feel a slowdown.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world workload to see when Replication alone is enough, when to add Hash or Directory Sharding, and how to handle celebrity or enterprise skew."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Replication & Sharding in a system design interview",
+      "scene": {
+        "kind": "replshard-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second pitch</span><div class=\"rp-flow\"><code>Start: Read Replicas</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Scale writes/TB: Shard × Replicas + Monitor</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Growing a restaurant step by step</b>: first hire extra servers with identical menus (<b>Replication</b>), and only when the kitchen itself overflows do you open regional kitchens split by zip code (<b>Sharding</b>) — each with backup chefs!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“I always separate the scaling bottleneck first. If reads or uptime are the bottleneck, I start with <b>Replication</b> — streaming the leader's <b>WAL (Write-Ahead Log)</b> to read replicas, using semi-sync for zero-loss durability or async with read-your-own-writes routing for speed. Only when storage (for example, an illustrative <b>10 TB (terabytes)</b> table) or write <b>TPS (Transactions Per Second)</b> maxes out one node do I introduce <b>Sharding</b>. I pick a high-cardinality shard key that matches our main access pattern, pair every shard with 3x replicas, and use consistent hashing with virtual nodes for live rebalancing.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Shows engineering restraint (don't shard prematurely), clear trade-offs, and production awareness (replicated shards + rebalancing).</div>"
+          },
+          {
+            "label": "Q1 · Lag Fix",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Q1 · Read-after-write lag</span><div class=\"rp-flow\"><code>User writes → Immediately reads</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pin to Leader or check LSN (Log Sequence Number)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving a <b>customer a receipt stamp with a ticket number</b> so Window 2 waits a split second until its screen shows at least Ticket #482 before answering!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Under <b>Asynchronous Replication</b>, followers can lag by <b>50–500 ms (milliseconds)</b>. To prevent users from missing their own edits, I use three patterns: 1) route reads of the user's own recently modified data to the <b>leader</b> for a short window (e.g., 5 seconds); 2) attach the write's <b>LSN (Log Sequence Number)</b> or timestamp to the session and only serve from followers caught up to that position; and 3) pin each user session to one replica for <b>monotonic reads</b> so data never appears to jump backward.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus senior signal</small>Mention switching critical paths (like payment balance checks) to synchronous or leader reads while keeping public feeds on fast async replicas.</div>"
+          },
+          {
+            "label": "Q2 · Hot Shard",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Q2 · Celebrity / hot partition</span><div class=\"rp-flow\"><code>1 key gets 90% traffic</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Salt key (0..9) + Cache + Dedicated VIP shard</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening <b>10 separate ticket windows just for Taylor Swift's concert</b> instead of forcing every fan into Window 2 while the other 9 windows sit empty!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Even hash sharding cannot prevent a hot shard when a single key — like a celebrity user or viral SKU (Stock Keeping Unit / product ID) — receives disproportionate traffic. For <b>hot reads</b>, I place a distributed cache (Redis / CDN (Content Delivery Network)) in front of the shard. For <b>hot writes</b>, I apply <b>key salting</b> (appending a random suffix <code>0..9</code> to split writes across 10 shards and fanning out on read) or use a <b>directory lookup</b> to isolate massive enterprise tenants onto dedicated shards.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out on salting</small>Only salt known hot keys (not every key) so normal users still enjoy single-shard reads without scatter-gather overhead.</div>"
+          },
+          {
+            "label": "Q3 · Shard Key",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Q3 · Picking a good shard key</span><div class=\"rp-flow\"><code>High cardinality + Query-aligned</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Avoid monotonic timestamps & low-cardinality flags</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Labeling <b>school lockers by student ID</b> (hundreds of unique IDs, one locker per student) instead of by <b>grade level</b> (only 4 grades, massive crowding)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A great shard key balances three criteria: 1) <b>High cardinality</b> (millions of distinct values like <code>user_id</code> or <code>tenant_id</code>, never a boolean or 5-value enum), 2) <b>Even traffic distribution</b> (avoid monotonically increasing <code>created_at</code> timestamps that hammer the newest shard), and 3) <b>Query alignment</b> (present in 90%+ of hot queries so lookups hit one shard and parent/child tables co-locate cleanly).”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why this is the #1 sharding decision</small>Changing a shard key in production on a <b>10 TB (terabytes)</b> table requires a full data migration — getting it right up front saves months of pain.</div>"
+          },
+          {
+            "label": "Q4 · Cross-Shard TX",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Q4 · Distributed transactions</span><div class=\"rp-flow\"><code>2PC (Two-Phase Commit) = blocking</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Prefer Co-location or Saga + Outbox</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Booking a <b>flight and hotel across two different companies</b>: holding both desks on the phone simultaneously stalls everyone (<b>2PC</b>), whereas booking step-by-step with an automatic refund rule if Step 2 fails (<b>Saga</b>) keeps every desk moving!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“First, I design the shard key to <b>avoid</b> cross-shard <b>transactions</b> by co-locating related rows on the same shard. When a transfer truly spans two shards, classic <b>2PC (Two-Phase Commit)</b> guarantees atomicity but holds locks across network round trips and blocks if the coordinator crashes. At high scale, I prefer the <b>Saga pattern</b> (local shard commits plus compensating rollback actions) paired with a transactional outbox and <b>CDC (Change Data Capture)</b> — or a distributed SQL engine like Spanner/CockroachDB if strict serializability is mandatory.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Balances pragmatism (co-locate first), theory (2PC (Two-Phase Commit) locking trade-offs), and modern production architecture (Saga + Outbox or distributed SQL).</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions on replication lag, hot shards, shard keys, and cross-shard transactions."
+      ],
+      "learned": 5
+    }
+  ]
+}

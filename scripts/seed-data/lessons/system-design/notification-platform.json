@@ -1,0 +1,1140 @@
+{
+  "slug": "notification-platform",
+  "title": "Design a Notification System",
+  "subtitle": "Design a multi-channel Notification System delivering millions of Push, SMS (Short Message Service), and Email alerts: decouple ingestion with channel queues, isolate critical OTP (One-Time Password) traffic from bulk promos, prevent duplicates and spam, and survive third-party provider outages.",
+  "level": "Practice",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "services",
+      "label": "Upstream\nServices",
+      "caption": "Orders, OTP, Alerts",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "api",
+      "label": "Notification\nAPI",
+      "sub": "validate + route",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 5.5,
+      "v": 4,
+      "size": 0.98
+    },
+    {
+      "id": "prefs",
+      "label": "Prefs & Rate\nCache",
+      "sub": "Redis · caps",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 5.5,
+      "v": -2.4,
+      "size": 0.9
+    },
+    {
+      "id": "db",
+      "label": "Notification\nLog DB",
+      "sub": "status + dedup",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 5.5,
+      "v": 11.8,
+      "size": 0.84
+    },
+    {
+      "id": "qpush",
+      "label": "Push\nQueue",
+      "sub": "APNs / FCM",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "layers",
+      "u": 11.5,
+      "v": -1.6,
+      "size": 0.86
+    },
+    {
+      "id": "qsms",
+      "label": "SMS\nQueue",
+      "sub": "OTP / Carrier",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "layers",
+      "u": 11.5,
+      "v": 4,
+      "size": 0.86
+    },
+    {
+      "id": "qemail",
+      "label": "Email\nQueue",
+      "sub": "Bulk / Receipt",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "layers",
+      "u": 11.5,
+      "v": 9.6,
+      "size": 0.86
+    },
+    {
+      "id": "wpush",
+      "label": "Push\nWorkers",
+      "sub": "APNs / FCM",
+      "shape": "hex",
+      "color": "server",
+      "icon": "globe",
+      "u": 17.2,
+      "v": -1.6,
+      "size": 0.84
+    },
+    {
+      "id": "wsms",
+      "label": "SMS\nWorkers",
+      "sub": "Twilio / Backup",
+      "shape": "hex",
+      "color": "server",
+      "icon": "route",
+      "u": 17.2,
+      "v": 4,
+      "size": 0.84
+    },
+    {
+      "id": "wemail",
+      "label": "Email\nWorkers",
+      "sub": "SendGrid / SES",
+      "shape": "hex",
+      "color": "server",
+      "icon": "globe",
+      "u": 17.2,
+      "v": 9.6,
+      "size": 0.84
+    }
+  ],
+  "links": [
+    {
+      "a": "services",
+      "b": "api"
+    },
+    {
+      "a": "api",
+      "b": "prefs"
+    },
+    {
+      "a": "api",
+      "b": "db",
+      "dash": true
+    },
+    {
+      "a": "api",
+      "b": "qpush",
+      "via": [
+        [
+          8.5,
+          4
+        ],
+        [
+          8.5,
+          -1.6
+        ]
+      ]
+    },
+    {
+      "a": "api",
+      "b": "qsms"
+    },
+    {
+      "a": "api",
+      "b": "qemail",
+      "via": [
+        [
+          8.5,
+          4
+        ],
+        [
+          8.5,
+          9.6
+        ]
+      ]
+    },
+    {
+      "a": "qpush",
+      "b": "wpush"
+    },
+    {
+      "a": "qsms",
+      "b": "wsms"
+    },
+    {
+      "a": "qemail",
+      "b": "wemail"
+    },
+    {
+      "a": "wemail",
+      "b": "db",
+      "dash": true,
+      "via": [
+        [
+          17.2,
+          12.2
+        ],
+        [
+          5.5,
+          12.2
+        ]
+      ]
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Decouple fast event ingestion from slow third-party delivery using isolated Push, SMS (Short Message Service), and Email queues",
+    "Size 16 million daily notifications (~185 average QPS (Queries Per Second), 10K+ burst QPS during flash sales) and separate critical OTP (One-Time Password) priority lanes",
+    "Prevent duplicate messages and user spam using Redis idempotency keys with TTL (Time To Live), user opt-out preferences, and frequency caps",
+    "Handle flaky external gateways with exponential backoff retries, DLQ (Dead Letter Queue) replay, and multi-provider failover",
+    "Answer senior interview follow-ups on delivery guarantees, priority isolation, provider outages, and anti-spam controls"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, understand what a Notification System does for everyday users",
+      "scene": {
+        "kind": "notif-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · End-user view</span><div class=\"rp-flow\"><code>Noisy spam + buried urgent alert</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">User misses what matters</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stuffed mailbox</b> where junk flyers bury your urgent letter — you only notice the important envelope after it is already too late!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why apps need a smart Notification System</small>Look at the smartphone lock screen on the right: without smart routing, repeated sale promos pile up unread badges while an urgent low-battery alert arrives 14 minutes late and gets buried. Press <b>Next</b> to fix it!</div>"
+          },
+          {
+            "label": "2 · Pick Event",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">User action · Event & channel</span><div class=\"rp-flow\"><code>Pick an app event</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Choose Push, SMS, or Email</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sorting notes at a <b>front desk</b>: urgent warnings tap you right away, friend messages ping by text, and news briefings wait neatly in your inbox!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the app decides before sending</small>Inside the <b>Event Trigger App</b> on the left, tap any real event (<b>Order Shipped</b>, <b>Low Battery</b>, <b>Breaking News</b>, or <b>Friend Message</b>) and pick <b>Push</b>, <b>SMS (Short Message Service)</b>, or <b>Email</b>. You can also flip <b>Do Not Disturb</b> on the phone!</div>"
+          },
+          {
+            "label": "3 · Right Alert",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Issue resolved · Right channel</span><div class=\"rp-flow\"><code>Live delivery bridge</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Crisp banner slides onto lock screen</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Receiving a <b>single crisp tap on the shoulder</b> for something that actually matters — instead of a megaphone shouting every five minutes!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the problem is now solved</small>Watch the alert travel across the live bridge onto the smartphone lock screen with its app badge, timestamp, and unread counter. Turn <b>Do Not Disturb ON</b> at the top of the phone to see how quiet hours hold alerts without buzzing you.</div>"
+          },
+          {
+            "label": "4 · Tap & Act",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">End payoff · Delivered in 2s</span><div class=\"rp-flow\"><code>Tap the lock-screen banner</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Opens straight to the right screen</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>shortcut door</b> straight to the exact room you need — one tap takes you right to your delivery map, battery switch, story, or friend chat!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens when the user taps</small>The event card confirms <b>Delivered in 2s</b>, the unread badge clears to zero, and tapping the lock-screen banner jumps straight into the app. Everyday apps like <b>WhatsApp</b>, <b>Uber</b>, <b>Amazon</b>, and <b>Banking Apps</b> rely on this exact experience.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to see what a Notification System does for everyday users before diving into architecture."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two jobs every notification platform must separate: Ingest vs Delivery",
+      "scene": {
+        "kind": "notif-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Ingest & Fan-Out",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Fast front door · < 50 ms API ack</span><div class=\"rp-flow\"><code>POST /v1/notify (JSON event)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">202 Accepted → Queued per channel</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dropping a stack of party invitations at a <b>post-office front counter</b>: the clerk stamps your receipt in 5 seconds and sorts letters into express, airmail, and local bins behind the scenes so you do not stand there waiting for every truck to drive across town!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Ingest & Fan-Out layer does</small>Internal services (Orders, Auth, Billing) send a <b>JSON (JavaScript Object Notation)</b> payload over <b>HTTP (Hypertext Transfer Protocol)</b> to our Notification <b>API (Application Programming Interface)</b>. The API validates the request, checks user opt-out preferences and deduplication keys, and fans the event out into dedicated channel queues before immediately replying <code>202 Accepted</code>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why fast asynchronous ingestion matters</small>If Checkout had to wait 2 seconds for an email server to respond, a slow email vendor would freeze customer payments. Decoupling ingestion keeps the <b>API (Application Programming Interface)</b> response under <b>50 ms (milliseconds)</b> at <b>p99 (99th percentile)</b>.</div>"
+          },
+          {
+            "label": "2 · Multi-Channel Delivery",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">External vendors · Flaky & rate-limited</span><div class=\"rp-flow\"><code>Channel Workers → Render Template</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">APNs / FCM · SMS Carrier · Email Gateway</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Separate <b>delivery fleets for bike couriers, express vans, and cargo trucks</b>: if the cargo highway jams up, the bike courier carrying an urgent house key still zips through town untouched!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Multi-Channel Delivery does</small>Independent worker pools pull messages from their own queues, render localized templates, and call third-party gateways: <b>APNs (Apple Push Notification service)</b> and <b>FCM (Firebase Cloud Messaging)</b> for mobile push, telecom aggregators like Twilio for <b>SMS (Short Message Service)</b>, and providers like SendGrid or Amazon SES (Simple Email Service) for Email.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why delivery is the hardest half</small>External providers have strict rate limits, occasional outages, and variable latency (100 ms to several seconds). Workers must retry with backoff, log delivery status to a <b>DB (Database)</b>, and route stubborn failures to a <b>DLQ (Dead Letter Queue)</b>.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Compare Ingest & Fan-Out against Multi-Channel Delivery to see why every notification platform splits them with queues."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Channels",
+      "tag": "TECHNIQUE",
+      "title": "Size the channels, burst spikes, priority tiers, and user opt-outs",
+      "scene": {
+        "kind": "notif-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Channels",
+        "moments": [
+          {
+            "label": "1 · Scope & SLAs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify channels & latency SLAs</span><div class=\"rp-flow\"><code>Push + SMS + Email + Opt-out</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Critical OTP < 5 s · Promos best-effort</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Deciding whether a hospital needs <b>ambulances, regular taxis, or both</b> before buying vehicles — urgent heart-attack calls cannot share the same schedule as routine mail!</div><div class=\"rp-card\" data-kind=\"what\"><small>Lock in functional and non-functional scope</small><b>In scope:</b> Mobile Push (<b>APNs (Apple Push Notification service)</b> / <b>FCM (Firebase Cloud Messaging)</b>), <b>SMS (Short Message Service)</b>, Email, user opt-out preferences, per-user rate limits, and delivery tracking.<br/><b>Out of scope for MVP (Minimum Viable Product):</b> two-way chat threads and drag-and-drop marketing campaign builders.<br/><b>Non-functional SLA (Service Level Agreement):</b> <b>HA (High Availability)</b> (99.99%), critical <b>OTP (One-Time Password)</b> delivered in under <b>5 seconds</b> at <b>p99 (99th percentile)</b>, and zero accidental user spam.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love clear SLA tiers</small>Different notifications have wildly different urgency — naming the <b>SLA (Service Level Agreement)</b> per tier immediately justifies priority queues later.</div>"
+          },
+          {
+            "label": "2 · 10M Push/day",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Highest volume · Cheap & fast</span><div class=\"rp-flow\"><code>10M push notifications/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">≈ 115 avg QPS · 2K–5K burst QPS</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tapping someone lightly on the shoulder via a <b>free walkie-talkie</b>: almost zero cost per tap, fast delivery, and millions of taps go out every day!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing Mobile Push traffic</small>At <b>10 million push alerts/day</b> divided by <code>86,400 seconds/day</code>, average throughput is only <b>~115 QPS (Queries Per Second)</b>. Each push payload is tiny (~1–4 KB of <b>JSON (JavaScript Object Notation)</b>) and requires looking up the user's active device tokens for <b>APNs (Apple Push Notification service)</b> (iOS) or <b>FCM (Firebase Cloud Messaging)</b> (Android).</div><div class=\"rp-card\" data-kind=\"why\"><small>Hidden gotcha with device tokens</small>One user can own an iPhone, iPad, and Android tablet — so 1 notification event often fans out into <b>2–3 device tokens</b>, and expired tokens must be pruned when providers return invalid-token errors.</div>"
+          },
+          {
+            "label": "3 · 1M SMS · 5M Email",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Costly SMS · Heavy HTML Email</span><div class=\"rp-flow\"><code>1M SMS/day (~12 QPS) + 5M Email/day (~58 QPS)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Total ≈ 16M/day (~185 avg QPS)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sending a <b>paid telegram</b> (SMS: expensive per message, short text, strict carrier limits) versus mailing a <b>printed glossy brochure</b> (Email: cheap, larger size, slower inbox delivery)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Comparing SMS (Short Message Service) and Email</small>• <b>SMS (Short Message Service):</b> 1M/day ≈ <b>12 QPS (Queries Per Second)</b> average, but every message costs real money (~$0.005–$0.05) and carriers throttle aggressively. Reserve SMS for high-value alerts like <b>OTP (One-Time Password)</b> codes and fraud warnings.<br/>• <b>Email:</b> 5M/day ≈ <b>58 QPS</b> average, larger payloads (10–50 KB templates), and slower delivery (seconds to minutes) due to spam checks and domain reputation rules.</div><div class=\"rp-card\" data-kind=\"good\"><small>Combined steady load</small>All three channels combined average <b>~185 QPS (Queries Per Second)</b> — tiny on paper, which proves average traffic is NOT the bottleneck. Spikes and slow vendors are!</div>"
+          },
+          {
+            "label": "4 · Peak Bursts",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">The real stress test · 50× spikes</span><div class=\"rp-flow\"><code>Flash sale or breaking news (1M users)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">10,000+ burst QPS in seconds!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stadium emptying all at once when the final whistle blows</b>: the hallways look empty all afternoon, then 50,000 people hit the doors in the same 60 seconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we size for bursts, not daily averages</small>Suppose marketing launches a 9:00 AM flash sale to 1 million users, or a sports app sends a goal alert simultaneously. Traffic jumps from <b>185 QPS (Queries Per Second)</b> to <b>10,000+ QPS</b> instantly. Third-party gateways cap how fast you can call them, so without durable message queues acting as shock absorbers, requests would time out and drop.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this number decides</small>Our ingestion <b>API (Application Programming Interface)</b> scales horizontally to absorb 10K+ QPS into Kafka or SQS (Simple Queue Service) queues, while channel workers drain those queues at a safe pace each provider accepts.</div>"
+          },
+          {
+            "label": "5 · Priority Tiers",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Critical vs Transactional vs Promo</span><div class=\"rp-flow\"><code>P0 OTP / Fraud (< 5 s) · P1 Order (< 30 s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">P2 Marketing Promo (minutes ok)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Airport security having a <b>separate fast-track lane for flight crews and urgent transfers</b> so a 300-person tour group never makes a pilot miss takeoff!</div><div class=\"rp-card\" data-kind=\"what\"><small>Three priority lanes prevent head-of-line blocking</small>• <b>P0 Critical:</b> <b>OTP (One-Time Password)</b> login codes, password resets, and bank fraud alerts — must arrive in under 5 seconds.<br/>• <b>P1 Transactional:</b> order confirmations, ride-arriving pings, shipping updates — target under 30 seconds.<br/>• <b>P2 Promotional:</b> flash sales, weekly digests — acceptable to delay by minutes and first to be throttled during congestion.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why one shared queue fails</small>If 500,000 promo emails fill the same queue as login codes, a user waiting for an <b>OTP (One-Time Password)</b> gets stuck behind 10 minutes of coupons and abandons checkout!</div>"
+          },
+          {
+            "label": "6 · Opt-Out & Prefs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">User trust · Quiet hours & caps</span><div class=\"rp-flow\"><code>Check Redis Prefs (< 2 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Opted-out or quiet hours? Drop or defer!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking the <b>“Do Not Disturb” sign on a hotel door</b> before knocking — housekeeping skips the room politely, while a fire alarm still rings because safety overrides quiet hours!</div><div class=\"rp-card\" data-kind=\"what\"><small>Enforcing preferences before queuing</small>Before enqueueing any non-critical alert, the Notification <b>API (Application Programming Interface)</b> checks the user's cached settings in <b>Redis</b> <b>RAM (Random Access Memory)</b>: channel opt-ins (Push yes, SMS no), <b>DND (Do Not Disturb)</b> quiet hours in the user's local timezone, and per-user frequency caps (e.g., max 3 promos/day). Critical <b>OTP (One-Time Password)</b> and security alerts bypass promo opt-outs.</div><div class=\"rp-card\" data-kind=\"good\"><small>Huge cost & trust win</small>Filtering opted-out users right at ingestion saves millions of wasted third-party <b>SMS (Short Message Service)</b> and push calls and stops users from uninstalling your app.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From 16M daily alerts to priority lanes and user preference checks",
+        "subtitle": "How channel volume, burst spikes, priority tiers, and opt-outs shape the notification pipeline",
+        "chain": [
+          "16M Alerts/day (185 QPS)",
+          "10K+ Burst Spikes",
+          "P0 / P1 / P2 Priority Lanes",
+          "Redis Opt-Out & Caps",
+          "Push / SMS / Email Delivery"
+        ],
+        "items": [
+          {
+            "badge": "Volume",
+            "label": "10M Push + 1M SMS + 5M Email daily",
+            "detail": "Average ~185 QPS (Queries Per Second) is modest, but SMS costs real money and Push fans out across multiple devices.",
+            "tone": "info"
+          },
+          {
+            "badge": "Bursts",
+            "label": "10,000+ QPS flash-sale spikes",
+            "detail": "Sudden 50× bursts require durable queues as shock absorbers so external vendor rate limits never drop alerts.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Priority",
+            "label": "P0 Critical vs P1 Transactional vs P2 Promo",
+            "detail": "Dedicated priority queues stop bulk promotions from delaying time-sensitive OTP (One-Time Password) codes.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Prefs",
+            "label": "Sub-2 ms Redis opt-out & quiet-hour checks",
+            "detail": "Drops opted-out or capped promotional alerts early at ingestion to protect user trust and cut vendor bills.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size Push, SMS, and Email volume, handle 10K+ burst spikes, and lock in priority lanes and user opt-outs."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "services",
+        "api",
+        "prefs",
+        "db",
+        "qpush",
+        "qsms",
+        "qemail",
+        "wpush",
+        "wsms",
+        "wemail"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every component exists & what breaks without it",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "services",
+          "to": "api",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "POST /notify"
+        },
+        {
+          "from": "api",
+          "to": "prefs",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.6,
+          "label": "opt-in?"
+        },
+        {
+          "from": "api",
+          "to": "db",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.36,
+          "label": "log"
+        },
+        {
+          "from": "api",
+          "to": "qpush",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.5,
+          "label": "Push"
+        },
+        {
+          "from": "api",
+          "to": "qsms",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.52,
+          "label": "SMS"
+        },
+        {
+          "from": "api",
+          "to": "qemail",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.48,
+          "label": "Email"
+        },
+        {
+          "from": "qpush",
+          "to": "wpush",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.5
+        },
+        {
+          "from": "qsms",
+          "to": "wsms",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.52
+        },
+        {
+          "from": "qemail",
+          "to": "wemail",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.48
+        },
+        {
+          "from": "wemail",
+          "to": "db",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.34,
+          "label": "status"
+        }
+      ],
+      "captions": {
+        "prefs": "opt-out + caps",
+        "db": "audit + dedup"
+      },
+      "explains": "wsms",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "map",
+          "label": "1 · Map",
+          "title": "Full Notification System Architecture — End to End",
+          "html": true,
+          "view": {
+            "explains": "wsms",
+            "show": [
+              "services",
+              "api",
+              "prefs",
+              "db",
+              "qpush",
+              "qsms",
+              "qemail",
+              "wpush",
+              "wsms",
+              "wemail"
+            ],
+            "flows": [
+              {
+                "from": "services",
+                "to": "api",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "POST /notify"
+              },
+              {
+                "from": "api",
+                "to": "prefs",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.6,
+                "label": "opt-in?"
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.36,
+                "label": "log"
+              },
+              {
+                "from": "api",
+                "to": "qpush",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.5,
+                "label": "Push"
+              },
+              {
+                "from": "api",
+                "to": "qsms",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "SMS"
+              },
+              {
+                "from": "api",
+                "to": "qemail",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "Email"
+              },
+              {
+                "from": "qpush",
+                "to": "wpush",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.5
+              },
+              {
+                "from": "qsms",
+                "to": "wsms",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52
+              },
+              {
+                "from": "qemail",
+                "to": "wemail",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48
+              },
+              {
+                "from": "wemail",
+                "to": "db",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.34,
+                "label": "status"
+              }
+            ],
+            "captions": {
+              "prefs": "opt-out + caps",
+              "db": "audit + dedup"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · Multi-Channel Fan-Out</span><div class=\"rp-flow\"><code>Services → API + Prefs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3 Channel Queues → Workers → Providers + Log DB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A modern <b>city postal sorting hub</b>: businesses drop parcels at the front desk (<b>Notification API</b>), clerks check “no junk mail” stickers (<b>Prefs & Rate Cache</b>), record tracking numbers in the ledger (<b>Notification Log DB</b>), toss parcels into separate Air, Express, and Ground chutes (<b>Push / SMS / Email Queues</b>), and dedicated drivers (<b>Workers</b>) deliver them to homes!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to walk through this diagram</small>Press <b>Next point →</b> (or click any pill below) to inspect each component one by one. For every box, you will see <b>why we added it</b> and <b>what drawback or trade-off</b> it introduces.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off of the full pipeline</small>Running separate queues, caches, and worker pools adds moving parts and makes delivery <b>eventually consistent</b> (asynchronous) rather than instant — the price we gladly pay for <b>HA (High Availability)</b> and burst resilience.</div>"
+        },
+        {
+          "id": "api",
+          "label": "2 · API",
+          "title": "Notification API — Stateless Validation, Auth & Fan-Out",
+          "html": true,
+          "view": {
+            "explains": "api",
+            "show": [
+              "services",
+              "api",
+              "prefs",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "services",
+                "to": "api",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "JSON event"
+              },
+              {
+                "from": "api",
+                "to": "prefs",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.58,
+                "label": "check prefs"
+              },
+              {
+                "from": "api",
+                "to": "db",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.38,
+                "label": "save log"
+              }
+            ],
+            "captions": {
+              "api": "202 Accepted < 50 ms"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Ingestion Layer · Stateless & Scalable</span><div class=\"rp-flow\"><code>POST /v1/notify (event_id, user, channels)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Validate → Enqueue → 202 Accepted</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>express reception desk</b> that verifies your badge, stamps a tracking ID on your envelope, and immediately hands you a receipt so you can get back to work!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added the Notification API (Application Programming Interface)</small>Upstream services (Orders, Auth, Billing) should never integrate directly with Twilio, <b>APNs (Apple Push Notification service)</b>, or SendGrid. One stateless <b>API (Application Programming Interface)</b> authenticates callers, validates the <b>JSON (JavaScript Object Notation)</b> schema, resolves which channels to fan out to, and returns <b>HTTP (Hypertext Transfer Protocol)</b> <code>202 Accepted</code> in under <b>50 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Because the API returns <code>202 Accepted</code> <i>before</i> delivery finishes, upstream callers do not get instant confirmation that the phone actually buzzed — they must query status or subscribe to webhooks if they need proof of delivery.</div>"
+        },
+        {
+          "id": "prefs",
+          "label": "3 · Prefs",
+          "title": "Prefs & Rate Cache — Opt-Outs, Quiet Hours & Anti-Spam",
+          "html": true,
+          "view": {
+            "explains": "prefs",
+            "show": [
+              "services",
+              "api",
+              "prefs"
+            ],
+            "flows": [
+              {
+                "from": "services",
+                "to": "api",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "promo alert"
+              },
+              {
+                "from": "api",
+                "to": "prefs",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.62,
+                "label": "Redis < 2 ms"
+              }
+            ],
+            "captions": {
+              "prefs": "opt-out · DND · caps"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Guardrail Layer · Sub-2 ms Redis</span><div class=\"rp-flow\"><code>GET prefs:{user_id} + INCR cap:{user_id}</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Allow, drop, or defer until morning</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bouncer with a quick clipboard</b> who checks two things in one second: “Did this guest opt out of promos?” and “Did we already tap them 3 times today?”</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added the Prefs & Rate Cache</small>Checking user opt-outs, <b>DND (Do Not Disturb)</b> quiet hours, and per-user frequency caps in <b>Redis</b> <b>RAM (Random Access Memory)</b> takes under <b>2 ms (milliseconds)</b>. It also stores short-lived idempotency keys with a <b>TTL (Time To Live)</b> (e.g., 24 hours) so retried requests from upstream services are dropped before creating duplicate alerts.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>If Redis goes down or a user toggles opt-out seconds before a burst, cached preferences can be briefly stale. Fix: write-through invalidation on preference updates, plus a safe fail-open policy for critical <b>OTP (One-Time Password)</b> alerts and fail-closed for bulk promos.</div>"
+        },
+        {
+          "id": "queues",
+          "label": "4 · Queues",
+          "title": "Isolated Channel Queues — Shock Absorbers & Bulkheads",
+          "html": true,
+          "view": {
+            "explains": "qsms",
+            "show": [
+              "api",
+              "qpush",
+              "qsms",
+              "qemail"
+            ],
+            "flows": [
+              {
+                "from": "api",
+                "to": "qpush",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "Push topic"
+              },
+              {
+                "from": "api",
+                "to": "qsms",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.55,
+                "label": "SMS topic"
+              },
+              {
+                "from": "api",
+                "to": "qemail",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "Email topic"
+              }
+            ],
+            "captions": {
+              "qemail": "isolated per channel"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Decoupling Layer · Zero Cross-Channel Blocking</span><div class=\"rp-flow\"><code>10K+ QPS Burst → Kafka / SQS Queues</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Push, SMS, Email scale independently</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Building <b>three separate highway lanes with concrete dividers</b> for motorcycles, ambulances, and freight trucks — a traffic jam in the Email freight lane can never trap an <b>SMS (Short Message Service)</b> ambulance!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added separate Channel Queues</small>Push, <b>SMS (Short Message Service)</b>, and Email have completely different speeds, costs, and failure modes. Separate durable queues (Kafka topics or SQS queues, further split by P0 Critical vs P2 Promo) absorb <b>10,000+ QPS (Queries Per Second)</b> bursts and guarantee that a sluggish Email provider never slows down <b>OTP (One-Time Password)</b> texts.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Running multiple queues and priority topics increases operational complexity — teams must monitor consumer lag on every queue and size partitions carefully so hot topics do not fall behind during flash sales.</div>"
+        },
+        {
+          "id": "workers",
+          "label": "5 · Workers",
+          "title": "Channel Worker Pools — Template Rendering & Vendor Calls",
+          "html": true,
+          "view": {
+            "explains": "wsms",
+            "show": [
+              "qpush",
+              "qsms",
+              "qemail",
+              "wpush",
+              "wsms",
+              "wemail"
+            ],
+            "flows": [
+              {
+                "from": "qpush",
+                "to": "wpush",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.54,
+                "label": "APNs / FCM"
+              },
+              {
+                "from": "qsms",
+                "to": "wsms",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.56,
+                "label": "Twilio"
+              },
+              {
+                "from": "qemail",
+                "to": "wemail",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "SendGrid"
+              }
+            ],
+            "captions": {
+              "wemail": "autoscale per channel"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Delivery Layer · Vendor Adapters</span><div class=\"rp-flow\"><code>Pull from Queue → Render Template</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Call APNs / FCM · Twilio · SendGrid</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Specialized <b>translators and couriers</b>: one team speaks Apple/Google Push, another speaks telecom <b>SMS (Short Message Service)</b>, and a third formats rich HTML newsletters — each team scales up only when its own inbox fills!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added dedicated Channel Worker Pools</small>Workers pull messages at a controlled pace matching each vendor's rate limit, plug variables into versioned templates (supporting localization like English or Spanish), and handle vendor-specific protocols (<b>APNs (Apple Push Notification service)</b> HTTP/2, <b>FCM (Firebase Cloud Messaging)</b>, Twilio <b>REST (Representational State Transfer)</b>, SendGrid). Each pool autoscales independently based on its queue depth.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>If a worker crashes right after calling Twilio but <i>before</i> acknowledging the queue message, the message is redelivered — meaning delivery is <b>at-least-once</b> unless workers check an idempotency record first.</div>"
+        },
+        {
+          "id": "db",
+          "label": "6 · Log DB",
+          "title": "Notification Log DB — Audit Trail, Status & Deduplication",
+          "html": true,
+          "view": {
+            "explains": "db",
+            "show": [
+              "api",
+              "db",
+              "qemail",
+              "wemail"
+            ],
+            "flows": [
+              {
+                "from": "api",
+                "to": "db",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.42,
+                "label": "QUEUED"
+              },
+              {
+                "from": "qemail",
+                "to": "wemail",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "send"
+              },
+              {
+                "from": "wemail",
+                "to": "db",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.4,
+                "label": "DELIVERED"
+              }
+            ],
+            "captions": {
+              "db": "QUEUED → SENT → DELIVERED"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">State Layer · Tracking & Analytics</span><div class=\"rp-flow\"><code>Write event_id + status transitions</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Support debugging, receipts & dedup</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>package tracking website</b> showing every scan — Label Created, Out for Delivery, Delivered, or Delivery Failed — so support agents never have to guess where a customer's package went!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added the Notification Log DB (Database)</small>Storing every notification's <code>event_id</code>, channel, provider response, and state (<code>QUEUED → SENT → DELIVERED / FAILED</code>) powers customer support (“Why didn't I get my receipt?”), compliance audits, webhook receipt updates, and durable deduplication beyond Redis <b>TTL (Time To Live)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Logging 16 million rows per day (~500M/month) grows disk fast! Fix: partition the <b>DB (Database)</b> by date (or use an append-heavy store like Cassandra/DynamoDB) and archive or expire old logs after 30–90 days using a <b>TTL (Time To Live)</b>.</div>"
+        },
+        {
+          "id": "retry",
+          "label": "7 · Retry",
+          "title": "Retries, DLQ & Provider Failover — Surviving Vendor Outages",
+          "html": true,
+          "view": {
+            "explains": "wsms",
+            "show": [
+              "qsms",
+              "wsms",
+              "qemail",
+              "wemail",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "qsms",
+                "to": "wsms",
+                "kind": "fail",
+                "count": 2,
+                "speed": 0.42,
+                "label": "503 retry"
+              },
+              {
+                "from": "qemail",
+                "to": "wemail",
+                "kind": "slow",
+                "count": 1,
+                "speed": 0.36,
+                "label": "backoff"
+              },
+              {
+                "from": "wemail",
+                "to": "db",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.36,
+                "label": "DLQ logged"
+              }
+            ],
+            "captions": {
+              "wsms": "backoff + backup vendor",
+              "db": "DLQ replayable"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"bad\">Resilience Layer · Zero Silent Drops</span><div class=\"rp-flow\"><code>Vendor 5xx / Timeout → Backoff Retry</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Still failing? Backup vendor or DLQ</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A delivery driver who tries knocking again in <b>1 minute, then 4 minutes, then 15 minutes</b> — if the bridge is washed out, they switch to a backup courier company, and if the address does not exist, they return the box to a <b>Dead Letter shelf</b> for human review!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added Retries, DLQ (Dead Letter Queue) & Failover</small>Third-party providers fail regularly. Workers retry transient errors (<b>HTTP (Hypertext Transfer Protocol)</b> 429/5xx, timeouts) using <b>exponential backoff with jitter</b> so we do not overwhelm (self-<b>DDoS (Distributed Denial of Service)</b>) a recovering vendor. For critical <b>SMS (Short Message Service)</b>/Email, a circuit breaker flips traffic to a secondary vendor (e.g., Twilio → Vonage). After max retries, unsendable messages move to a <b>DLQ (Dead Letter Queue)</b> so engineers can inspect and replay them without blocking live traffic.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Retrying a time-sensitive <b>OTP (One-Time Password)</b> 10 minutes later is useless (the code already expired!), so every message must carry an <code>expires_at</code> deadline — workers drop expired OTPs instead of sending stale codes.</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Notification System diagram",
+        "subtitle": "Every component from upstream event to third-party delivery — why it exists and its trade-off",
+        "chain": [
+          "Upstream Services",
+          "Notification API",
+          "Prefs & Rate Cache",
+          "Push / SMS / Email Queues",
+          "Channel Workers",
+          "Log DB & DLQ"
+        ],
+        "items": [
+          {
+            "badge": "Ingest",
+            "label": "Stateless Notification API (< 50 ms ack)",
+            "detail": "Validates JSON events, fans out to channels, and replies 202 Accepted so slow vendors never stall upstream callers.",
+            "tone": "info"
+          },
+          {
+            "badge": "Prefs",
+            "label": "Redis Opt-Out, Quiet Hours & Dedup Cache",
+            "detail": "Drops opted-out promos, enforces frequency caps, and deduplicates retried events in under 2 ms.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Queues",
+            "label": "Isolated Channel & Priority Queues",
+            "detail": "Absorbs 10K+ QPS flash-sale bursts and prevents slow Email jobs from blocking critical OTP SMS codes.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Workers",
+            "label": "Channel Worker Pools (APNs, FCM, Twilio, SES)",
+            "detail": "Renders localized templates, respects provider rate limits, and flips to backup vendors on outages.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Audit",
+            "label": "Notification Log DB + DLQ (Dead Letter Queue)",
+            "detail": "Tracks QUEUED → SENT → DELIVERED status for support and parks poison messages safely for replay.",
+            "tone": "info"
+          }
+        ]
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Evolve from fragile direct vendor calls to an isolated, retry-safe pipeline",
+      "scene": {
+        "kind": "notif-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · Direct Call",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Naive v1 · Why direct calls fail</span><div class=\"rp-flow\"><code>Order Service → Twilio / SendGrid directly</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Vendor slow = Checkout frozen!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A restaurant chef personally <b>driving every pizza to the customer's house</b> before cooking the next order — one traffic jam shuts down the entire kitchen!</div><div class=\"rp-card\" data-kind=\"what\"><small>What breaks in a synchronous direct-call setup</small>In v1, the Order Service calls Twilio or SendGrid directly inside the checkout request. If the email vendor takes 4 seconds or returns <b>HTTP (Hypertext Transfer Protocol)</b> <code>503</code>, checkout threads pile up, latency explodes, and a single provider outage becomes a <b>SPOF (Single Point of Failure)</b> for core revenue.</div><div class=\"rp-card\" data-kind=\"why\"><small>The first architectural fix</small>Move all notification logic behind a dedicated Notification <b>API (Application Programming Interface)</b> and return <code>202 Accepted</code> immediately after handing work off to durable queues.</div>"
+          },
+          {
+            "label": "2 · Prefs & Dedup",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 2 · Filter early in Redis</span><div class=\"rp-flow\"><code>Check dedup:{event_id} + prefs:{user_id}</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Drop duplicates & opted-out promos (< 2 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A wedding planner crossing off <b>duplicate RSVP cards and guests who declined</b> before printing expensive gold-foil invitations!</div><div class=\"rp-card\" data-kind=\"what\"><small>How ingestion filters waste before queuing</small>Every incoming request carries a unique <code>event_id</code> (idempotency key). The API runs an atomic Redis <code>SETNX</code> with a 24-hour <b>TTL (Time To Live)</b>: if the key already exists, we immediately ignore the duplicate retry. Next, we fetch the user's opt-in flags, <b>DND (Do Not Disturb)</b> window, and daily promo cap from Redis.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why filtering at the front door wins</small>Bad or opted-out events never consume queue storage, worker CPU, or paid <b>SMS (Short Message Service)</b> credits.</div>"
+          },
+          {
+            "label": "3 · Channel Queues",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stage 3 · Bulkhead per channel</span><div class=\"rp-flow\"><code>API fans out → Push / SMS / Email Queues</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">One slow vendor never blocks another</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Watertight compartments inside a ship's hull (<b>bulkheads</b>): even if the Email compartment floods during a marketing blast, the Push and <b>SMS (Short Message Service)</b> compartments stay completely dry!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why every channel gets its own queue</small>An event like “Order Shipped” may fan out to both Push and Email. The Notification <b>API (Application Programming Interface)</b> publishes one message to the Push topic and one to the Email topic in Kafka/SQS. If SendGrid slows down to 2 seconds/email, the Email queue buffers safely while Push and <b>OTP (One-Time Password)</b> SMS continue flowing in milliseconds.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus: smooth burst absorption</small>During a 10,000 <b>QPS (Queries Per Second)</b> flash sale, queues buffer the burst durably on disk so zero notifications are lost.</div>"
+          },
+          {
+            "label": "4 · Worker Pools",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 4 · Template + Vendor Adapter</span><div class=\"rp-flow\"><code>Pull msg → Merge Template → Call Vendor</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">APNs / FCM · Twilio · SendGrid</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A print shop using <b>reusable letter templates</b> where staff only fill in the customer's name and order number before handing the envelope to the right courier!</div><div class=\"rp-card\" data-kind=\"what\"><small>How stateless Channel Workers operate</small>Each channel runs its own autoscaling worker fleet. A worker pulls a message, fetches the cached template (e.g., <code>order_shipped_en</code>), fills in <b>JSON (JavaScript Object Notation)</b> variables safely, enforces the provider's outbound rate limit, and calls <b>APNs (Apple Push Notification service)</b>, <b>FCM (Firebase Cloud Messaging)</b>, Twilio, or SendGrid.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why templates live inside the Notification System</small>Centralized versioned templates let product teams fix typos, translate copy into 20 languages, and enforce branding without redeploying the Order or Billing microservices.</div>"
+          },
+          {
+            "label": "5 · Retries & DLQ",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stage 5 · Backoff + Dead Letter Queue</span><div class=\"rp-flow\"><code>Transient 5xx → Retry (1s, 4s, 16s + jitter)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Max attempts reached → Move to DLQ</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A busy phone line: instead of redialing 100 times in one second, you wait a bit longer between tries — and if the number is disconnected, you set the note in a <b>follow-up tray</b> so you can call the next customer!</div><div class=\"rp-card\" data-kind=\"what\"><small>Separating retryable errors from permanent failures</small>• <b>Retryable (429 Too Many Requests, 5xx, network timeout):</b> push to a delayed retry queue with <b>exponential backoff + random jitter</b> (e.g., 1 s → 4 s → 16 s) so workers never stampede a recovering vendor.<br/>• <b>Permanent (400 invalid phone, unregistered APNs token):</b> do NOT retry! Mark failed, prune invalid push tokens, or route unknown bugs to the <b>DLQ (Dead Letter Queue)</b> and page on-call.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why a DLQ (Dead Letter Queue) protects the whole queue</small>One malformed “poison pill” message cannot loop forever and stall millions of healthy notifications behind it.</div>"
+          },
+          {
+            "label": "6 · Log & Receipts",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 6 · End-to-End Observability</span><div class=\"rp-flow\"><code>Worker updates DB + Provider Webhooks</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">QUEUED → SENT → DELIVERED / BOUNCED</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Certified mail with a <b>signed delivery receipt</b>: the post office records when they handed the letter to the carrier, and the carrier texts back the moment the recipient signs for it!</div><div class=\"rp-card\" data-kind=\"what\"><small>Closing the loop with Log DB & Webhooks</small>A <code>200 OK</code> from Twilio or SendGrid only means the vendor <i>accepted</i> the message, not that the phone received it. We write every state transition to our partitioned Notification Log <b>DB (Database)</b> and expose a webhook endpoint so providers asynchronously report <code>DELIVERED</code>, <code>BOUNCED</code>, or <code>SPAM_COMPLAINT</code> events.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why receipts matter in production</small>Delivery metrics immediately reveal if a regional <b>SMS (Short Message Service)</b> carrier is silently dropping <b>OTP (One-Time Password)</b> codes so our circuit breaker can fail over to a backup provider.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Six-stage evolution of a production Notification System",
+        "subtitle": "How each stage removes a real production failure mode from direct calls to full delivery receipts",
+        "chain": [
+          "1 · Direct Call (Fragile)",
+          "2 · Prefs & Dedup",
+          "3 · Channel Queues",
+          "4 · Worker Pools",
+          "5 · Retries & DLQ",
+          "6 · Log & Receipts"
+        ],
+        "items": [
+          {
+            "badge": "Filter",
+            "label": "Redis Idempotency + Opt-Out Check",
+            "detail": "Blocks duplicate event_id retries and opted-out promos in < 2 ms before spending queue or vendor capacity.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Isolate",
+            "label": "Per-Channel Queues (Push / SMS / Email)",
+            "detail": "Acts as a bulkhead and shock absorber for 10K+ QPS bursts so one slow vendor never blocks another.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Deliver",
+            "label": "Stateless Workers + Template Engine",
+            "detail": "Renders localized templates and calls APNs, FCM, Twilio, or SendGrid at vendor-safe rates.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Recover",
+            "label": "Backoff Retries + DLQ + Delivery Webhooks",
+            "detail": "Handles 429/5xx errors cleanly, isolates poison messages in a DLQ, and logs final carrier receipts.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Walk through stages 1→6 to watch a fragile direct-call notifier evolve into a queued, deduplicated, retry-safe platform."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Reliability & Spam",
+      "tag": "TECHNIQUE",
+      "title": "Four hard trade-offs: duplicates, priority isolation, spam caps & failover",
+      "scene": {
+        "kind": "notif-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Reliability & Spam",
+        "moments": [
+          {
+            "label": "1/4 · Exactly-Once Myth",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Delivery guarantee · At-least-once + Dedup</span><div class=\"rp-flow\"><code>At-least-once queue + Idempotency Key</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Effectively-once user experience</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a <b>unique invoice number on every check</b>: even if the mail carrier accidentally delivers a photocopy of the same bill, the accounting clerk sees the invoice number is already paid and tosses the duplicate!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why true “exactly-once” over third-party APIs is impossible</small>Suppose our worker sends an <b>SMS (Short Message Service)</b> to Twilio, Twilio delivers it, and the network drops right before the <b>HTTP (Hypertext Transfer Protocol)</b> <code>200 OK</code> reaches us. We cannot know for sure whether Twilio sent it. Therefore, distributed notification systems use <b>at-least-once delivery</b> paired with an <code>event_id</code> <b>deduplication key</b> in Redis + Log <b>DB (Database)</b> (and vendor idempotency headers where supported) to shrink duplicate alerts near zero.</div><div class=\"rp-card\" data-kind=\"why\"><small>What interviewers want to hear</small>Never claim “Kafka gives us exactly-once SMS.” Say: <i>“We guarantee at-least-once delivery and minimize duplicates with idempotency keys and deduplication windows.”</i></div>"
+          },
+          {
+            "label": "2/4 · Priority Isolation",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Anti-starvation · Dedicated P0 lanes</span><div class=\"rp-flow\"><code>P0 Critical Queue (OTP/Fraud) ≠ P2 Promo Queue</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Flash sale never delays login codes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving emergency vehicles a <b>dedicated siren lane</b> instead of trying to sort ambulances inside a single bumper-to-bumper highway!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to stop bulk promotions from starving OTPs</small>Within each channel, split queues by priority: <code>sms.critical</code> (<b>OTP (One-Time Password)</b>, fraud) and <code>sms.promo</code> (marketing). Assign dedicated worker pools (or weighted consumer ratios like 80% P0 / 20% P2) and attach an <code>expires_at</code> <b>TTL (Time To Live)</b> to critical messages so expired codes are dropped rather than confusing users 15 minutes later.</div><div class=\"rp-card\" data-kind=\"good\"><small>Predictable p99 (99th percentile) SLA</small>Even when 2 million Black Friday promos sit in the P2 queue, a user's login <b>OTP (One-Time Password)</b> clears the empty P0 queue in under <b>2 seconds</b>.</div>"
+          },
+          {
+            "label": "3/4 · Rate Limits & Caps",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Two-sided protection · User + Vendor</span><div class=\"rp-flow\"><code>Per-User Cap (3 promos/day) + Provider Token Bucket</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero user spam · Zero vendor 429 bans</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting a <b>speed governor on both ends of a water pipe</b>: one valve protects the customer's sink from overflowing (user spam cap), and the other respects the city's water-main limit (provider rate limit)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why you need rate limiting in TWO places</small>• <b>User-side frequency cap (at Ingestion):</b> a buggy cron job or aggressive marketer could accidentally fire 20 push alerts to one user in 5 minutes. A Redis sliding-window counter caps promos (e.g., max 3/day) and respects local quiet hours.<br/>• <b>Provider-side throttle (at Workers):</b> Twilio or SendGrid will block your account with <b>HTTP (Hypertext Transfer Protocol)</b> <code>429</code> if you exceed contracted <b>QPS (Queries Per Second)</b>. Workers use a distributed token bucket to pace outbound calls smoothly.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Never cap critical security alerts</small>Always exempt P0 security alerts (fraud warnings, password resets) from marketing caps — only apply a loose anti-abuse limit on <b>OTP (One-Time Password)</b> requests (e.g., 5 per 10 min) to stop SMS-pumping bots.</div>"
+          },
+          {
+            "label": "4/4 · Failover & DLQ",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">High Availability · Zero Single Vendor SPOF</span><div class=\"rp-flow\"><code>Twilio error rate > 5% → Circuit Breaker opens</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Auto-route SMS to Backup Vendor + DLQ replay</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having a <b>second taxi app on your phone</b>: if Uber has no cars in your neighborhood, you switch to Lyft in one tap instead of missing your flight!</div><div class=\"rp-card\" data-kind=\"what\"><small>Surviving a full third-party provider outage</small>Never let one external vendor become a <b>SPOF (Single Point of Failure)</b> for <b>HA (High Availability)</b>. Maintain warm accounts with two <b>SMS (Short Message Service)</b> vendors (e.g., Twilio + Vonage) and two Email vendors (e.g., SendGrid + Amazon SES). When health checks or delivery webhooks show error rates spiking above 5%, a circuit breaker automatically shifts traffic to the healthy secondary vendor. Anything still failing after retries lands in the <b>DLQ (Dead Letter Queue)</b> for safe replay once fixed.</div><div class=\"rp-card\" data-kind=\"good\"><small>Note on Mobile Push (APNs / FCM)</small>You cannot swap out <b>APNs (Apple Push Notification service)</b> for iOS or <b>FCM (Firebase Cloud Messaging)</b> for Android — so if Push is down for an urgent alert, fall back to <b>SMS (Short Message Service)</b> or Email!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Reliability & Anti-Spam guardrails for production scale",
+        "subtitle": "Four senior-level decisions that keep delivery fast, trustworthy, and resilient under failure",
+        "chain": [
+          "At-Least-Once + Dedup",
+          "P0 vs P2 Priority Lanes",
+          "User Caps + Vendor Throttle",
+          "Multi-Vendor Failover + DLQ"
+        ],
+        "items": [
+          {
+            "badge": "Dedup",
+            "label": "At-Least-Once + Idempotency Keys",
+            "detail": "Acknowledges network uncertainty while preventing duplicate alerts via Redis SETNX + Log DB event_id.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Priority",
+            "label": "Dedicated P0 Critical Queues",
+            "detail": "Isolates login OTPs and fraud alerts from million-user flash-sale campaigns with strict TTL expiry.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Caps",
+            "label": "Two-Sided Rate Limiting",
+            "detail": "Per-user frequency caps & quiet hours prevent spam; provider token buckets prevent HTTP 429 bans.",
+            "tone": "info"
+          },
+          {
+            "badge": "Failover",
+            "label": "Circuit Breaker + Secondary Vendor + DLQ",
+            "detail": "Automatically shifts SMS/Email to backup providers on >5% failure and parks poison messages in a DLQ.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to master deduplication, priority lanes, two-sided rate limits, and multi-provider failover."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Pick the right notification strategy for 4 real-world workloads",
+      "scene": {
+        "kind": "notif-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "OTP / Login Code",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: P0 SMS Queue + Multi-Vendor + 5-min TTL</span><div class=\"rp-flow\"><code>P0 Critical Queue → Primary/Backup SMS</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">< 5 s delivery · Drop if expired · Anti-bot cap</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>freshly baked hot-out-of-the-oven delivery</b>: it must arrive in minutes while still valid, and if it gets stuck in traffic for an hour, throw it away rather than handing over a cold, expired code!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why OTP (One-Time Password) needs P0 isolation & short TTL</small>Users stare at the login screen waiting for a 6-digit <b>OTP (One-Time Password)</b>. Route it through a dedicated <b>P0 Critical</b> <b>SMS (Short Message Service)</b> queue (bypassing promo quiet hours), enable automatic failover between Twilio and a backup carrier, set a strict 5-minute <code>expires_at</code> <b>TTL (Time To Live)</b> so stale codes are never retried late, and apply a per-phone anti-abuse limit (e.g., 5 codes/10 min) to block SMS-pumping bots.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Never put login codes in the same queue as marketing promos or retry them for hours — late OTPs confuse users and waste carrier spend.</div>"
+          },
+          {
+            "label": "Flash Sale Promo",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Best fit: P2 Batch Queue + Quiet Hours + Caps</span><div class=\"rp-flow\"><code>1M users → Chunked P2 Push/Email + Rate Pacing</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Respects opt-outs · Zero P0 impact</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Staggering a <b>school fire drill one hallway at a time</b> instead of pushing all 1,000 students through one stairwell in the same second!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Flash Sales need P2 isolation, pacing & opt-out checks</small>Blasting 1 million users at once can trigger a <b>10,000+ QPS (Queries Per Second)</b> spike and even crash your own checkout servers when everyone taps the push notification together! Stream the audience in chunks into <b>P2 Promotional</b> queues, enforce user opt-outs, local timezone <b>DND (Do Not Disturb)</b> windows, and daily promo caps in Redis, and pace outbound worker calls to stay within vendor rate limits.</div><div class=\"rp-card\" data-kind=\"good\"><small>Pro tip: smooth downstream traffic</small>Staggering a 1M-user push blast over 5–10 minutes protects both your <b>APNs (Apple Push Notification service)</b>/<b>FCM (Firebase Cloud Messaging)</b> connections and your store's checkout servers.</div>"
+          },
+          {
+            "label": "Order & Shipping",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: P1 Transactional + Dedup + Receipts</span><div class=\"rp-flow\"><code>Order event_id → Push + Email Receipt</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Deduped · Audited in Log DB</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Getting a <b>printed receipt in the bag plus a quick text when the package lands on your porch</b> — reliable, never duplicated, and easy for support to look up!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Order updates pair Push + Email with strict deduplication</small>Order confirmations and delivery updates belong in <b>P1 Transactional</b> queues. Fan out to Mobile Push (for instant awareness) and Email (for a permanent receipt). Use the order's <code>order_id + status</code> as the idempotency key so retried order events never send “Your order shipped!” three times, and log provider webhooks in the Notification Log <b>DB (Database)</b> for customer support.</div><div class=\"rp-card\" data-kind=\"good\"><small>When to switch channels</small>If Push fails because the user uninstalled the app (invalid token from <b>APNs (Apple Push Notification service)</b>/<b>FCM (Firebase Cloud Messaging)</b>), prune the token and rely on the Email receipt.</div>"
+          },
+          {
+            "label": "Urgent Fraud Alert",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Best fit: P0 Multi-Channel Fallback Cascade</span><div class=\"rp-flow\"><code>P0 Push first → No ack / Failed? Cascade to SMS + Email</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Overrides DND · Highest SLA</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>smoke detector that sounds the alarm AND calls your phone</b>: when real money or safety is on the line, you override “Do Not Disturb” and try backup channels until the person is reached!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Fraud Alerts use P0 Multi-Channel Fallback</small>If a $2,000 card charge happens at 3:00 AM, a user must be alerted immediately regardless of <b>DND (Do Not Disturb)</b> quiet hours. Send through <b>P0 Critical</b> Push and <b>SMS (Short Message Service)</b> simultaneously (or cascade from Push → SMS → Email if Push fails or goes unacknowledged), backed by dual SMS vendors so no single carrier outage delays fraud protection.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Never let a user's marketing “unsubscribe” toggle accidentally silence legal or security fraud alerts — keep transactional/security preferences separate from promotional opt-outs.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see how priority queues, TTLs, opt-outs, and fallback cascades adapt to the workload."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "30-second pitch & the 4 senior follow-up questions interviewers always ask",
+      "scene": {
+        "kind": "notif-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second pitch · End-to-End</span><div class=\"rp-flow\"><code>API + Redis Prefs/Dedup → Channel Queues</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Workers → Providers + Log DB + DLQ</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Explaining an airport's luggage system in three crisp sentences: <b>fast check-in counter</b>, <b>separate conveyor belts per airline</b>, and <b>tracked delivery with backup routes</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Your 30-second whiteboard story</small><i>“Upstream services post events to a stateless Notification <b>API (Application Programming Interface)</b> that checks user opt-outs, frequency caps, and idempotency keys in <b>Redis</b>, logs the event, and fans out to isolated <b>Push</b>, <b>SMS (Short Message Service)</b>, and <b>Email</b> queues split by priority (P0 Critical vs P2 Promo), replying <code>202 Accepted</code> in under 50 ms. Independent worker pools render localized templates, pace calls to <b>APNs (Apple Push Notification service)</b>, <b>FCM (Firebase Cloud Messaging)</b>, Twilio, and SendGrid, retry transient errors with backoff into a <b>DLQ (Dead Letter Queue)</b>, fail over to backup vendors on outages, and record final delivery webhooks in our Log <b>DB (Database)</b>.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>What makes this pitch stand out</small>You immediately show you understand the core challenge: <b>average QPS is small, but burst spikes, slow third-party vendors, priority isolation, and anti-spam guardrails drive the entire design.</b></div>"
+          },
+          {
+            "label": "Q1 · No Duplicates",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 1 · Deduplication & Delivery</span><div class=\"rp-flow\"><code>At-least-once queue + event_id SETNX</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Near-zero duplicate user alerts</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stamping a <b>unique serial number on every concert ticket</b> so scanning the same barcode twice at the gate simply flashes “Already Used”!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Because external vendor networks can drop a response after delivering a message, true exactly-once delivery across third-party APIs is impossible. Instead, we guarantee <b>at-least-once delivery</b> and prevent duplicates by requiring every caller to pass a unique <code>event_id</code>. Our API runs an atomic Redis <code>SETNX</code> with a 24-hour <b>TTL (Time To Live)</b> (backed by a unique constraint in the Log <b>DB (Database)</b>) to drop retried events before queuing, and workers check send state before calling vendors again.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Claiming “Kafka gives us exactly-once notifications” — Kafka cannot roll back an <b>SMS (Short Message Service)</b> that Twilio already sent to a user's phone!</div>"
+          },
+          {
+            "label": "Q2 · Provider Down",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up 2 · Outage Resilience</span><div class=\"rp-flow\"><code>Backoff Retries + Circuit Breaker</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Auto-failover to Backup Vendor + DLQ</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A shipping manager who automatically <b>reroutes parcels from FedEx to UPS</b> the moment FedEx's hub closes for a snowstorm!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“First, queues buffer traffic so an external vendor outage never slows down our ingestion API. Second, workers retry transient 429/5xx errors with <b>exponential backoff and jitter</b> and park permanent failures in a <b>DLQ (Dead Letter Queue)</b>. Third, for <b>SMS (Short Message Service)</b> and Email, we integrate at least two vendors behind a circuit breaker that monitors error rates and delivery webhooks — if Twilio's failure rate crosses 5%, traffic automatically fails over to Vonage. For Push (where <b>APNs (Apple Push Notification service)</b>/<b>FCM (Firebase Cloud Messaging)</b> cannot be swapped), critical alerts fall back to SMS.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Retrying immediately in a tight loop — that amplifies load on a struggling vendor and triggers account-wide <b>HTTP (Hypertext Transfer Protocol)</b> <code>429</code> bans.</div>"
+          },
+          {
+            "label": "Q3 · OTP First",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up 3 · Priority & Isolation</span><div class=\"rp-flow\"><code>Separate P0 Critical & P2 Promo Queues</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">OTP clears in < 5 s even during 1M blast</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An emergency room <b>triage lane</b>: a patient with chest pain walks straight past the waiting room of routine checkups!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“I never mix promotional campaigns and critical login codes in the same queue. Each channel has separate priority queues — <b>P0 Critical</b> for <b>OTP (One-Time Password)</b> and fraud alerts, <b>P1 Transactional</b> for receipts, and <b>P2 Promotional</b> for marketing — with dedicated P0 worker capacity. I also attach a short <code>expires_at</code> <b>TTL (Time To Live)</b> to OTP messages so workers drop expired codes instead of clogging retries.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Using a single <b>FIFO (First-In, First-Out)</b> queue for all notifications — one 1M-user flash sale will starve every login <b>OTP (One-Time Password)</b> for 10+ minutes.</div>"
+          },
+          {
+            "label": "Q4 · Stop Spam",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 4 · Opt-Outs & Rate Caps</span><div class=\"rp-flow\"><code>Redis Opt-Out + Local DND + Frequency Caps</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Protect user trust & cut wasted spend</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A polite store clerk who checks your <b>communication preferences and the clock on the wall</b> before calling you — and stops after three calls so you never block their number!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“We enforce three guardrails right at ingestion in <b>Redis</b> before any promotional alert enters a queue: first, channel-level <b>opt-out preferences</b> (separate from mandatory security alerts); second, <b>DND (Do Not Disturb)</b> quiet hours evaluated in the user's local timezone; and third, sliding-window <b>frequency caps</b> (for example, max 3 promos per user per day) so a buggy marketing job can never spam users. On the outbound side, workers also apply provider token buckets to stay within vendor <b>QPS (Queries Per Second)</b> limits.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Checking preferences only inside the worker after queuing — during a 1M-user blast, you waste massive queue throughput on users who already opted out.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second Notification System pitch and all 4 senior follow-up questions on duplicates, priority isolation, vendor outages, and anti-spam caps."
+      ],
+      "learned": 5
+    }
+  ]
+}

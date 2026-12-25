@@ -1,0 +1,481 @@
+{
+  "slug": "service-discovery-health",
+  "title": "Service Discovery",
+  "subtitle": "How callers find live pods when IPs change every minute — registries, heartbeats, and health checks.",
+  "level": "Intermediate",
+  "minutes": 10,
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "Checkout",
+      "shape": "hex",
+      "color": "client",
+      "icon": "server",
+      "u": 0,
+      "v": 5,
+      "size": 1
+    },
+    {
+      "id": "reg",
+      "label": "Registry",
+      "sub": "name → live IPs",
+      "shape": "cyl",
+      "color": "lb",
+      "u": 7,
+      "v": 5,
+      "size": 1
+    },
+    {
+      "id": "a",
+      "label": "Pod A",
+      "sub": "10.0.0.4",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 16,
+      "v": 0,
+      "size": 0.9
+    },
+    {
+      "id": "b",
+      "label": "Pod B",
+      "sub": "10.0.0.9",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 16,
+      "v": 10,
+      "size": 0.9
+    }
+  ],
+  "links": [
+    {
+      "a": "caller",
+      "b": "reg"
+    },
+    {
+      "a": "caller",
+      "b": "a",
+      "branch": true
+    },
+    {
+      "a": "caller",
+      "b": "b",
+      "branch": true
+    },
+    {
+      "a": "reg",
+      "b": "a",
+      "via": [
+        [
+          7,
+          0
+        ]
+      ]
+    },
+    {
+      "a": "reg",
+      "b": "b",
+      "via": [
+        [
+          16,
+          5
+        ]
+      ]
+    }
+  ],
+  "metricsSpec": [
+    {
+      "id": "call",
+      "label": "Call to B",
+      "icon": "activity"
+    },
+    {
+      "id": "stale",
+      "label": "Stale window",
+      "icon": "gauge"
+    },
+    {
+      "id": "risk",
+      "label": "Watch for",
+      "icon": "alert"
+    }
+  ],
+  "learn": [
+    "Explain why callers look up a service NAME instead of hardcoded IP addresses",
+    "Compare Client-side, Server-side (Kubernetes), and DNS-based discovery",
+    "Trace register → heartbeat → crash → stale window → TTL expiry → deregister",
+    "Tell liveness (/livez) from readiness (/readyz) — and keep the DB out of liveness",
+    "Survive a registry outage with a cached last-known list and retries"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Three styles",
+      "tag": "PROBLEM",
+      "title": "Three ways callers find live instances",
+      "scene": {
+        "kind": "discovery-styles",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Discovery styles",
+        "moments": [
+          {
+            "label": "Client-side Discovery",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">No extra proxy hop</span><div class=\"rp-flow\"><code>Caller</code><span aria-hidden=\"true\">→</span><code>Asks Registry → dials Pod B directly</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Calling <b>directory assistance</b> to get a plumber's current cell number, then dialing the plumber yourself.</div><div class=\"rp-card\" data-kind=\"what\"><small>What it is</small>The calling service asks a registry (like <b>Consul</b> or <b>Eureka</b>) for live IPs, picks one itself (taking turns — called <i>load balancing</i>), and connects straight to that pod.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off</small>Every programming language your teams use (Python, Java, Go) needs a helper library (SDK) to look up and cache those IPs.</div>"
+          },
+          {
+            "label": "Server-side Discovery",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Most popular today</span><div class=\"rp-flow\"><code>Caller</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">K8s Service / LB → ready pod</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dialing a <b>hotel front desk</b>. You remember one easy number; the receptionist connects you to whichever staff member is on duty.</div><div class=\"rp-card\" data-kind=\"what\"><small>What it is</small>Callers send traffic to one stable address (like <code>payments:8080</code>). A load balancer or <b>Kubernetes Service</b> looks up ready pods and forwards the call.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Callers stay completely simple—no extra helper code (SDK) needed in Python, Java, Go, or anything else!</div>"
+          },
+          {
+            "label": "DNS-based Discovery",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Universal · Slowest updates</span><div class=\"rp-flow\"><code>payments.internal</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Cached IPs until TTL ends</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Saving a friend's number in your <b>phone contacts</b>. Works everywhere—until they change numbers and you keep calling the old one!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it is</small>A DNS server returns IP addresses with a <b>TTL</b> (cache timer, e.g. 30 s). Works with literally every client without extra code.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Computers and Java apps aggressively remember (cache) old DNS answers—so dead IPs keep getting dialed until the TTL timer expires.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Pick a discovery style to see who performs the lookup."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Why discovery",
+      "tag": "TECHNIQUE",
+      "title": "Why discovery: end-to-end flow & real registry data",
+      "scene": {
+        "kind": "discovery-journey",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "End-to-end journey",
+        "moments": [
+          {
+            "label": "Step 1: Fixed IPs in Config (Fragile)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Works only if IPs never change</span><div class=\"rp-flow\"><code>Checkout config.json</code><span aria-hidden=\"true\">→</span><code>10.0.0.4, 10.0.0.5</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing your friend's phone number on a <b>sticky note</b>. It works fine today—until they buy a new SIM card and never tell you!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens here</small>Checkout keeps a hardcoded list of raw server IP addresses inside its own config file (click <b>Checkout svc</b> on the diagram to see the exact JSON).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Fine for 2 static office VMs that stay on all year. Completely breaks down in cloud/Kubernetes where pods restart and get brand-new IPs every day.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Main downside</small>Adding, moving, or replacing even ONE payment server forces someone to manually edit and redeploy Checkout.</div>"
+          },
+          {
+            "label": "Step 2: Pod B Restarts — Old IP Fails!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">50% requests fail!</span><div class=\"rp-flow\"><code>Checkout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Dials dead 10.0.0.5 → ECONNREFUSED</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Calling your friend's <b>old disconnected number</b> while they are standing right down the street with a new phone.</div><div class=\"rp-card\" data-kind=\"bad\"><small>What just broke</small>A deploy or crash replaced Pod B at a brand-new IP (<code>10.0.0.9:8080</code>). Because Checkout's <code>config.json</code> is still stuck on <code>.5</code>, half of all customer payments fail with <b>ECONNREFUSED</b> (<i>“nobody is listening here!”</i>).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it hurts real users</small>Pod A (<code>.4</code>) keeps succeeding while Pod B (<code>.5</code>) drops every request—so shoppers see random checkout errors until a human edits and redeploys Checkout.</div>"
+          },
+          {
+            "label": "Step 3: Pod B Registers in the Registry",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Auto-register + heartbeat</span><div class=\"rp-flow\"><code>Pod B (.9)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">POST /register → Registry</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking into a <b>hotel lobby directory</b> the moment you arrive—now the front desk knows exactly which room (IP) you're in!</div><div class=\"rp-card\" data-kind=\"what\"><small>What gets saved</small>On startup, Pod B sends <code>POST /register</code> to the golden Registry cylinder (click <b>Registry</b> to view its live table): service name <code>payments</code>, IP:port, zone, and a <b>15 s TTL</b> heartbeat clock.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Zero humans touched any config file! Both <code>.4</code> and <code>.9</code> now keep themselves fresh by sending heartbeats every 5 seconds.</div>"
+          },
+          {
+            "label": "Step 4: Checkout Looks Up by Name",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Name, never raw IP!</span><div class=\"rp-flow\"><code>GET /lookup?name=payments</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">[.4, .9] (2 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Searching <b>'Mom'</b> in your phone contacts instead of memorizing 10 random digits.</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>Checkout stops storing raw IPs and simply asks the Registry for the logical name <code>payments</code>. The Registry replies with every healthy IP (<code>.4</code> and <code>.9</code>).</div><div class=\"rp-card\" data-kind=\"good\"><small>Smart caching rule</small>Checkout caches that answer locally for ~10 s so it doesn't hit the Registry on every single customer order—faster AND protects the Registry from traffic spikes!</div>"
+          },
+          {
+            "label": "Step 5: Pick Healthy Pod & Call It",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">200 OK · 0% errors</span><div class=\"rp-flow\"><code>Checkout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">POST 10.0.0.9:8080/charge → 200 OK</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Service Discovery</b> is Google Maps showing you which pizza shops are open right now. <b>Load Balancing</b> is picking one shop to order from!</div><div class=\"rp-card\" data-kind=\"what\"><small>Discovery vs Load Balancing</small>Checkout gets the live list (<code>.4</code>, <code>.9</code>) from discovery, then uses <b>round-robin</b> (taking turns: A, B, A, B) to pick one pod for this request.</div><div class=\"rp-card\" data-kind=\"good\"><small>What the user feels</small>Zero failed orders, zero manual config edits, and instant routing straight to the new Pod B (click <b>Pod B</b> to inspect the <code>200 OK</code> payload).</div>"
+          },
+          {
+            "label": "Step 6: Autoscale 2 → 4 Pods (0 Edits!)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Effortless scaling ✓</span><div class=\"rp-flow\"><code>Pods C & D boot</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Auto-register → Checkout uses all 4</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A restaurant opening <b>2 extra checkout counters</b> during a dinner rush—customers automatically split across all 4 without memorizing counter numbers.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why every cloud uses this</small>During a flash sale, autoscaling adds <code>.12</code> and <code>.14</code>. They register in ~100 ms and immediately receive traffic—<b>zero config edits, zero Checkout redeploys!</b></div><div class=\"rp-card\" data-kind=\"why\"><small>Interview takeaway</small>Whether you run 2 pods or 400 pods, callers only ever know ONE stable name: <code>payments</code>.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Full Journey: Start-to-End Service Discovery With Live Data",
+        "subtitle": "Watch how a real request resolves 'payments' to a healthy IP — even as pods restart and autoscale.",
+        "chain": [
+          "Old IP Fails",
+          "Pod Registers (.9)",
+          "GET /lookup",
+          "Call .9 (200 OK)",
+          "Autoscale ×4"
+        ],
+        "items": [
+          {
+            "badge": "Problem",
+            "label": "Pod B restarts with a brand-new IP (.9)",
+            "detail": "Hardcoded configs keep dialing dead .5 → 50% ECONNREFUSED errors!",
+            "tone": "bad"
+          },
+          {
+            "badge": "Register",
+            "label": "New Pod B sends POST /registry/register",
+            "detail": "Stores service name, IP:port, zone, status=UP, and ttl_sec=15.",
+            "tone": "info"
+          },
+          {
+            "badge": "Lookup",
+            "label": "Checkout asks GET /lookup?name=payments",
+            "detail": "Registry replies with [10.0.0.4:8080, 10.0.0.9:8080] plus cache_ttl_sec=10.",
+            "tone": "info"
+          },
+          {
+            "badge": "Connect",
+            "label": "Checkout picks .9 (round-robin) → 200 OK",
+            "detail": "Discovery finds candidates; load balancing chooses one.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Scale",
+            "label": "Flash sale adds Pods C & D (.12, .14)",
+            "detail": "Zero config edits or redeploys on Checkout — ever!",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to trace the full diagram, live Registry JSON, and request/response payloads."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Heartbeat & TTL",
+      "tag": "TECHNIQUE",
+      "title": "How the registry knows a pod died",
+      "scene": {
+        "kind": "discovery-lifecycle",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Registry lifecycle",
+        "moments": [
+          {
+            "label": "Lifecycle 1: Pod Registers on Startup",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">t = 0 s · Live</span><div class=\"rp-flow\"><code>Pod A & B</code><span aria-hidden=\"true\">→</span><code>POST /register → payments</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking in at the front desk when you start your shift—so the manager knows you're open for work!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>When a pod boots up, it registers its IP address under the service name <code>payments</code> (either by itself or automatically through Kubernetes). It also gets a <b>15 s TTL timer</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why it helps</small>No human ever types IP addresses into a spreadsheet or config file—new servers simply announce themselves!</div>"
+          },
+          {
+            "label": "Lifecycle 2: Sends Heartbeats Every 5 s",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Every 5 s · TTL 15 s</span><div class=\"rp-flow\"><code>Pod</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">I'm alive! → resets 15 s clock</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tapping your friend's shoulder every 5 seconds saying <i>“Still here!”</i> If you stop tapping for 15 seconds, they assume you went home.</div><div class=\"rp-card\" data-kind=\"what\"><small>What is TTL?</small><b>TTL (Time To Live)</b> is a countdown clock (here: 15 s = 3 missed heartbeats). Every beat refreshes it back to 15 s so healthy pods stay listed.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why 3× the interval?</small>Waiting for 3 missed beats prevents accidentally removing a healthy pod just because of one tiny 1-second network hiccup!</div>"
+          },
+          {
+            "label": "Lifecycle 3: Pod B Crashes Silently",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stale window begins!</span><div class=\"rp-flow\"><code>Pod B dead</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Still listed in Registry!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Unplugging a friend's Wi-Fi router—they disappear without getting a chance to text you <i>“bye!”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Why can't it say goodbye?</small>If a server loses power, runs out of memory, or crashes hard, the dead program <b>cannot send a delete message</b>. The Registry simply hasn't noticed yet!</div><div class=\"rp-card\" data-kind=\"what\"><small>What callers feel right now</small>Checkout still sees <code>[A, B]</code> when it asks for <code>payments</code>—so some requests hit dead Pod B and fail until the timer expires.</div>"
+          },
+          {
+            "label": "Lifecycle 4: Stale Window (Dead Pod Listed)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">2 of 3 beats missed</span><div class=\"rp-flow\"><code>GET payments</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Returns dead Pod B!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A shop that closed 5 minutes ago, but nobody flipped the door sign from <b>OPEN</b> to <b>CLOSED</b> yet!</div><div class=\"rp-card\" data-kind=\"what\"><small>What is a stale window?</small>The gap between the moment Pod B <i>actually</i> died (<code>t = 6 s</code>) and the moment the Registry finally removes it (<code>t = 15 s</code>).</div><div class=\"rp-card\" data-kind=\"why\"><small>Key interview insight</small>A service registry is <b>never 100% real-time accurate</b>. Callers MUST combine discovery with <b>short timeouts + retry on another healthy pod</b>!</div>"
+          },
+          {
+            "label": "Lifecycle 5: TTL Expires → Dead Pod Removed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">t = 15 s · Removed</span><div class=\"rp-flow\"><code>3 missed beats</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pod B removed from list</code></div><div class=\"rp-card\" data-kind=\"good\"><small>Back to 100% healthy</small>After 15 seconds of silence (3 missed beats), the Registry automatically deletes dead Pod B. Every new lookup returns only healthy <b>Pod A</b>.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Classic trade-off</small>A super-short TTL (e.g. 2 s) catches crashes faster, but risks falsely kicking out live pods during tiny 1-second memory cleanups or Wi-Fi blips!</div>"
+          },
+          {
+            "label": "Lifecycle 6: Graceful Stop (0 s Stale Window)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">0 s stale window!</span><div class=\"rp-flow\"><code>Deregister first</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Drain active calls → stop</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A cashier flipping their lane sign to <b>CLOSED</b> first, finishing the shoppers already in line, and only then turning off the light!</div><div class=\"rp-card\" data-kind=\"good\"><small>Zero dropped requests</small>During planned deploys, the pod calls <code>DELETE /deregister</code> FIRST so new traffic stops immediately, finishes current requests, and exits cleanly.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Heartbeat & TTL Lifecycle (Why Stale Windows Exist)",
+        "subtitle": "Watch the 15-second gap between a silent crash and automatic eviction.",
+        "chain": [
+          "Register",
+          "Heartbeat 5s",
+          "Pod Crashes",
+          "Stale Window",
+          "TTL Evict (15s)"
+        ],
+        "items": [
+          {
+            "badge": "Live",
+            "label": "Pods register & beat every 5 s",
+            "detail": "Each beat resets the 15 s TTL timer.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Crash",
+            "label": "Dead pod stops sending beats",
+            "detail": "Because a dead process can't deregister itself, it remains listed temporarily.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Evict",
+            "label": "3 missed beats → removed at 15 s",
+            "detail": "Shorter TTLs catch crashes faster, but risk falsely dropping slow-but-alive pods!",
+            "tone": "warn"
+          },
+          {
+            "badge": "Deploy",
+            "label": "Planned stops deregister first",
+            "detail": "Graceful shutdown produces zero stale window.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to watch the heartbeat timer catch a silent crash."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Probes",
+      "tag": "TECHNIQUE",
+      "title": "Liveness (/livez) vs Readiness (/readyz)",
+      "scene": {
+        "kind": "discovery-probes",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Health check rules",
+        "moments": [
+          {
+            "label": "Stuck Deadlock → Restart",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Liveness fails = RESTART</span><div class=\"rp-flow\"><code>/livez 500</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Orchestrator restarts pod</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Liveness</b> checks if you're unconscious (call an ambulance / restart). <b>Readiness</b> checks if you're busy cooking (don't seat new guests yet).</div><div class=\"rp-card\" data-kind=\"what\"><small>When to fail /livez</small>Only when the app itself is unrecoverably stuck—like a <b>deadlock</b> (two tasks frozen waiting on each other forever) where waiting will never fix it.</div>"
+          },
+          {
+            "label": "Warming Cache → Hold Traffic",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Readiness fails = NO TRAFFIC</span><div class=\"rp-flow\"><code>/readyz 503</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Keep pod alive, skip routing</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A chef unlocking the kitchen at 5 PM to chop veggies. They're healthy and working—just <b>don't seat guests at their table yet!</b></div><div class=\"rp-card\" data-kind=\"good\"><small>Never restart a warming pod!</small>If you tied cache warm-up to <code>/livez</code>, Kubernetes would kill the pod right before it finishes loading RAM—creating an endless crash loop!</div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus use case</small>Readiness also lets a pod politely step out of rotation during graceful shutdown or config reloads.</div>"
+          },
+          {
+            "label": "DB Blip → Keep DB Out!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Classic trap!</span><div class=\"rp-flow\"><code>DB blip + deep /livez</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">ALL pods restart together!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Firing <b>all 40 cashiers</b> just because the store's card machine lost Wi-Fi for 8 seconds—it makes the line 10× worse!</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why deep checks cause outages</small>If every pod's <code>/livez</code> queries Postgres, a tiny DB hiccup crash-restarts your ENTIRE fleet at once—turning an 8 s blip into a 20-minute outage!</div><div class=\"rp-card\" data-kind=\"good\"><small>Best practice</small>Keep <code>/livez</code> fast &amp; local (just <i>“can my app reply to a ping?”</i>), and add <b>jitter</b> (small random delays) so all 40 pods don't ping at the exact same second.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Liveness (/livez) vs Readiness (/readyz) Decision Guide",
+        "subtitle": "One simple question decides everything: should Kubernetes restart this pod, or just stop sending it traffic?",
+        "chain": [
+          "Kubelet Probes",
+          "Deadlock → Restart",
+          "Warming → Hold Traffic",
+          "DB Blip → Keep Local"
+        ],
+        "items": [
+          {
+            "badge": "Deadlock",
+            "label": "/livez fails (500) → KILL & RESTART Pod B",
+            "detail": "Threads are frozen forever; only a fresh container recovers it.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Warm-up",
+            "label": "/livez 200, /readyz 503 → HOLD traffic",
+            "detail": "Pod is healthy, just loading RAM cache. Never restart a warming pod!",
+            "tone": "warn"
+          },
+          {
+            "badge": "DB Blip",
+            "label": "Never run SELECT 1 inside /livez",
+            "detail": "An 8 s Postgres failover would restart ALL 40 healthy pods at once!",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Click each scenario to see the live diagram of what Kubelet checks and how traffic reacts."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "How should these services find each other?",
+      "scene": {
+        "kind": "discovery-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick the right setup",
+        "moments": [
+          {
+            "label": "Case 1: 3 Static Internal Servers",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Keep it simple!</span><div class=\"rp-flow\"><code>Caller</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Plain DNS name → 3 steady VMs</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Saving the phone numbers of <b>3 office desks</b> that never move. You don't need a full call-center directory!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why DNS wins here</small>Zero extra servers to run or monitor when IPs barely ever change.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to upgrade later</small>Once you start deploying daily or autoscaling servers up and down, switch to platform discovery.</div>"
+          },
+          {
+            "label": "Case 2: Kubernetes With Autoscaling",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Most common in cloud</span><div class=\"rp-flow\"><code>Checkout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">payments:8080 (K8s Service) → Ready pods</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Calling a <b>hotel front desk</b>. You dial one easy number and they connect you to whichever staff member is free!</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Kubernetes tracks every booting/dying pod automatically — zero discovery code inside your app.</div><div class=\"rp-card\" data-kind=\"why\"><small>Beginner tip</small>This is the default choice for almost every modern microservice interview unless there's a multi-cloud reason not to.</div>"
+          },
+          {
+            "label": "Case 3: Multi-Region, 20 Teams",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Zero extra proxy hop</span><div class=\"rp-flow\"><code>Caller SDK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Ask Consul → dial nearest pod directly</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a live map on your own dashboard so you drive straight to the closest open store—no middle receptionist hop!</div><div class=\"rp-card\" data-kind=\"what\"><small>When to use this</small>When services run across multiple clouds/regions and you need ultra-low latency with zero extra proxy hop.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Every programming language your teams use needs a discovery helper library (SDK) to talk to Consul or Eureka.</div>"
+          },
+          {
+            "label": "Case 4: Registry Goes Down!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stay online!</span><div class=\"rp-flow\"><code>Registry down</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Use 40 s cached list + retry</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Even if Google Contacts is down for 2 minutes, you can still dial friends from your <b>Recent Calls</b> list!</div><div class=\"rp-card\" data-kind=\"good\"><small>Life-saving rule</small>Never turn a brief Registry blip into a total app outage. Keep serving from cached healthy IPs until the Registry returns.</div><div class=\"rp-card\" data-kind=\"bad\"><small>When to stop trusting cache</small>If the Registry stays dead for hours and many pods moved, stop retrying stale IPs and fail fast cleanly.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world setup to see the winning architecture diagram and why it fits."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview answer",
+      "tag": "RECAP",
+      "title": "How to explain Service Discovery simply",
+      "scene": {
+        "kind": "discovery-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Fresher cheat sheet",
+        "moments": [
+          {
+            "label": "Full Flow: How to Explain It Start to End",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Start simple · 30 seconds</span><div class=\"rp-flow\"><code>Checkout</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">payments name → Registry → Ready Pods</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your phone's <b>Contacts list</b>. Friends change SIM cards (new IP addresses), so you call the name <i>‘Payments’</i>—never a hardcoded 10-digit number!</div><div class=\"rp-card\" data-kind=\"what\"><small>3-step order to speak</small><b>1)</b> In the cloud, pods restart with new IPs.<br/><b>2)</b> Each pod signs into a Registry and taps a heartbeat every 5 s.<br/><b>3)</b> Callers look up the name, skip unready pods, and cache the list as backup.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>You explained <i>why</i> it exists before throwing out tools like Consul, etcd, or Kubernetes!</div>"
+          },
+          {
+            "label": "Q1: Does Registry Know Right Away When a Pod Crashes?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stale window · 15 s TTL</span><div class=\"rp-flow\"><code>Pod B crashes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Wait 15 s → Retry Pod A ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your friend's phone battery dies during a call. You don't know immediately—you wait a few seconds before realizing they disappeared!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“No, not right away! A crashed pod can't say goodbye, so it stays in the phonebook until its 15-second TTL clock runs out. During that small gap, Checkout uses a short timeout and retries healthy Pod A.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Never say “the Registry removes it instantly.” A silent crash ALWAYS creates a brief stale window!</div>"
+          },
+          {
+            "label": "Q2: Explain /livez vs /readyz Simply",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Restart vs Pause Traffic</span><div class=\"rp-flow\"><code>/livez fail</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">RESTART · /readyz fail → HOLD</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A restaurant chef! <b>Liveness (/livez)</b> asks <i>‘Did the chef faint?’</i> (call help / restart). <b>Readiness (/readyz)</b> asks <i>‘Is the kitchen warmed up?’</i> (don't seat guests yet, keep them working!).</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Failing <b>/livez</b> restarts a frozen container (like a deadlock — two tasks stuck waiting on each other). Failing <b>/readyz</b> keeps the pod alive and just pauses user traffic while it loads its cache or finishes active orders before deploy.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Tying cache warm-up to <code>/livez</code> traps your pod in an endless crash-restart loop!</div>"
+          },
+          {
+            "label": "Q3: Should /livez Check Postgres?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Big interview trap!</span><div class=\"rp-flow\"><code>DB blip + deep /livez</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">ALL 40 pods crash!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Imagine firing <b>all 40 cashiers</b> just because the store's card machine lost Wi-Fi for 8 seconds! Nobody is broken—firing everyone makes the line way worse.</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Never! If every pod runs <code>SELECT 1</code> on Postgres inside <code>/livez</code>, one tiny 8-second DB blip fails ALL 40 pods together and restarts your entire fleet at once. Keep <code>/livez</code> fast and local!”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Extra credit phrase</small>Mention adding <b>jitter</b> (small random delay between checks) so 40 pods don't ping at the exact same millisecond.</div>"
+          },
+          {
+            "label": "Q4: What If the Service Registry Goes Down?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Backup plan · Zero outage</span><div class=\"rp-flow\"><code>Registry DOWN</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">40 s local cache → Pod A & B ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Even if Google Contacts stops syncing for 2 minutes, you can still call people from your <b>Recent Calls</b> list! The friends (pods) are still alive.</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Two safety nets: first, run multiple backup copies of the Registry (they stay in sync so one crash never loses the phonebook). Second, Checkout keeps calling its 40-second saved list of healthy pods until the Registry comes back.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Never fail every customer request just because the phonebook blinked for 2 minutes!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Use the 3-step story, copy the 30-second pitch, and practice the 4 everyday follow-up questions."
+      ],
+      "learned": 5
+    }
+  ]
+}

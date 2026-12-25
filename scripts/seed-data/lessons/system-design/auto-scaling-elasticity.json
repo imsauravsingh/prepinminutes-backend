@@ -1,0 +1,371 @@
+{
+  "slug": "auto-scaling-elasticity",
+  "title": "Auto Scaling & Elasticity",
+  "subtitle": "Grow and shrink capacity automatically with load — while handling 210 s lag, flapping, and database limits.",
+  "level": "Intermediate",
+  "minutes": 12,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Explain elasticity vs scalability: elastic systems grow and shrink automatically (128 vs 480 instance-hours, 73% less)",
+    "Compute desired = ceil(current × metric / target) with a 0.1 tolerance and pick the right metric per tier",
+    "Absorb 210 s scale-up lag with 50% headroom and stop flapping with a 5 min scale-in window",
+    "Cap max pods by database connections (max 14, pool 7, or a connection pooler) and drain gracefully on scale-in",
+    "Choose scheduled + reactive, worker backlog, headroom, or Database (DB)-capped scaling by how predictable the load is"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "3 Pillars",
+      "tag": "PROBLEM",
+      "title": "Why fixed fleets waste money or crash — and the 3 pillars of auto scaling",
+      "scene": {
+        "kind": "scale-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Auto scaling pillars",
+        "moments": [
+          {
+            "label": "1 · Elastic vs Fixed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Grow and shrink automatically</span><div class=\"rp-flow\"><code>Fixed 20 all day (480 h)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Elastic 4→20→4 (128 h · 73% less)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A grocery store opening 16 extra checkout lanes for the evening rush and closing them at night</b> — you would never pay 20 cashiers to stand around at 3 AM!</div><div class=\"rp-card\" data-kind=\"what\"><small>Elasticity vs scalability</small><b>Scalable</b> only means a system <i>can</i> grow when you add machines. <b>Elasticity</b> (automatic two-way scaling) means capacity grows <b>and shrinks on its own</b> to follow traffic. Running 4 <b>pods</b> (containers running copies of your app) normally and 20 during a 2-hour flash sale uses <code>128 instance-hours</code> instead of <code>480 instance-hours</code> — <b>73% less</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Turns 16 idle servers sitting around for 22 hours a day directly into saved cloud bill.</div>"
+          },
+          {
+            "label": "2 · Formula & Lag",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">The loop is never instant</span><div class=\"rp-flow\"><code>ceil(current × metric / target)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">210 s lag → Keep 50% headroom</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Turning up a room heater when you already feel freezing</b> — the thermostat notices late, the furnace takes 3.5 minutes to warm up, and you shiver the whole time unless you keep a little warmth in reserve!</div><div class=\"rp-card\" data-kind=\"what\"><small>Formula, lag, and stability</small>An autoscaler runs a simple loop: <code>desired = ceil(current × metric / target)</code> — where <code>ceil(...)</code> means <b>round up</b> to a whole pod — skipping changes inside a <b>0.1 tolerance</b> (skip changes under ±10%). Because new pods take <b>210 s</b> to report, decide, boot, and warm up, you keep <b>headroom</b> (deliberate spare capacity) and use <b>hysteresis</b> (a memory window so small dips do not bounce pod counts up and down).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Without headroom, a sudden 2× spike drops <code>16,800</code> requests before the new pods even finish booting!</div>"
+          },
+          {
+            "label": "3 · Limits & Safety",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Protect what sits behind it</span><div class=\"rp-flow\"><code>20 pods × 10 = 200 > 150 Database cap</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cap max 14 or add pooler + drain</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Widening a highway from 4 lanes to 20 lanes right before a tiny tollbooth</b> — adding more lanes just jams the tollbooth faster unless you cap traffic or add an express lane!</div><div class=\"rp-card\" data-kind=\"what\"><small>Downstream caps & safe scale-in</small>Adding web pods only works if your Database (DB) can take the extra connections. If 20 pods × <b>pool 10</b> (10 open Database connections per pod) ask for <code>200</code> connections against a <code>150</code> limit, you must cap at minimum 4, maximum 14 (<code>min 4, max 14</code>) or add a <b>connection pooler</b> (a lightweight multiplexer sharing a small pool of real Database connections). When shrinking, always use <b>graceful drain</b> (stop new traffic, finish in-flight calls, then exit).</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Prevents your autoscaler from accidentally <b>DDoS-ing</b> (Distributed Denial of Service — flooding) your own Database or dropping live customer checkouts during scale-in.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to see how elasticity saves money, why the scaling loop needs headroom, and why downstream limits set the real ceiling."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scaling Formula",
+      "tag": "TECHNIQUE",
+      "title": "Scaling Formula: compute desired pods, pick the right metric, and schedule known peaks",
+      "scene": {
+        "kind": "scale-formula",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scaling formula & metrics",
+        "moments": [
+          {
+            "label": "1 · Fixed vs Elastic",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">480 vs 128 instance-hours</span><div class=\"rp-flow\"><code>Fixed: 20 × 24 h = 480</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Elastic: 4×22 + 20×2 = 128 (73% less)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Renting extra delivery vans only for the 2-hour dinner rush</b> instead of leasing 20 vans all day while 16 sit parked in the lot!</div><div class=\"rp-card\" data-kind=\"what\"><small>The bill math</small>A shop needs <b>4 instances</b> for 22 normal hours and <b>20 instances</b> during a 2-hour flash sale. A fixed peak fleet burns <code>20 × 24 = 480 instance-hours</code> a day. An elastic fleet burns <code>4 × 22 + 20 × 2 = 128 instance-hours</code> — <b>73% less</b> for the exact same shoppers.</div><div class=\"rp-card\" data-kind=\"why\"><small>When fixed is still fine</small>If traffic is flat all week or servers are dirt cheap, a fixed fleet is simpler — zero autoscaler lag or tuning to maintain.</div>"
+          },
+          {
+            "label": "2 · Desired Formula",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">ceil(current × metric / target)</span><div class=\"rp-flow\"><code>10 pods @ 90% / 60% target</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">ceil(15.0) = 15 pods · 0.1 tolerance</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Splitting pizzas across 10 boxes</b> — if 10 boxes are 90% full and you want each box around 60% busy, you round up to 15 boxes, but if they are at 63% you do not bother adding more!</div><div class=\"rp-card\" data-kind=\"what\"><small>Worked examples & tolerance</small>The standard loop (used by <b>Kubernetes Horizontal Pod Autoscaler — HPA</b>) computes <code>desired = ceil(current × metric / target)</code> — where <code>ceil</code> means <b>round up</b> to a whole pod:<ul><li><b>Web Central Processing Unit (CPU, processor usage):</b> 10 pods at 90% CPU, target 60% → <code>ceil(10 × 90 / 60) = 15</code> pods.</li><li><b>Inside tolerance:</b> 10 pods at 63% CPU → ratio <code>63 / 60 = 1.05</code>, inside the <b>0.1 tolerance</b> (skip changes under ±10%), so nothing changes!</li><li><b>Requests Per Second (RPS):</b> 10 pods at 120 requests per second, target 100 → <code>ceil(10 × 120 / 100) = 12</code> pods.</li></ul></div><div class=\"rp-card\" data-kind=\"good\"><small>Why the 0.1 tolerance matters</small>Stops the autoscaler from churning pods over tiny 3%–5% metric wiggles.</div>"
+          },
+          {
+            "label": "3 · Pick Right Metric",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Match signal to tier</span><div class=\"rp-flow\"><code>Web → CPU / RPS · Workers → Backlog</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">ceil(4 × 300 / 100) = 12 workers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Judging a bakery by the line out the door, not how warm the oven is</b> — for background order workers, the queue length tells the truth even when Central Processing Unit (CPU, processor usage) looks sleepy!</div><div class=\"rp-card\" data-kind=\"what\"><small>Good metrics vs trap metrics</small>Pick a signal that rises <i>before</i> users hurt and falls when load drops:<ul><li><b>Web tier:</b> Central Processing Unit (CPU, processor usage) or Requests Per Second (RPS) per pod (<code>12</code> pods at 120/100 req/s).</li><li><b>Order workers:</b> <b>backlog per worker</b> (often wired via <b>Kubernetes Event-driven Autoscaling — KEDA</b>) — 4 workers with 300 queued jobs each, target 100 → <code>ceil(4 × 300 / 100) = 12</code> workers.</li></ul></div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid Random Access Memory (RAM) & latency</small><b>Random Access Memory (RAM / memory)</b> — especially in Java/Go — is often held and never returned, so the tier never scales back in. <b>Latency</b> only spikes <i>after</i> pods are already saturated — by then it is too late!</div>"
+          },
+          {
+            "label": "4 · Scheduled vs Reactive",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Pre-warm known peaks</span><div class=\"rp-flow\"><code>19:50 raise min 12</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">20:00 sale starts warm + reactive loop</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Staffing up 10 minutes before Black Friday doors open</b> — you already know the crowd is coming at 20:00, so why wait until the lobby is overflowing?</div><div class=\"rp-card\" data-kind=\"what\"><small>Three modes working together</small><b>Scheduled scaling</b> raises the minimum (e.g., <code>min 12</code> at 19:50 for a 20:00 flash sale) so pods are warm before the first shopper arrives. <b>Predictive scaling</b> forecasts repeating daily curves (08:00–18:00). <b>Reactive autoscaling</b> runs on top of both to catch surprises.</div><div class=\"rp-card\" data-kind=\"why\"><small>The accepted cost</small>You pay for 10 extra minutes of warm pods before the sale — pennies compared to losing the first 3.5 minutes of peak orders.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Auto Scaling Control Loop Flow",
+        "subtitle": "How the autoscaler measures load, computes desired pods, filters tiny noise, and pairs with scheduled peaks.",
+        "chain": [
+          "Measure load",
+          "Compute desired pods",
+          "Check 0.1 tolerance",
+          "Schedule known peaks"
+        ],
+        "items": [
+          {
+            "badge": "Measure",
+            "label": "Read the right metric per tier",
+            "detail": "Central Processing Unit (CPU, processor usage) or Requests Per Second (RPS) for web pods; queue backlog per worker for async order workers.",
+            "tone": "info"
+          },
+          {
+            "badge": "Compute",
+            "label": "desired = ceil(current × metric / target)",
+            "detail": "10 pods at 90% / 60% → 15 pods; 4 workers at 300 / 100 backlog → 12 workers.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Filter",
+            "label": "Ignore moves inside 0.1 tolerance",
+            "detail": "63% / 60% = 1.05 is within ±10%, so the loop stays calm instead of churning.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Pre-warm",
+            "label": "Schedule known peaks ahead of time",
+            "detail": "Raise minimum (min) at 19:50 for a 20:00 sale, then let reactive scaling handle any extra surge.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to compare fixed vs elastic bills, work the scaling formula, pick the right metric per tier, and pair scheduled with reactive scaling."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Lag & Flapping",
+      "tag": "TECHNIQUE",
+      "title": "Lag & Flapping: why new pods take 210 s, why headroom saves sales, and how to scale in slowly",
+      "scene": {
+        "kind": "scale-lag",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scale-up lag & flapping",
+        "moments": [
+          {
+            "label": "1 · 210 s Scale-Up Lag",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">16,800 requests lost</span><div class=\"rp-flow\"><code>60 + 15 + 90 + 45 = 210 s lag</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">80 req/s (16.7%) unserved × 210 s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Calling in backup chefs only after the dining room is full</b> — reading the ticket, calling them, driving in, and heating the grill takes 3.5 minutes while hungry diners walk out!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where the 210 seconds go</small>Each pod serves 100 Requests Per Second (req/s). At 60% target, 4 pods hold 400 req/s (serving 240 steady). When traffic doubles to <b>480 req/s</b>, <b>80 req/s (16.7%)</b> are unserved for <code>60 s metric delay + 15 s decision + 90 s boot + 45 s warm-up = 210 s</code> — losing <b>16,800 requests</b>!</div><div class=\"rp-card\" data-kind=\"bad\"><small>The 100% Central Processing Unit (CPU) cap trap</small>Central Processing Unit (CPU, processor usage) reads 100% (never 120%), so round 1 computes <code>ceil(4 × 100 / 60) = 7</code> pods (rounding up) — undershooting the 8 needed! Round 2 sees 68.6% and finally bumps <code>7 → 8</code>.</div>"
+          },
+          {
+            "label": "2 · Headroom (50%)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">0 requests lost</span><div class=\"rp-flow\"><code>5 pods @ 50% target (500 cap)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">480 req/s → 96% load · 0 lost!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Keeping one extra spare lane open on a bridge</b> — when rush hour hits suddenly, traffic slows down a bit, but nobody gets turned away while new lanes open!</div><div class=\"rp-card\" data-kind=\"what\"><small>Paying for headroom</small>Lower the Central Processing Unit (CPU, processor usage) target from 60% to <b>50%</b> so you run <b>5 pods</b> (500 Requests Per Second capacity) at 48% steady. When load doubles to 480 req/s, all 480 fit at <b>96%</b> load with <b>0 lost</b>! The loop computes <code>ceil(5 × 96 / 50) = 10</code> pods, and after 210 s all 10 cruise at 48%.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why it is worth it</small>The entire price of headroom is <b>1 extra pod all day</b> (5 instead of 4) — far cheaper than dropping 16,800 flash-sale requests.</div>"
+          },
+          {
+            "label": "3 · Flapping Thrash",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">12 ↔ 9 pods thrashing</span><div class=\"rp-flow\"><code>Load swings 700 / 500 CPU-%</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">12 → 9 → 12 → 9 · 135 s boot each time</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Sending waiters home the instant one table clears, then frantically calling them back 2 minutes later</b> — you spend all night paying taxi fares while tables wait!</div><div class=\"rp-card\" data-kind=\"what\"><small>How flapping hurts users</small>Suppose total load bounces between <b>700</b> and <b>500</b> Central Processing Unit percentage (CPU-% — the <b>total summed processor usage across all pods</b>, e.g., 7 full pods' worth of work vs 5) every 2 minutes at a 60% target. Without stabilization, the loop recommends <code>ceil(700 / 60) = 12</code> pods, then <code>ceil(500 / 60) = 9</code> pods, bouncing <b>12 ↔ 9</b>. Every jump back up forces 9 pods to run hot at 78% for <b>135 s</b> (90 s boot + 45 s warm-up).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Hidden cost</small>Flapping wastes cloud startup minutes, fills logs with churn, and hits users with cold caches on every bounce.</div>"
+          },
+          {
+            "label": "4 · Scale In Slowly",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">5 min stabilization window</span><div class=\"rp-flow\"><code>Scale out fast · Scale in slowly</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Hold 12 pods across swings · min 4, max 14</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Waiting 5 calm minutes after the rain stops before folding your umbrella</b> — you pop it open the second drops fall, and put it away only when the sky is truly clear!</div><div class=\"rp-card\" data-kind=\"what\"><small>Hysteresis, cooldown & bounds</small>Apply <b>hysteresis</b> (resisting rapid back-and-forth changes): add pods immediately, but use a <b>5 min scale-in window</b> that picks the <i>highest</i> recommendation from the last 5 minutes. Across 700/500 swings, pods stay steady at <b>12</b> and drop to <b>9</b> only after load stays at 500 for over 5 min. Pair with a <b>cooldown</b> (pause timer after a scale event), the <b>0.1 tolerance</b>, and hard minimum/maximum bounds <code>min 4, max 14</code>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why minimum (min) & maximum (max) bounds matter</small><b>min 4 (minimum 4)</b> keeps the app alive during quiet hours (and covers <b>Availability Zone (AZ) failover</b> — another datacenter zone taking over); <b>max 14 (maximum 14)</b> caps your cloud bill and protects the Database.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Handling Scale-Up Lag & Stopping Flapping",
+        "subtitle": "How headroom absorbs the 210 s boot gap while asymmetric scale-in stops 12 ↔ 9 pod thrashing.",
+        "chain": [
+          "Keep 50% headroom",
+          "Absorb 210 s lag",
+          "Scale out fast",
+          "5 min window scale-in"
+        ],
+        "items": [
+          {
+            "badge": "Headroom",
+            "label": "Target 50% (5 pods = 500 req/s)",
+            "detail": "1 extra pod all day keeps spare capacity ready for sudden traffic jumps.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Absorb",
+            "label": "Survive 210 s boot & warm-up lag",
+            "detail": "Doubling 240→480 req/s runs at 96% with 0 lost instead of losing 16,800 requests.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Scale out",
+            "label": "Add pods immediately on spikes",
+            "detail": "Scale out fast from 5→10 pods without waiting on long timers.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Scale in",
+            "label": "Hold max recommendation for 5 min",
+            "detail": "Eliminates 12 ↔ 9 flapping on 700/500 swings; only shrink after 5 calm minutes.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see why 210 s scale-up lag drops 16,800 requests, how 50% headroom cuts losses to 0, and how a 5 min scale-in window stops flapping."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Limits & Drain",
+      "tag": "TECHNIQUE",
+      "title": "Limits & Drain: database connection caps, poolers, graceful drain, and pod vs node scaling",
+      "scene": {
+        "kind": "scale-limits",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Limits, poolers & drain",
+        "moments": [
+          {
+            "label": "1 · DB Pool Ceiling",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">200 wanted > 150 Database limit</span><div class=\"rp-flow\"><code>20 pods × pool 10 = 200</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Database allows 150 → Connection errors!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Opening 20 cash registers that all share 1 tiny card-reader cable</b> — the extra registers do not make checkout faster, they just jam the single cable!</div><div class=\"rp-card\" data-kind=\"what\"><small>What does not scale with web pods</small>If your web tier scales to 20 pods and each pod holds a Database (DB) connection pool of 10, they demand <code>20 × 10 = 200</code> connections — crushing a Database capped at <b>150</b>. Even <code>15 × 10 = 150</code> leaves zero slots for workers or admin tools. Downstream rate-limited Application Programming Interfaces (APIs, e.g., Payments at 100 Requests Per Second) and single-node session stores fail the same way.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Raising web maximum (<code>max</code>) from 14 to 40 without checking Database connections — the extra pods just move the crash straight to Postgres!</div>"
+          },
+          {
+            "label": "2 · Pooler Fix",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Three clean fixes</span><div class=\"rp-flow\"><code>max 14 (140) · pool 7 (140)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Or Pooler · DB 300 ÷ pool 10 → max 29</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A smart receptionist forwarding 200 office phones over 25 shared trunk lines</b> — most phones are idle between sentences, so everyone talks without buying 200 lines!</div><div class=\"rp-card\" data-kind=\"what\"><small>Cap, shrink pool, or add a pooler</small>Three proven ways to stay safely under the 150 Database (DB) ceiling:<ul><li><b>Cap maximum at 14 (max 14):</b> <code>14 × 10 = 140</code> connections (leaves 10 for admin/workers).</li><li><b>Shrink per-pod pool to 7:</b> <code>20 × 7 = 140</code> connections so all 20 flash-sale pods fit.</li><li><b>Add a connection pooler</b> (like PgBouncer): shares a small pool of real Database connections across hundreds of app pods. And if the Database limit grows to <b>300</b>, maximum rises to <b>29</b> (<code>290</code> connections).</li></ul></div><div class=\"rp-card\" data-kind=\"good\"><small>Interview bonus</small>Naming exact math (<code>max 14</code>, <code>pool 7</code>, or <code>300 → 29</code>) proves you think end-to-end across tiers.</div>"
+          },
+          {
+            "label": "3 · Graceful Drain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Never kill mid-request</span><div class=\"rp-flow\"><code>Leave Load Balancer → Finish in-flight</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Acknowledge job / Exit · 0 dropped</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Putting a “Lane Closed” sign behind the last shopper in line</b> — you finish ringing up the people already in line before turning off the register!</div><div class=\"rp-card\" data-kind=\"what\"><small>How graceful drain works</small><b>Graceful drain</b> makes scale-in invisible to users: (1) remove the pod from the Load Balancer so it stops getting new HTTP (web) calls — or tell a worker to stop pulling new queue jobs, (2) let all in-flight requests finish and let workers <b>acknowledge (ack — confirm done)</b> finished jobs or allow redelivery, (3) exit cleanly only when empty.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Without draining</small>Killing a pod immediately snaps live web connections (<b>HTTP 502 Bad Gateway errors</b> — dropped backend responses) and abandons half-finished checkout jobs.</div>"
+          },
+          {
+            "label": "4 · Pod vs Node Scale",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">2 layers + cold starts</span><div class=\"rp-flow\"><code>Horizontal Pod Autoscaler asks 20 pods · 14 fit</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">6 Pending → Node autoscaler adds Virtual Machine</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Hiring 6 more chefs when the kitchen only has 14 stove burners</b> — the extra chefs stand in the hallway until you rent a second kitchen!</div><div class=\"rp-card\" data-kind=\"what\"><small>Pod scaling vs node scaling & scale-to-zero</small>A <b>pod autoscaler</b> (Horizontal Pod Autoscaler — HPA) adds app containers; a <b>node autoscaler</b> provisions new cloud Virtual Machines (VMs) when existing machines are full. If 20 pods are requested but only 14 fit, 6 sit <i>Pending</i> (waiting for server room) while a new Virtual Machine (VM) boots — adding minutes of extra lag. <b>Scale-to-zero</b> saves money on idle batch/dev apps, but the first user pays a <b>cold start</b> (waiting for a fresh container to boot and warm up from scratch).</div><div class=\"rp-card\" data-kind=\"why\"><small>Production tip</small>Keep a small minimum (<code>min</code>, like 4 pods) or warm placeholder nodes on customer-facing Application Programming Interfaces (APIs) so real shoppers never hit a cold start.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Safe Scaling Limits & Graceful Scale-In Flow",
+        "subtitle": "How to keep downstream databases safe, drain pods cleanly, and coordinate pod and node autoscalers.",
+        "chain": [
+          "Check DB conn cap",
+          "Add pooler / max cap",
+          "Drain in-flight calls",
+          "Scale nodes if full"
+        ],
+        "items": [
+          {
+            "badge": "Check cap",
+            "label": "Count total Database (DB) connections first",
+            "detail": "20 pods × pool 10 = 200 wanted exceeds a 150 Database connection limit.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Protect DB",
+            "label": "Cap maximum 14, pool 7, or add pooler",
+            "detail": "Keep connections ≤ 140 (or 290 on a 300-limit Database) so Postgres stays healthy.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Drain",
+            "label": "Gracefully drain before killing pods",
+            "detail": "Leave Load Balancer, finish in-flight HTTP calls or acknowledge (ack) worker jobs, then exit.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Nodes",
+            "label": "Scale cluster Virtual Machines (VMs) when pods go Pending",
+            "detail": "Node autoscaler adds machines when pods run out of room; keep minimum (min) > 0 to avoid cold starts.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see why the database caps your web tier, how poolers and caps fix it, how graceful drain protects live requests, and how pod vs node scaling interact."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Choose the right scaling strategy for each real traffic pattern",
+      "scene": {
+        "kind": "scale-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick the right strategy",
+        "moments": [
+          {
+            "label": "1 · Flash sale (20:00)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Scheduled + Reactive</span><div class=\"rp-flow\"><code>19:50 raise min 12</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">20:00 warm start + reactive on top</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Turning on all stadium floodlights 10 minutes before kickoff</b> — you know the exact start time, so you never wait for the crowd to sit in the dark!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>A Friday 20:00 flash sale jumps within a minute — faster than any 210 s reactive loop. Raising minimum (<code>min</code>) to 12 at 19:50 warms pods ahead of time, while reactive autoscaling handles any surge beyond 12.</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>You pay for 10 extra minutes of warm pods and maintain a schedule. If sale times stop being predictable, rely on reactive scaling with 50% headroom.</div>"
+          },
+          {
+            "label": "2 · Order worker backlog",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Reactive on Backlog</span><div class=\"rp-flow\"><code>300 jobs / worker · target 100</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">ceil(4 × 300 / 100) = 12 workers</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Calling in extra package sorters when the conveyor belt piles up</b> — the pile of boxes is the real signal, not how loud the building's AC is running!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Workers pull from a queue and often wait on slow network calls, so Central Processing Unit (CPU, processor usage) looks low even while orders pile up. Scaling on <b>backlog per worker</b> (for example with <b>Kubernetes Event-driven Autoscaling — KEDA</b>) tracks true work directly (<code>4 → 12</code> workers).</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>Jobs wait briefly while new workers boot, and workers must drain and acknowledge (ack) cleanly on scale-in. If a strict <b>Service Level Agreement (SLA — speed/uptime promise)</b> deadline exists, keep a warm minimum of workers.</div>"
+          },
+          {
+            "label": "3 · Random traffic spike",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Reactive + 50% Headroom</span><div class=\"rp-flow\"><code>240 → 480 req/s surprise</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">5 pods (500 cap) → 0 lost · scale to 10</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Keeping a spare tire in your trunk</b> — you cannot schedule a flat tire, so carrying a little extra capacity all day is what saves the trip!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>No schedule can predict a viral post. Running at a <b>50% target</b> (5 pods instead of 4) absorbs a sudden 2× jump at 96% load with <b>0 requests lost</b> while new pods boot over 210 s.</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>You pay for 1 extra idle pod all day and accept higher latency for 3.5 minutes. If spikes start repeating at the same time daily (e.g. 08:00 commute), add predictive or scheduled scaling.</div>"
+          },
+          {
+            "label": "4 · DB-bound API",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Cap Max + Pooler</span><div class=\"rp-flow\"><code>20 × 10 = 200 > 150 DB limit</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">max 14 / pool 7 / pooler (300 → 29)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Putting a turnstile before a small elevator</b> — letting 200 people rush into a 15-person elevator just breaks the elevator for everyone!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Stateless web pods scale easily, but the Database (DB) does not. Capping at maximum 14 (<code>max 14</code>, 140 connections), shrinking to <code>pool 7</code> (20 × 7 = 140 connections), or adding a <b>connection pooler</b> (scaling to <code>max 29</code> if Database allows 300) keeps Postgres alive.</div><div class=\"rp-card\" data-kind=\"what\"><small>Accepted cost & when to switch</small>Caps peak web concurrency until you add read replicas, caching, or a pooler. Pair with <b>backpressure / load shedding</b> (slowing senders or rejecting excess work) when traffic exceeds the cap.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real traffic scenario to see which scaling strategy wins and what cost you consciously accept."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Auto Scaling & Elasticity in an interview",
+      "scene": {
+        "kind": "scale-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>Elastic loop + Headroom + 5 min window</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">DB cap (max 14 / pooler) + Drain</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Running a smart restaurant that opens extra tables automatically for dinner rush, keeps 1 spare table ready for walk-ins, waits 5 calm minutes before closing tables, and never seats more guests than the kitchen can cook for!</b></div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<b>Elasticity</b> means capacity grows and shrinks automatically (saving <b>73%</b>: 128 vs 480 instance-hours). The loop sets <code>desired = ceil(current × metric / target)</code> (rounding up) with a <b>0.1 tolerance</b> — Central Processing Unit (CPU, processor usage) or Requests Per Second (RPS) for web, backlog per worker for queues. Because scale-up takes <b>210 s</b> (60+15+90+45), I keep <b>50% headroom</b> and pre-warm known 20:00 peaks with a schedule. I scale out fast and scale in slowly using a <b>5 min window</b> to stop flapping, cap minimum 4, maximum 14 (<code>min 4, max 14</code>) or add a pooler for the 150 Database (DB) connection limit, and <b>gracefully drain</b> pods before removing them.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Covers the formula, exact lag math, anti-flapping hysteresis, database ceiling, and safe scale-in in one crisp 30-second story.</div>"
+          },
+          {
+            "label": "Q1 · Formula & Metric",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Right signal per tier</span><div class=\"rp-flow\"><code>ceil(current × metric / target)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Web: 15 or 12 · Workers: 12 · 0.1 tolerance</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Measuring checkout lines for cashiers and kitchen tickets for cooks</b> — each team scales on the number that actually predicts its workload!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“The autoscaler computes <code>desired = ceil(current × metric / target)</code> (rounding up): 10 web pods at 90% Central Processing Unit (CPU, processor usage) with a 60% target scale to <b>15 pods</b>, and 10 pods at 120 Requests Per Second (req/s, target 100) scale to <b>12</b>. At 63% CPU (ratio 1.05), it stays put because it is inside the <b>0.1 tolerance</b>. For async workers, I scale on <b>backlog per worker</b> (4 workers × 300 / 100 = <b>12 workers</b>) — never Random Access Memory (RAM, rarely released) or latency (rises only after saturation).”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Checks whether you know the real Horizontal Pod Autoscaler (HPA) math and avoid the classic trap of scaling workers on Central Processing Unit (CPU) or web pods on Random Access Memory (RAM).</div>"
+          },
+          {
+            "label": "Q2 · Why Headroom",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Beat 210 s scale-up lag</span><div class=\"rp-flow\"><code>60+15+90+45 = 210 s lag</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">60% → 16,800 lost vs 50% → 0 lost</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Keeping a few spare seats on a shuttle bus</b> — when a tour group arrives unexpectedly, everyone still gets aboard while the second bus drives over!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Scale-up is never instant: <code>60 s metric delay + 15 s decision + 90 s boot + 45 s warm-up = 210 s</code>. At a 60% target (4 pods = 400 Requests Per Second), doubling load from 240 to 480 req/s drops 80 req/s (16.7%) for 210 s — <b>16,800 lost requests</b>, and capped 100% Central Processing Unit (CPU) even undershoots to 7 pods before a second round reaches 8. Setting a <b>50% target</b> keeps 5 pods (500 req/s) running so the spike hits 96% with <b>0 lost</b> while scaling to 10. For known 20:00 sales, I also pre-warm with a schedule.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Targeting 85%–90% Central Processing Unit (CPU, processor usage) to save money — that leaves zero cushion for a sudden spike during the 210 s boot window!</div>"
+          },
+          {
+            "label": "Q3 · Stop Flapping",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Scale out fast, in slowly</span><div class=\"rp-flow\"><code>700 / 500 swings → 12 ↔ 9 pods</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">5 min scale-in window holds 12</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>A thermostat with a 5-minute patience rule</b> — it turns the AC on right away when it gets hot, and waits until the room stays cool for 5 minutes before shutting off!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“When load oscillates between 700 and 500 Central Processing Unit percentage (CPU-%) every 2 minutes, an unstabilized loop bounces <b>12 ↔ 9 pods</b>, paying a 135 s boot + warm-up penalty on every jump back up. I stop flapping with <b>hysteresis</b>: scale out fast, scale in slowly using a <b>5 min scale-in window</b> (picking the highest recommendation of the last 5 min, so pods hold at 12 until load truly stays low), plus a <b>cooldown</b> timer, <b>0.1 tolerance</b>, and minimum/maximum bounds <code>min 4, max 14</code>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you understand control-loop stability and why asymmetric scale-out vs scale-in is standard in production.</div>"
+          },
+          {
+            "label": "Q4 · DB Cap & Drain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Database ceiling + Graceful drain</span><div class=\"rp-flow\"><code>20 × 10 = 200 > 150 Database limit</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">max 14 / pool 7 / pooler (300→29) + drain</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Counting kitchen stoves before adding tables, and letting diners finish their meal before clearing the table</b> — protect the bottleneck and never kick out active work!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“20 web pods × pool 10 ask for 200 connections, which breaks a 150-limit Database (DB). I either cap at maximum 14 (<b>max 14</b> = 140 connections, leaving room for workers/admin), shrink each pod to <b>pool 7</b> (20 × 7 = 140 connections), or put a <b>connection pooler</b> in front (if the Database allows 300, maximum rises <b>300 → 29</b> = 290). Quick rule: <b>max 14</b> = fast safety cap, <b>pool 7</b> = shrink per-pod usage, <b>connection pooler</b> = real long-term scale past 150. On scale-in, I <b>gracefully drain</b> — remove from Load Balancer, finish in-flight calls or acknowledge (ack) worker jobs, then exit with zero HTTP 502 Bad Gateway errors. And if pods go Pending, a node autoscaler adds Virtual Machines (VMs) — keeping minimum (min) > 0 avoids <b>cold starts</b>.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Forgetting to drain on scale-in or forgetting that pods cannot schedule when cluster nodes are full.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions covering the scaling formula, 210 s lag + headroom, anti-flapping, and Database (DB) caps + graceful drain."
+      ],
+      "learned": 5
+    }
+  ]
+}

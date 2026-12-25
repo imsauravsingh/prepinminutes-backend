@@ -1,0 +1,393 @@
+{
+  "slug": "distributed-id-generation",
+  "title": "Distributed ID Generation",
+  "subtitle": "Design globally unique, time-sortable 64-bit IDs across hundreds of servers using Snowflake, UUID v7, DB Ticket Servers, and ULID / KSUID without database bottlenecks.",
+  "level": "Advanced",
+  "minutes": 15,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Compare the 3 core distributed ID strategies: UUID (Universally Unique Identifier), DB (Database) Ticket Servers, and 64-bit Snowflake IDs",
+    "Decode every single bit of a 64-bit Snowflake ID (1 sign + 41 timestamp + 10 region/node + 12 sequence) and compute its scale ceiling",
+    "Defend production ID generators against clock drift, sequence overflow, worker ID reuse, the JS (JavaScript) 53-bit integer limit, and ID guessing",
+    "Compare modern real-world formats: UUID v4 vs UUID v7, Flickr-style Ticket Servers, Twitter Snowflake, and ULID / KSUID",
+    "Pick the right ID format for global orders, public share links, single-DB apps, and distributed logs in system design interviews"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Options",
+      "tag": "PROBLEM",
+      "title": "Three ways to mint unique IDs when one auto-increment DB is not enough",
+      "scene": {
+        "kind": "idgen-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core distributed ID options",
+        "moments": [
+          {
+            "label": "1 · UUID",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">128-bit · Zero coordination</span><div class=\"rp-flow\"><code>Any server rolls random bits</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">550e8400-e29b-41d4-a716-446655440000</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving every employee in the world a <b>36-character random raffle ticket</b> they stamp at their own desk — nobody ever has to call headquarters, and the chance of two tickets matching is smaller than winning the lottery five times in a row!</div><div class=\"rp-card\" data-kind=\"what\"><small>How UUID (Universally Unique Identifier) works</small>A <b>UUID (Universally Unique Identifier)</b> is a <b>128-bit</b> (16-byte) value generated locally on any server with zero network hops. Version 4 uses 122 random bits, so thousands of servers can mint IDs offline without ever talking to a central coordinator.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The catch</small>Random <b>UUID v4</b> IDs are <b>2x wider</b> than 64-bit integers and arrive in random order — inserting them into a <b>DB (Database)</b> B-Tree index causes constant page splits and cache misses. (Modern <b>UUID v7</b> fixes sorting by putting a 48-bit timestamp up front!)</div>"
+          },
+          {
+            "label": "2 · DB Tickets",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Central counter · Simple & numeric</span><div class=\"rp-flow\"><code>Server asks Ticket DB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Odd DB → 1, 3, 5 · Even DB → 2, 4, 6</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>deli counters handing out paper number stubs</b> — Counter A only holds odd stubs (1, 3, 5) and Counter B only holds even stubs (2, 4, 6), so even if Counter A closes, customers keep getting unique numbers!</div><div class=\"rp-card\" data-kind=\"what\"><small>How DB (Database) Ticket Servers work</small>Instead of relying on one auto-increment table, you run two or more dedicated <b>DB (Database)</b> ticket servers (popularized by Flickr) using stepped increments (<code>auto_increment_increment = 2</code>, offsets 1 and 2). App servers fetch a fresh ID — or reserve a batch of 1,000 IDs at once — over the network.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The catch</small>Every ID (or batch) requires a network call to a central database, creating a cross-<b>DC (Datacenter)</b> latency floor and a single scaling bottleneck at extreme <b>QPS (Queries Per Second)</b>.</div>"
+          },
+          {
+            "label": "3 · Snowflake ID",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">64-bit · Fast, compact & time-sorted</span><div class=\"rp-flow\"><code>Time + Machine + Sequence</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">64-bit integer · 4,096 IDs/ms/node</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a <b>receipt number made of [Timestamp + Store# + Counter]</b> — every cashier stamps receipts locally in microseconds, no two stores can collide, and sorting by receipt number automatically sorts by time!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Snowflake ID works</small>Pioneered by Twitter, a <b>Snowflake ID</b> packs a <b>41-bit timestamp in ms (milliseconds)</b>, a <b>10-bit machine ID</b>, and a <b>12-bit per-millisecond counter</b> into a single <b>64-bit integer</b> (8 bytes). Every server mints up to <b>4,096 IDs per ms (milliseconds)</b> locally with zero database round trips.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why it dominates large systems</small>Fits in a native 64-bit <code>BIGINT</code> column, appends cleanly to the right edge of B-Tree indexes, and scales horizontally across 1,024 nodes.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each core option to see how UUID, DB Ticket Servers, and Snowflake IDs trade off coordination, index speed, and bit width."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Snowflake Bits",
+      "tag": "TECHNIQUE",
+      "title": "Inside the 64-bit Snowflake layout: every bit explained",
+      "scene": {
+        "kind": "idgen-snowflake",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Snowflake 64-bit anatomy",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">64 bits = 1 + 41 + 10 + 12</span><div class=\"rp-flow\"><code>64-bit signed integer</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">0 | 41b Time | 10b Node | 12b Seq</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>4-compartment bento box</b> that always fits in one standard lunch bag (8 bytes): a tiny lock tab, a wristwatch, a store badge, and a clicker counter!</div><div class=\"rp-card\" data-kind=\"what\"><small>What a Snowflake ID actually is</small>A Snowflake ID is a single <b>64-bit integer</b> split into four fixed bit fields: <b>1 sign bit</b> (always <code>0</code> so the number stays positive), <b>41 bits</b> for elapsed <b>ms (milliseconds)</b> since a custom epoch, <b>10 bits</b> identifying the <b>DC (Datacenter)</b> and worker server, and <b>12 bits</b> for a local sequence counter.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why bit packing matters</small>Because all four pieces fit into one <b>8-byte</b> integer, databases index and compare Snowflake IDs with a single hardware instruction.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Roughly time-ordered · Zero DB hops</span><div class=\"rp-flow\"><code>New IDs arrive > old IDs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Append-only B-Tree writes · Fast pagination</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Filing invoices in a binder <b>strictly from front to back by date</b> — you always clip new pages onto the very end instead of prying open random middle pages every second!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why and where teams use Snowflake</small>Putting the <b>timestamp in the highest bits</b> makes IDs <b>k-sortable (roughly ordered by creation time)</b>. That powers Twitter timelines, Discord message IDs, Instagram sharded photos, and global e-commerce orders — you get fast right-edge B-Tree inserts and cursor pagination (<code>WHERE id &lt; last_id</code>) without a separate timestamp index.</div><div class=\"rp-card\" data-kind=\"why\"><small>Important nuance</small>Snowflake IDs are <i>roughly</i> time-ordered across servers (within a few <b>ms (milliseconds)</b> of clock skew), not strictly ordered down to the nanosecond.</div>"
+          },
+          {
+            "label": "3 · Sign & Time (41b)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">1 sign bit + 41 timestamp bits</span><div class=\"rp-flow\"><code>2^41 - 1 ms ≈ 69.7 years</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Custom epoch (e.g. 2020-01-01) → 2089</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Starting your <b>car odometer at 0 on the day you buy the car</b> instead of counting miles since 1970 — you get a full 69 years of fresh mileage before the dial rolls over!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sign bit (1b) + Timestamp (41b)</small>Bit 63 is pinned to <code>0</code> so signed 64-bit languages (Java <code>long</code>, PostgreSQL <code>BIGINT</code>) never see a negative ID. The next <b>41 bits</b> store <code>now_ms - custom_epoch_ms</code>, holding <code>2,199,023,255,551</code> <b>ms (milliseconds)</b> — roughly <b>69.7 years</b>. Picking a recent custom epoch (like 2020) keeps you safe until 2089.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>If you accidentally use the 1970 Unix epoch, you already burned 55+ years of your 69.7-year budget — your IDs will overflow in 2039!</div>"
+          },
+          {
+            "label": "4 · Region & Node (10b)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">5-bit DC + 5-bit Worker = 1,024 nodes</span><div class=\"rp-flow\"><code>32 DCs × 32 Workers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1,024 unique ID generator slots</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>area code plus extension number</b> (Building 12, Desk 7) — as long as no two cashiers wear the exact same badge, their receipts can never collide even without talking!</div><div class=\"rp-card\" data-kind=\"what\"><small>Datacenter (5b) + Machine/Worker ID (5b)</small>The <b>10 machine bits</b> are typically split into <b>5 bits for DC (Datacenter) / Region</b> (<code>2^5 = 32</code> regions) and <b>5 bits for Worker ID</b> (<code>2^5 = 32</code> generators per region), giving <b>1,024 independent generator nodes</b>. Some teams treat all 10 bits as one flat worker pool managed by ZooKeeper or etcd.</div><div class=\"rp-card\" data-kind=\"why\"><small>Flexible bit budget</small>Need 4,096 containers in Kubernetes? You can borrow 2 bits from the sequence field (12-bit worker + 10-bit sequence = 4,096 nodes × 1,024 IDs/ms).</div>"
+          },
+          {
+            "label": "5 · Sequence (12b)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">12 bits = 4,096 IDs per ms per node</span><div class=\"rp-flow\"><code>Same ms on same node</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">seq = 0, 1, 2 … 4095 → resets next ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>hand clicker that resets to 0 every time the clock ticks to the next millisecond</b> — if 50 orders arrive inside the exact same millisecond, the clicker tags them #0 through #49!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the 12-bit sequence counter works</small>Multiple requests often hit the same server within a single <b>ms (milliseconds)</b> tick. The <b>12-bit sequence</b> increments from <code>0</code> to <code>4,095</code> (<code>2^12 = 4,096</code> values) for every ID generated in that millisecond, then resets to <code>0</code> as soon as the clock advances by 1 ms.</div><div class=\"rp-card\" data-kind=\"good\"><small>Zero lock contention across servers</small>Because each node owns its own 12-bit counter in memory, incrementing it takes nanoseconds using a single atomic counter.</div>"
+          },
+          {
+            "label": "6 · Max Scale",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">4.09M IDs/sec per node · 4.19B cluster</span><div class=\"rp-flow\"><code>4,096/ms × 1,000 ms × 1,024 nodes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~4.19 Billion IDs/sec theoretical max</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having <b>1,024 stadium ticket printers</b> where each printer spits out 4,096 tickets every thousandth of a second — you will run out of network bandwidth long before you run out of IDs!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope capacity math</small>One single Snowflake node mints <code>4,096 IDs/ms × 1,000 ms/sec = 4,096,000</code> <b>QPS (Queries Per Second)</b> — over 4 million IDs per second on one box! Across all <b>1,024 nodes</b>, the cluster ceiling is <code>4,194,304,000</code> IDs/sec (over <b>4.19 billion/sec</b>), dwarfing almost any real-world write workload.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview shortcut</small>Memorize two crisp numbers: <b>4,096 IDs/ms per node</b> (~4M/sec) and <b>69.7 years</b> of timestamp runway.</div>"
+          },
+          {
+            "label": "7 · Full Example",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Bit-shift assembly in 1 line</span><div class=\"rp-flow\"><code>(ts << 22) | (dc << 17) | (wk << 12) | seq</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Decimal: 721984310591283207</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Snapping <b>four Lego bricks onto one 64-stud baseplate</b> — left-shifting slides each number into its exact reserved slot, and bitwise OR snaps them together cleanly!</div><div class=\"rp-card\" data-kind=\"what\"><small>Walking through one real ID</small>Suppose <code>ts = 172,134,512,345 ms</code> since epoch, <code>dc = 3</code> (5 bits), <code>worker = 12</code> (5 bits), and <code>seq = 7</code> (12 bits). Shifting <code>ts</code> left by 22 bits, <code>dc</code> by 17, <code>worker</code> by 12, and combining with bitwise OR produces one 64-bit integer: <b>721984310591283207</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus debugging superpower</small>Given any Snowflake ID from a bug report, you can right-shift by 22 bits to extract the <b>exact millisecond it was created</b> and which <b>DC (Datacenter)</b> minted it!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Snowflake 64-bit Assembly Pipeline",
+        "subtitle": "How a single server mints a globally unique, time-sortable 64-bit integer in nanoseconds.",
+        "chain": [
+          "Read epoch ms (41b)",
+          "Stamp DC + Node (10b)",
+          "Bump sequence (12b)",
+          "Bit-shift & OR",
+          "Return 64-bit ID"
+        ],
+        "items": [
+          {
+            "badge": "Time",
+            "label": "Compute elapsed ms (milliseconds)",
+            "detail": "Subtract your custom epoch from current wall time to fill the 41-bit timestamp (69.7-year runway).",
+            "tone": "info"
+          },
+          {
+            "badge": "Identity",
+            "label": "Attach 10-bit DC (Datacenter) + Worker ID",
+            "detail": "Use the unique 5-bit DC + 5-bit worker lease assigned at startup so no two nodes can overlap.",
+            "tone": "info"
+          },
+          {
+            "badge": "Counter",
+            "label": "Increment 12-bit in-memory sequence",
+            "detail": "Bump 0→4,095 within the same millisecond; reset to 0 as soon as the next millisecond ticks.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Pack",
+            "label": "Shift & bitwise OR into 64 bits",
+            "detail": "Combine (ts << 22) | (dc << 17) | (worker << 12) | seq into one compact 8-byte integer.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→7 to unpack every bit of a 64-bit Snowflake ID, its 4.19B/sec scale ceiling, and a concrete assembly example."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Failure Modes",
+      "tag": "TECHNIQUE",
+      "title": "Five production hazards that break naive ID generators",
+      "scene": {
+        "kind": "idgen-hazards",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Production failure modes",
+        "moments": [
+          {
+            "label": "1 · Clock Drift",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Hazard #1 · NTP jumps backward</span><div class=\"rp-flow\"><code>NTP shifts clock back 15 ms</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Duplicate IDs unless generator halts or waits</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Turning a <b>parking-garage ticket stamper back 15 minutes</b> — it starts reprinting the exact same timestamps and ticket numbers it already handed out!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why clock drift breaks Snowflake</small>Servers sync clocks using <b>NTP (Network Time Protocol)</b>, which can occasionally step a server clock <i>backward</i> by a few <b>ms (milliseconds)</b> (or leap seconds). If a generator blindly reuses an older timestamp with sequence <code>0</code>, it will mint <b>duplicate IDs</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>How production systems defend against it</small>Track <code>last_ts</code> in memory: if drift is tiny (e.g., &lt;5 ms), <b>spin-wait</b> until the clock catches up; if drift is large, <b>refuse requests / fail fast</b> and alert on-call (or switch to a reserved backup worker ID). Also use <b>NTP slew mode</b> so clocks slow down smoothly instead of jumping backward.</div>"
+          },
+          {
+            "label": "2 · Sequence Overflow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Hazard #2 · >4,096 IDs in 1 ms</span><div class=\"rp-flow\"><code>seq hits 4,095 in same ms</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Wrap to 0 → Collision! Fix: wait 1 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>4-digit raffle wheel hitting 9999 before the minute ends</b> — instead of rolling back to 0000 and printing duplicates, the clerk pauses a split second for the next minute!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens on a burst spike</small>If a flash sale pushes more than <b>4,096 requests in 1 ms (milliseconds)</b> onto a single generator node, the 12-bit sequence counter hits <code>4,095</code>. Wrapping back to <code>0</code> inside the same millisecond would collide with the first ID minted that millisecond.</div><div class=\"rp-card\" data-kind=\"good\"><small>Clean 2-line fix</small>When <code>(seq + 1) &amp; 4095 === 0</code>, spin-loop until <code>now_ms &gt; last_ts</code> (at most 1 ms wait) before resetting <code>seq = 0</code>. At sustained bursts, add more worker nodes behind a load balancer.</div>"
+          },
+          {
+            "label": "3 · Worker ID Reuse",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Hazard #3 · Two nodes share badge #7</span><div class=\"rp-flow\"><code>Pod A & Pod B both use worker = 7</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Same ms + same seq = Silent collision</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>cashiers accidentally pinning on the exact same Employee #7 badge</b> — both stamp identical timestamps and receipt numbers, and nobody notices until accounting crashes!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why manual config files fail in autoscaling</small>In dynamic cloud environments (Kubernetes pods scaling up and down), hardcoding worker IDs in environment files inevitably leads to two live containers claiming the same 10-bit worker ID — guaranteeing duplicate IDs under load.</div><div class=\"rp-card\" data-kind=\"good\"><small>How to assign worker IDs safely</small>Use a <b>lease coordinator</b> like <b>etcd</b> or <b>ZooKeeper</b> with ephemeral nodes / <b>TTL (Time To Live)</b> leases: a pod grabs an unused slot (0–1023) at boot, renews its heartbeat, and stops minting IDs if its lease expires.</div>"
+          },
+          {
+            "label": "4 · JS 53-bit Limit",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Hazard #4 · Browser silently rounds IDs</span><div class=\"rp-flow\"><code>64-bit ID in JSON → JS Number</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">721984310591283207 → 721984310591283200!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Typing a <b>19-digit credit card number into a 15-digit pocket calculator</b> — the last digits quietly turn into zeros, and suddenly every user clicks the wrong order!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why JS (JavaScript) corrupts 64-bit integers</small><b>JS (JavaScript)</b> represents all standard numbers as IEEE-754 64-bit floats, which only hold <b>53 bits of exact integer precision</b> (<code>Number.MAX_SAFE_INTEGER = 9,007,199,254,740,991</code>). Any 64-bit Snowflake ID sent as a raw number in <b>JSON (JavaScript Object Notation)</b> gets silently rounded by the browser!</div><div class=\"rp-card\" data-kind=\"good\"><small>The Twitter / Discord standard fix</small>Always serialize 64-bit IDs as <b>strings in JSON (JavaScript Object Notation)</b> (e.g., <code>\"id\": \"721984310591283207\"</code>) while storing them as compact 64-bit <code>BIGINT</code> columns in your <b>DB (Database)</b>.</div>"
+          },
+          {
+            "label": "5 · ID Guessing",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Hazard #5 · Business & security leakage</span><div class=\"rp-flow\"><code>Public URL (Uniform Resource Locator): /invoice/10042 → /10043</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Competitors count sales · Attackers scrape</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting <b>sequential locker numbers on public mail-pickup links</b> — anyone who receives link #10042 tries #10043 next and instantly knows how many customers you served today!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why sequential & time-stamped IDs leak information</small>Auto-increment and raw Snowflake IDs expose two things if shown in public URLs: (1) <b>business volume</b> (competitors subtract two IDs 24 hours apart to estimate your daily orders), and (2) <b>IDOR (Insecure Direct Object Reference)</b> enumeration risk if an endpoint forgets an authorization check.</div><div class=\"rp-card\" data-kind=\"good\"><small>Clean separation pattern</small>Keep <b>Snowflake / BIGINT</b> as your fast internal primary key for joins and indexes, and expose a separate <b>random UUID v4</b> or encrypted/encoded public slug (like YouTube's <code>dQw4w9WgXcQ</code>) in external URLs — alongside strict server-side auth checks!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Production Hardening Checklist",
+        "subtitle": "Five guardrails that turn a textbook Snowflake function into a battle-tested ID service.",
+        "chain": [
+          "Guard clock drift",
+          "Handle seq overflow",
+          "Lease worker IDs",
+          "Send JSON strings",
+          "Hide internal IDs"
+        ],
+        "items": [
+          {
+            "badge": "Clock",
+            "label": "Detect & wait out backward NTP (Network Time Protocol) jumps",
+            "detail": "Spin-wait for tiny drift (<5 ms), fail fast on large jumps, and configure NTP slew mode.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Burst",
+            "label": "Pause 1 ms on 12-bit sequence overflow",
+            "detail": "Never wrap seq=4,095 back to 0 inside the same millisecond; wait for the next ms tick.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Leases",
+            "label": "Coordinate 10-bit worker IDs with etcd / ZooKeeper",
+            "detail": "Use ephemeral leases with heartbeats so autoscaling pods never share the same worker badge.",
+            "tone": "info"
+          },
+          {
+            "badge": "API",
+            "label": "Serialize as JSON strings & mask public links",
+            "detail": "Avoid JS (JavaScript) 53-bit rounding with string IDs, and use random public tokens to block IDOR (Insecure Direct Object Reference) scraping.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→5 to see the five real-world failure modes — from NTP clock jumps to JavaScript's silent 53-bit rounding bug."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Real Systems",
+      "tag": "TECHNIQUE",
+      "title": "Compare the 4 real-world ID formats used in production today",
+      "scene": {
+        "kind": "idgen-approaches",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Real-world ID formats",
+        "moments": [
+          {
+            "label": "1/4 · UUID v4 / v7",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">128-bit · RFC 9562 standard</span><div class=\"rp-flow\"><code>UUID v4 (random) vs UUID v7 (48b time + random)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">v7 fixes B-Tree fragmentation!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Upgrading from <b>tossing random cards into a filing cabinet (UUID v4)</b> to <b>stamping today's date on the top corner of every random card (UUID v7)</b> so they file neatly in order!</div><div class=\"rp-card\" data-kind=\"what\"><small>UUID v4 vs UUID v7 (Universally Unique Identifier)</small><b>UUID v4</b> puts 122 random bits across 128 bits — zero coordination and impossible to guess, but terrible for B-Tree write locality. <b>UUID v7</b> (standardized in RFC 9562) puts a <b>48-bit Unix timestamp in ms (milliseconds)</b> at the front followed by 74 random bits, giving you <b>time-sorted B-Tree inserts with zero worker-ID setup</b>!</div><div class=\"rp-card\" data-kind=\"why\"><small>Trade-off vs Snowflake</small>Still <b>128 bits (16 bytes)</b> — double the index memory of 64-bit Snowflake — so ultra-high-scale tables still prefer 64-bit IDs.</div>"
+          },
+          {
+            "label": "2/4 · Ticket Server",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">64-bit · Flickr / Leaf-Segment style</span><div class=\"rp-flow\"><code>App grabs block [1001..2000] from DB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Serves 1,000 IDs from RAM (Random Access Memory) · 0.001 DB hits/ID</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Instead of calling the bank for every $1 bill, a store <b>withdraws a roll of 1,000 sequential bills each morning</b> and hands them out locally until the roll is almost empty!</div><div class=\"rp-card\" data-kind=\"what\"><small>DB (Database) Ticket Server & Segment Batching</small>A classic <b>Ticket Server</b> uses 2+ databases with odd/even offsets. Modern systems (like Meituan's Leaf-Segment) improve it by fetching a <b>segment block of 1,000–10,000 IDs</b> in one DB row update, then serving IDs from local RAM and pre-fetching the next block at 10% remaining.</div><div class=\"rp-card\" data-kind=\"good\"><small>When it shines</small>Great when you need <b>strictly compact, gap-tolerant numeric IDs</b> without worrying about NTP clock drift — though IDs are only roughly ordered across nodes.</div>"
+          },
+          {
+            "label": "3/4 · Snowflake",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">64-bit · Twitter / Discord / Instagram</span><div class=\"rp-flow\"><code>41b time + 10b node + 12b seq</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">8 bytes · 4,096 IDs/ms/node · Zero DB hops</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>Swiss watch with an engraved store number and micro-counter</b> — super compact, works completely offline, and every watch in the company stays sorted by time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Snowflake in production</small>Used by <b>Twitter, Discord, Instagram (64-bit shard ID variant), and Sony (Sonyflake)</b>. At <b>8 bytes</b> per key, secondary indexes in MySQL InnoDB or PostgreSQL stay half the size of 128-bit UUIDs, keeping hot index pages inside RAM.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Operational tax</small>Requires managing <b>10-bit worker ID leases</b>, defending against <b>NTP (Network Time Protocol)</b> clock rollback, and serializing IDs as strings in <b>JSON (JavaScript Object Notation)</b>.</div>"
+          },
+          {
+            "label": "4/4 · ULID / KSUID",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">URL-friendly · Sortable string IDs</span><div class=\"rp-flow\"><code>ULID (128b, 26 chars) · KSUID (160b, 27 chars)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Lexicographically sortable · No hyphens</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a <b>date-first tracking code on a shipping box using only clean uppercase letters and numbers</b> (no confusing dashes or <code>I/L/O/U</code>) so sorting alphabetically also sorts by time!</div><div class=\"rp-card\" data-kind=\"what\"><small>ULID & KSUID explained</small><b>ULID (Universally Unique Lexicographically Sortable Identifier)</b> packs a <b>48-bit ms timestamp + 80 random bits</b> into <b>26 Crockford Base32 characters</b> (case-insensitive, URL-safe, no hyphens). <b>KSUID (K-Sortable Unique Identifier)</b> (built by Segment) uses <b>160 bits</b> (32-bit second timestamp + 128 random bits) encoded as <b>27 Base62 characters</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Where developers love them</small>Ideal for distributed logs, event streams, and public-facing APIs where you want copy-pasteable, time-sortable string IDs with zero worker-ID coordination.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Comparing the 4 Production ID Families",
+        "subtitle": "How bit width, sortability, and coordination requirements separate the four major approaches.",
+        "chain": [
+          "UUID v4 / v7 (128b)",
+          "Ticket Server (64b)",
+          "Snowflake (64b)",
+          "ULID / KSUID (128–160b)"
+        ],
+        "items": [
+          {
+            "badge": "Zero Setup",
+            "label": "UUID v4 / v7 (Universally Unique Identifier)",
+            "detail": "128-bit standard; pick v7 for time-sorted B-Tree inserts or v4 for unguessable public tokens.",
+            "tone": "info"
+          },
+          {
+            "badge": "DB-Backed",
+            "label": "Ticket Server (Flickr / Segment Batching)",
+            "detail": "64-bit integers with zero clock-drift risk; batch 1,000+ IDs in RAM to avoid per-ID DB calls.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Peak Scale",
+            "label": "Snowflake (64-bit Time + Node + Seq)",
+            "detail": "8-byte compact keys, ~4M IDs/sec/node, zero DB hops — requires worker leases & NTP guards.",
+            "tone": "ok"
+          },
+          {
+            "badge": "String-First",
+            "label": "ULID / KSUID (Sortable Encoded Strings)",
+            "detail": "Compact URL-safe strings that sort chronologically by plain text comparison with zero coordination.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to compare UUID v4/v7, DB Ticket Servers, Snowflake, and ULID / KSUID across size, speed, and operational complexity."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Choose the right distributed ID generator for 4 real workloads",
+      "scene": {
+        "kind": "idgen-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick ID format by workload",
+        "moments": [
+          {
+            "label": "Global Orders",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: 64-bit Snowflake (internal)</span><div class=\"rp-flow\"><code>Multi-region checkout · 100k QPS</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">8-byte time-sorted PK (Primary Key) · Zero DB hops</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving every regional warehouse its own <b>high-speed timestamp label printer</b> so 100,000 orders per second print instantly without waiting on one central office!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Snowflake wins for global orders</small>High-write multi-region e-commerce demands <b>zero cross-region coordination</b>, compact <b>64-bit</b> primary keys for fast B-Tree inserts, and natural time ordering for order-history pagination. Send it as a string in <b>JSON (JavaScript Object Notation)</b>, and map it to a non-sequential public order code if you want to hide daily order volume.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why DB Tickets lose here</small>A central <b>DB (Database)</b> ticket server adds cross-region latency and becomes a single point of contention during Black Friday flash sales.</div>"
+          },
+          {
+            "label": "Public Share Link",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: UUID v4 (or 128-bit random token)</span><div class=\"rp-flow\"><code>https://docs.app/s/f47ac10b-58cc-...</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Unguessable · Zero volume leakage</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting a <b>122-bit combination lock on a shared Dropbox link</b> instead of numbering links 1, 2, 3 — nobody can guess your neighbor's document or count how many files exist!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why random UUID v4 wins for public links</small>Public share URLs (Google Docs links, password reset links, invoice URLs) must be <b>cryptographically unpredictable</b> to prevent scraping and <b>IDOR (Insecure Direct Object Reference)</b> guessing. A random <b>UUID v4 (Universally Unique Identifier)</b> (or Base62-encoded random bytes) leaks zero timestamps and zero creation counts.</div><div class=\"rp-card\" data-kind=\"why\"><small>Pro hybrid pattern</small>Keep a compact 64-bit <b>Snowflake</b> or <b>UUID v7</b> as your internal DB primary key, and store the random <b>UUID v4</b> in a separate indexed <code>public_token</code> column.</div>"
+          },
+          {
+            "label": "Single-DB App",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: DB Auto-Increment (BIGSERIAL)</span><div class=\"rp-flow\"><code>One PostgreSQL / MySQL primary</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1, 2, 3… · Zero extra infra</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Using a <b>single $5 tear-off number pad at a neighborhood bakery</b> instead of installing a 10-server satellite-synced ticketing cluster!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why plain DB auto-increment wins early</small>If your entire startup runs on one PostgreSQL or MySQL primary with moderate <b>QPS (Queries Per Second)</b>, built-in <code>BIGSERIAL</code> / <code>AUTO_INCREMENT</code> gives you 64-bit, gap-free, strictly ordered, B-Tree-friendly IDs with <b>zero extra services, zero worker leases, and zero clock-drift bugs</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview maturity signal</small>Knowing when <i>not</i> to over-engineer Snowflake — and simply noting you can migrate to <b>UUID v7</b> or <b>Snowflake</b> once you shard — impresses senior interviewers.</div>"
+          },
+          {
+            "label": "Distributed Logs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: ULID or UUID v7</span><div class=\"rp-flow\"><code>10,000 microservices emitting events</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Time-sortable · Zero worker-ID leases</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Letting <b>10,000 field reporters stamp their own notebooks with [Date + Random Code]</b> — no central badge office needed, and every log line still sorts cleanly by time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why ULID / UUID v7 wins for logs & traces</small>When thousands of ephemeral serverless functions or microservices emit logs and analytics events, managing 10-bit Snowflake worker leases across 10,000+ short-lived instances is painful. <b>ULID (Universally Unique Lexicographically Sortable Identifier)</b> and <b>UUID v7</b> embed a <b>48-bit ms timestamp + 74–80 random bits</b>, giving you time-sortable IDs with <b>zero coordination</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Logs stream straight into append-only partitions sorted by time, and 26-char ULIDs are effortless to paste into grep or observability dashboards.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world workload to see which ID strategy wins — and why over-engineering Snowflake is just as bad as using random UUID v4 everywhere."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Distributed ID Generation in an interview",
+      "scene": {
+        "kind": "idgen-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second whiteboard pitch</span><div class=\"rp-flow\"><code>Requirements → 64-bit Snowflake</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 + 41b time + 10b node + 12b seq + guardrails</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Delivering a <b>4-part architectural recipe</b>: state the requirements (unique, 64-bit, time-sortable, high QPS), draw the 64-bit Snowflake layout, call out the 4,096/ms/node math, and finish with NTP clock-drift & JSON-string guardrails!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“For a high-scale distributed ID generator, I would use a <b>64-bit Snowflake</b> layout: 1 sign bit, 41 bits for <b>ms (milliseconds)</b> since a custom epoch (69.7 years), 10 bits for <b>DC (Datacenter)</b> and worker ID leased via etcd/ZooKeeper (1,024 nodes), and a 12-bit sequence counter yielding 4,096 IDs/ms per node with zero <b>DB (Database)</b> hops. In production, I guard against <b>NTP (Network Time Protocol)</b> clock rollback, spin-wait on sequence overflow, serialize IDs as strings in <b>JSON (JavaScript Object Notation)</b> for <b>JS (JavaScript)</b> safety, and use a separate random <b>UUID v4</b> token for public URLs.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Hits bit math, capacity, coordination, B-Tree locality, clock safety, and API serialization in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · Clock Moves Back",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up #1 · NTP rollback</span><div class=\"rp-flow\"><code>now_ms < last_ts</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Small drift (<5 ms): wait · Large drift: fail fast</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>relay runner who refuses to run backward</b> if the stadium clock glitches — wait a heartbeat if it is off by a blink, or step off the track and flag a referee if it jumped by minutes!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Every generator caches <code>last_ts</code> in memory. If <b>NTP (Network Time Protocol)</b> steps the clock backward by a small amount like 1–5 <b>ms (milliseconds)</b>, I spin-wait until wall time catches up to <code>last_ts</code>. If the backward jump is large, I refuse to mint IDs, raise an alert, and let the load balancer route traffic to healthy nodes (or fail over to a reserved backup worker ID). At the OS level, I also enable NTP slew mode so clocks adjust smoothly without stepping backward.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you understand that wall clocks in distributed systems are non-monotonic.</div>"
+          },
+          {
+            "label": "Q2 · UUID vs B-Tree",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up #2 · Index performance</span><div class=\"rp-flow\"><code>Random UUID v4 → Random page splits</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Snowflake / UUID v7 → Append-only right edge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stuffing <b>new books randomly into packed library shelves (UUID v4)</b> so you have to shove every shelf over, versus <b>always placing new books on the empty last shelf (Snowflake / UUID v7)</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Primary keys in MySQL InnoDB and PostgreSQL sit in <b>B-Tree indexes</b>. Random <b>UUID v4 (Universally Unique Identifier)</b> keys scatter inserts across random leaf pages, causing frequent page splits, write amplification, and buffer-pool cache misses — plus they are 16 bytes instead of 8 bytes, bloating every secondary index. Time-ordered <b>Snowflake</b> IDs (or <b>UUID v7</b> if you want zero coordination) always append to the right-most B-Tree page, keeping writes fast and hot pages in RAM.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Connects ID format choice directly to database storage engine internals.</div>"
+          },
+          {
+            "label": "Q3 · Why 64-bit?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up #3 · Memory & CPU</span><div class=\"rp-flow\"><code>64-bit (8B) vs 128-bit UUID (16B)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">2x smaller indexes · Single CPU register</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Shipping items in <b>compact 8-inch boxes instead of 16-inch boxes</b> — twice as many fit on every truck (RAM page), and a single robotic arm (CPU register) lifts one box in one move!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A <b>64-bit integer</b> fits in one native 8-byte CPU register and a standard <code>BIGINT</code> column. Compared to 128-bit <b>UUID (Universally Unique Identifier)</b> strings (16 bytes binary, or 36 bytes as text), 64-bit IDs cut primary and secondary index memory in half — which is huge when a table has billions of rows and multiple secondary indexes. The only caveat is <b>JS (JavaScript)</b>'s 53-bit number precision, which we solve cleanly by sending the ID as a string in <b>JSON (JavaScript Object Notation)</b>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Shows you think about index RAM footprint, secondary index bloat, and client-side serialization.</div>"
+          },
+          {
+            "label": "Q4 · Prevent Leakage",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up #4 · Security & privacy</span><div class=\"rp-flow\"><code>Internal: 64-bit Snowflake PK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Public URL: Random UUID v4 / Base62 token</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping <b>numbered medical charts inside the clinic</b> for fast filing, while handing patients a <b>random pickup code</b> at the front desk so nobody can guess another patient's chart!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Raw Snowflake or auto-increment IDs reveal creation timestamps and daily order volume, and invite <b>IDOR (Insecure Direct Object Reference)</b> enumeration if exposed in public URLs. The cleanest fix is to decouple internal and external IDs: keep <b>64-bit Snowflake</b> as the internal primary key for fast joins and B-Tree inserts, and expose a separate random <b>UUID v4</b> (or format-preserving encrypted token) in public APIs — always paired with server-side ownership authorization checks.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Balances database performance with real-world product security and business privacy.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second Snowflake pitch and all 4 follow-up questions on clock rollback, B-Tree locality, 64-bit sizing, and ID leakage."
+      ],
+      "learned": 5
+    }
+  ]
+}

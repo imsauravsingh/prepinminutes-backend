@@ -1,0 +1,415 @@
+{
+  "slug": "consistency-models",
+  "title": "Consistency Models",
+  "subtitle": "Master the spectrum from Strong (linearizable) to Causal and Eventual consistency, plus the 4 session guarantees that make distributed systems feel natural to users.",
+  "level": "Advanced",
+  "minutes": 17,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Compare Strong, Causal, and Eventual consistency models and explain the latency-vs-freshness trade-off behind each",
+    "Distinguish Linearizability (real-time order) from Sequential consistency (program order without a global clock)",
+    "Apply the 4 client-centric session guarantees: Read-Your-Writes, Monotonic Reads, Monotonic Writes, and Writes-Follow-Reads",
+    "Map real production systems (Spanner, etcd, Kafka, MongoDB, Cassandra, DynamoDB, DNS) to their exact consistency guarantees",
+    "Pick the right consistency level per feature — bank balances, profile edits, comment threads, and view counters — in interviews"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Three Models",
+      "tag": "PROBLEM",
+      "title": "Three consistency models every distributed engineer chooses between",
+      "scene": {
+        "kind": "consistency-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Three core models",
+        "moments": [
+          {
+            "label": "1 · Strong",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Strictest guarantee · Real-time fresh</span><div class=\"rp-flow\"><code>Write finishes at t=1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Every read after t=1 sees new value</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>single live scoreboard inside a stadium</b>: the split second the referee updates the score, every single fan looking up sees the exact same new number — never the old score!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Strong Consistency means</small>In <b>Strong Consistency</b> (also called <b>linearizability</b>: behaving as if there were only one single copy of the data), once a write finishes, <i>every</i> subsequent read from any replica returns that latest value or a newer one. Under <b>CAP (Consistency, Availability, Partition Tolerance)</b>, this requires cross-node coordination and at least one extra network <b>RTT (Round-Trip Time)</b> — often ~<b>80–120 ms (milliseconds)</b> across regions.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off</small>Higher write/read latency and reduced availability during network splits, because isolated replicas must pause instead of guessing.</div>"
+          },
+          {
+            "label": "2 · Causal",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Cause before effect · Fast & intuitive</span><div class=\"rp-flow\"><code>Question → Reply (linked)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Everyone sees Question before Reply</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>group chat where replies always appear beneath the message they answer</b>: you never see “Yes, I agree!” floating above the original question, while two unrelated jokes sent at the same moment can appear in either order!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Causal Consistency means</small><b>Causal Consistency</b> guarantees that operations with a <b>cause-and-effect relationship</b> (like posting a question and then replying to it) are seen in the exact same order by every user. Independent concurrent writes that do not depend on each other can arrive in different orders on different replicas, avoiding expensive global locks while staying available during partitions.</div><div class=\"rp-card\" data-kind=\"good\"><small>Sweet spot</small>The strongest consistency model that remains available even during network splits — ideal for social feeds, chat threads, and collaborative tools.</div>"
+          },
+          {
+            "label": "3 · Eventual",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Fastest · Converges over time</span><div class=\"rp-flow\"><code>Write hits local node (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Replicas sync asynchronously → Converge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating a <b>bulletin board on Floor 1 and emailing copies to Floors 2 and 3</b>: for a few seconds, someone on Floor 3 still reads yesterday's flyer, but once the email arrives every floor matches!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Eventual Consistency means</small><b>Eventual Consistency</b> promises that if new writes stop, all replicas will <i>eventually</i> converge to the same value — typically within tens of <b>ms (milliseconds)</b> to a few seconds. Reads hit the nearest replica in ~<b>5 ms (milliseconds)</b>, and concurrent conflicts are resolved using rules like <b>LWW (Last-Write-Wins)</b> or a <b>CRDT (Conflict-free Replicated Data Type)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>When it shines</small>Global scale where ultra-low latency and nonstop uptime matter far more than instant freshness — like <b>DNS (Domain Name System)</b> records, view counts, and shopping carts.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click Strong, Causal, and Eventual to see how each model trades speed for ordering guarantees."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Model Spectrum",
+      "tag": "TECHNIQUE",
+      "title": "The consistency spectrum: from real-time Linearizable down to Eventual",
+      "scene": {
+        "kind": "consistency-spectrum",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Consistency spectrum",
+        "moments": [
+          {
+            "label": "1 · What",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Contract between DB & app</span><div class=\"rp-flow\"><code>Multiple replicas hold copies</code><span aria-hidden=\"true\">→</span><code>Consistency model = Rulebook for reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant franchise sharing one recipe binder across 3 cities</b>: a consistency model is the written rulebook saying how quickly City B and City C must show a new dish after City A edits the menu!</div><div class=\"rp-card\" data-kind=\"what\"><small>What a consistency model actually is</small>A <b>consistency model</b> is a formal contract between a distributed <b>DB (database)</b> and your application: it defines <i>which values a read is allowed to return</i> when multiple replicas receive concurrent reads and writes. Note that distributed consistency is different from the <b>C</b> in <b>ACID (Atomicity, Consistency, Isolation, Durability)</b>, which checks schema rules like foreign keys or <code>balance &gt;= 0</code>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it is a spectrum, not a switch</small>Consistency is not just “consistent vs broken” — it is a ladder of 5 distinct guarantees, each trading a little ordering strictness for lower latency and higher uptime.</div>"
+          },
+          {
+            "label": "2 · Why & Where",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Physics vs user expectations</span><div class=\"rp-flow\"><code>Replication lag (20–500 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Strong = wait · Weak = fast local reply</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running <b>two ticket counters on opposite sides of a stadium</b>: if they check with each other before every ticket, lines move slower; if they sell independently, lines fly — until two fans claim Seat 12A!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we need replicas & where models apply</small>We replicate data across servers and regions for fault tolerance and low-latency local reads. Because network packets take real <b>RTT (Round-Trip Time)</b> to travel, replicas cannot update instantaneously. Every distributed datastore — <b>SQL (Structured Query Language)</b> clusters, caches, message logs, and <b>DNS (Domain Name System)</b> — must pick a point on the spectrum.</div><div class=\"rp-card\" data-kind=\"good\"><small>Design rule of thumb</small>Pick the <i>weakest</i> model that still prevents user-visible bugs or financial loss — never pay for global strong locks when a weaker guarantee is enough.</div>"
+          },
+          {
+            "label": "3 · Stale Read",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">The everyday replication bug</span><div class=\"rp-flow\"><code>Write x = 2 on Primary</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Read Replica (lagging 150 ms) → returns x = 1</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating your <b>shipping address at the front desk</b>, walking two steps to the mailroom, and hearing the clerk read your old address because the memo is still sitting in the pneumatic tube!</div><div class=\"rp-card\" data-kind=\"what\"><small>How a stale read happens</small>A user writes <code>x = 2</code> to the Primary replica. The Primary replies “OK” immediately and streams the update asynchronously to Follower B (illustrative replication lag: ~<b>150 ms (milliseconds)</b>). If a read hits Follower B 50 ms later, it returns the outdated value <code>x = 1</code> — a classic <b>stale read</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this confuses users</small>Even a tiny 150 ms lag can make a freshly saved profile look reverted, or let an account withdraw money twice if a balance check hits a lagging replica.</div>"
+          },
+          {
+            "label": "4 · Guarantees (1/5) — Linearizable",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">1/5 · Strongest · Real-time order</span><div class=\"rp-flow\"><code>Write(x=2) completes at 12:00.05</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Every read after 12:00.05 MUST see 2</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>One <b>atomic wall clock everyone in the world shares</b>: the exact millisecond a cashier stamps “Paid” on Invoice #42, every other cashier globally sees “Paid” — never “Unpaid”!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Linearizability works</small><b>Linearizability</b> (strong consistency) enforces a single global timeline tied to <b>real wall-clock time</b>. Every operation appears to take effect atomically at one instant between its start and end. Achieving it across replicas requires consensus (like Raft or Paxos) and cross-node <b>RTT (Round-Trip Time)</b> coordination (~<b>80–120 ms (milliseconds)</b> cross-region).</div><div class=\"rp-card\" data-kind=\"good\"><small>Best fit</small>Distributed locks, leader election, bank balances, and unique username registration.</div>"
+          },
+          {
+            "label": "4 · Guarantees (2/5) — Sequential",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">2/5 · One global order · No wall clock</span><div class=\"rp-flow\"><code>All nodes see same order: A → B → C</code><span aria-hidden=\"true\">→</span><code>May lag real time slightly</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>sports fans watching the same recorded broadcast</b>: Fan B might be 2 seconds behind real-time kickoff, yet both fans see Goal 1, Penalty 2, and Goal 3 in the exact same order!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Sequential Consistency works</small><b>Sequential Consistency</b> guarantees that all replicas observe every write in the <b>exact same total order</b>, and each individual client's operations stay in the order that client issued them. Unlike Linearizability, it does <i>not</i> tie that order to real wall-clock time — a read may return a slightly older point in the shared timeline as long as it never jumps backward.</div><div class=\"rp-card\" data-kind=\"why\"><small>Key difference vs Linearizable</small>Linearizable = same order + real-time freshness. Sequential = same agreed order for everyone, without paying for real-time cross-region synchronization on every read.</div>"
+          },
+          {
+            "label": "4 · Guarantees (3/5) — Causal",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">3/5 · Preserves cause → effect</span><div class=\"rp-flow\"><code>Post #1 → Reply #2 (causal)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Unrelated Post #9 can reorder freely</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Reading a <b>mystery novel with two independent subplots</b>: Chapter 2 of Detective A's story always follows Chapter 1, while Detective B's unrelated subplot can be read before or after without breaking the plot!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Causal Consistency works</small><b>Causal Consistency</b> tracks dependencies (using metadata like vector clocks or Lamport timestamps) so if Event B was triggered by reading Event A, every replica applies A before B. Concurrent writes with no causal link need no global lock and can arrive in any order.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Feels completely natural for comments, chat replies, and collaborative docs while staying fast (~<b>10–20 ms (milliseconds)</b> local writes) and partition-tolerant.</div>"
+          },
+          {
+            "label": "4 · Guarantees (4/5) — Read-Your-Writes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">4/5 · Session-level sanity</span><div class=\"rp-flow\"><code>You update bio → You refresh</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">You ALWAYS see your new bio</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Editing your <b>own sticky note on your desk</b>: even if your coworker across the hall takes 5 seconds to get the photocopy, when <i>you</i> look down at your desk you always see your latest edit!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Read-Your-Writes works</small><b>Read-Your-Writes</b> (a client-centric session guarantee) promises that after a user writes a new value, <i>that same user's</i> subsequent reads will always see their own write (or a newer one). Other users may still see the previous value briefly while async replication catches up.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why product teams love it</small>Eliminates the #1 user frustration (“I just hit Save — where did my edit go?!”) without paying the cost of global linearizability for everyone else.</div>"
+          },
+          {
+            "label": "4 · Guarantees (5/5) — Eventual",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">5/5 · Weakest · Ultra-low latency</span><div class=\"rp-flow\"><code>Local write (~5 ms) · No global lock</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Replicas converge after lag window</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Changing a <b>phone number in a city directory</b>: different neighborhoods pick up the new booklet at different hours, but by tomorrow morning every household has the same number!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Eventual Consistency works</small><b>Eventual Consistency</b> makes no real-time or causal ordering promise during active updates — only that once writes stop, all replicas converge to the same state. Concurrent edits are merged via <b>LWW (Last-Write-Wins)</b> timestamps or a <b>CRDT (Conflict-free Replicated Data Type)</b> so nodes never stay permanently diverged.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Without session guarantees on top, a user can briefly see stale data, time-travel backward between replicas, or lose concurrent edits under clock-skewed <b>LWW (Last-Write-Wins)</b>.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Consistency Spectrum Ladder",
+        "subtitle": "How guarantees step down from strictest real-time Linearizability to fastest Eventual consistency.",
+        "chain": [
+          "Linearizable",
+          "Sequential",
+          "Causal",
+          "Read-Your-Writes",
+          "Eventual"
+        ],
+        "items": [
+          {
+            "badge": "1 · Strictest",
+            "label": "Linearizable (Strong)",
+            "detail": "Single real-time timeline across all replicas; pays cross-node RTT (Round-Trip Time) coordination (~80–120 ms).",
+            "tone": "info"
+          },
+          {
+            "badge": "2 · Ordered",
+            "label": "Sequential Consistency",
+            "detail": "Every replica agrees on the same total order of operations, without requiring real-time clock freshness on reads.",
+            "tone": "info"
+          },
+          {
+            "badge": "3 · Linked",
+            "label": "Causal Consistency",
+            "detail": "Cause always appears before effect everywhere; unrelated concurrent writes need no global lock.",
+            "tone": "ok"
+          },
+          {
+            "badge": "4 · Per-User",
+            "label": "Read-Your-Writes",
+            "detail": "Guarantees a user immediately sees their own updates while other users converge asynchronously.",
+            "tone": "ok"
+          },
+          {
+            "badge": "5 · Fastest",
+            "label": "Eventual Consistency",
+            "detail": "Answers locally in ~5 ms and converges over time via LWW (Last-Write-Wins) or CRDT (Conflict-free Replicated Data Type).",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→8 to understand stale reads and walk the full 5-level spectrum from Linearizable to Eventual."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Session Guarantees",
+      "tag": "TECHNIQUE",
+      "title": "Session guarantees: 4 client-side promises that prevent jarring UI bugs",
+      "scene": {
+        "kind": "consistency-session",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "4 session guarantees",
+        "moments": [
+          {
+            "label": "1 · What & Why",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">User-centric · Cheap to enforce</span><div class=\"rp-flow\"><code>1 user session · Multiple replicas</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">4 rules stop weird UI glitches</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a <b>personal bookmark inside a library book</b>: you do not need every visitor in the library to turn to Page 42 at once, as long as <i>your</i> session never loses your own place!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Session Guarantees are</small>Instead of forcing global strong consistency across millions of users, <b>Session Guarantees</b> (introduced by Terry et al. for Bayou) protect a <i>single user's session</i> against four jarring anomalies caused by load balancers bouncing requests across lagging replicas: missing your own edits, time-traveling backward, out-of-order saves, and replies arriving before the post they answered.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why engineers love them</small>You keep ~90% of the speed of async read replicas while delivering a rock-solid <b>UI (User Interface)</b> experience.</div>"
+          },
+          {
+            "label": "2 · Read-Your-Writes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Guarantee 1 of 4 · See your own edit</span><div class=\"rp-flow\"><code>Write avatar v2 → Next read</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Must return v2 (never stale v1)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Changing your <b>name tag at a conference</b> and glancing in the mirror: you expect to see your new name immediately, even if the printed attendee list updates five minutes later!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Read-Your-Writes prevents</small>Without <b>Read-Your-Writes</b>, you update your profile photo on Primary (<code>v2</code>), hit refresh, get routed to lagging Replica B (<code>v1</code>), and think your upload failed. Enforcing Read-Your-Writes ensures your own session always reads from a replica that has applied at least your latest write.</div><div class=\"rp-card\" data-kind=\"why\"><small>Where it is mandatory</small>Profile settings, password resets, posting a comment, or saving a draft — anywhere a user immediately views what they just saved.</div>"
+          },
+          {
+            "label": "3 · Monotonic Reads",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Guarantee 2 of 4 · Never go backward</span><div class=\"rp-flow\"><code>Read #1 sees v2 → Read #2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Must see v2 or v3 (never v1!)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking a <b>package delivery tracker</b>: if it says “Out for Delivery” at 2:00 PM, refreshing at 2:01 PM must never jump backward to “Label Created”!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Monotonic Reads prevents</small>Without <b>Monotonic Reads</b>, Refresh #1 hits fast Replica A (showing <code>10 comments</code>) and Refresh #2 hits slower Replica B (showing <code>8 comments</code>) — making new comments vanish as if time ran backward. <b>Monotonic Reads</b> guarantees your session only ever moves forward in version history.</div><div class=\"rp-card\" data-kind=\"good\"><small>Simple fix</small>Pin the user's reads to one replica (sticky routing) or pass the highest version/timestamp seen so lagging replicas wait or reroute.</div>"
+          },
+          {
+            "label": "4 · Monotonic Writes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Guarantee 3 of 4 · Keep your writes in order</span><div class=\"rp-flow\"><code>Write #1 (x=1) → Write #2 (x=2)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Every replica applies #1 before #2</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sending two <b>text edits to a printer — “Draft 1” then “Final Version”</b>: if the print shop swaps their order, you accidentally publish Draft 1 on top of the Final Version!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Monotonic Writes prevents</small><b>Monotonic Writes</b> guarantees that two sequential writes from the same client are applied in that exact order on every replica. Without it, Write #1 (<code>status = draft</code>) could arrive over a slow network path <i>after</i> Write #2 (<code>status = published</code>), silently overwriting the newer state!</div><div class=\"rp-card\" data-kind=\"bad\"><small>Failure mode</small>Lost updates, corrupted version counters, and resurrected deleted items when multi-leader replicas apply packets out of order.</div>"
+          },
+          {
+            "label": "5 · Writes-Follow-Reads",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Guarantee 4 of 4 · Reply follows post</span><div class=\"rp-flow\"><code>Read Post #1 → Write Reply #2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Every replica applies #1 before #2</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Answering a <b>sticky-note question on a whiteboard</b>: your answer must never be taped to another team's board before the original question arrives there!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Writes-Follow-Reads prevents</small><b>Writes-Follow-Reads</b> (also called <i>session causality</i>) guarantees that if you read version <code>V1</code> (a comment) and then write <code>V2</code> (a reply to it), every replica will apply <code>V1</code> before <code>V2</code>. Together with the first three guarantees, it delivers full causal sanity across sessions.</div><div class=\"rp-card\" data-kind=\"why\"><small>Where it shines</small>Threaded comments, chat replies, ticket status transitions, and collaborative editing where one user reacts directly to another user's update.</div>"
+          },
+          {
+            "label": "6 · Real Patterns",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">3 production recipes</span><div class=\"rp-flow\"><code>Sticky / LSN token / Primary window</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero global lock · Full session safety</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Getting a <b>numbered deli receipt (#47) after placing an order</b>: you can walk up to any pickup counter, show “#47”, and the clerk simply waits until batch #47 reaches their window!</div><div class=\"rp-card\" data-kind=\"what\"><small>3 proven ways to implement Session Guarantees</small>• <b>1. Read-from-Primary window:</b> route a user's reads to the Primary for a short <b>TTL (Time To Live)</b> (e.g., 5–10 seconds) right after they write.<br/>• <b>2. Version / LSN (Log Sequence Number) token:</b> return a monotonic token (like MongoDB <code>operationTime</code> or Postgres LSN) in a cookie/header; any read replica waits until its replication log catches up to that token.<br/>• <b>3. Sticky replica routing:</b> hash the user's session ID to the same replica so Monotonic Reads hold automatically.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview gold</small>Naming the <b>LSN / version-token pattern</b> immediately shows senior distributed-systems mastery: it scales horizontally across replicas without overloading the Primary.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Session Guarantees Toolkit",
+        "subtitle": "How 4 lightweight client-centric promises eliminate stale UI glitches without global locks.",
+        "chain": [
+          "Read-Your-Writes",
+          "Monotonic Reads",
+          "Monotonic Writes",
+          "Writes-Follow-Reads",
+          "Enforce via Token"
+        ],
+        "items": [
+          {
+            "badge": "RYW",
+            "label": "Read-Your-Writes",
+            "detail": "A user always sees their own latest write on subsequent reads — no disappearing profile edits.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Monotonic R",
+            "label": "Monotonic Reads",
+            "detail": "Once a user sees version V2, later reads never jump backward to stale version V1.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Monotonic W",
+            "label": "Monotonic Writes",
+            "detail": "Sequential writes from the same user are applied in strict order on every replica.",
+            "tone": "warn"
+          },
+          {
+            "badge": "WFR",
+            "label": "Writes-Follow-Reads",
+            "detail": "A write triggered after reading V1 is guaranteed to be ordered after V1 on all replicas.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Implement",
+            "label": "Token, Sticky, or Primary Window",
+            "detail": "Enforce via LSN (Log Sequence Number) tokens, sticky replica routing, or a short TTL (Time To Live) primary-read window.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to master all 4 session guarantees and the 3 production patterns used to implement them."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Real Systems",
+      "tag": "TECHNIQUE",
+      "title": "Real production systems mapped to their exact consistency guarantees",
+      "scene": {
+        "kind": "consistency-systems",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Real-world systems",
+        "moments": [
+          {
+            "label": "1/4 · Linearizable DBs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Linearizable · Consensus & clocks</span><div class=\"rp-flow\"><code>Spanner / CockroachDB / etcd / ZooKeeper</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Quorum commit · Zero stale reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>central air-traffic control tower</b>: every runway clearance is logged on one authoritative board confirmed by a majority of controllers before any plane moves!</div><div class=\"rp-card\" data-kind=\"what\"><small>How real Linearizable systems work</small><b>Google Spanner</b> combines Paxos consensus with TrueTime (satellite GPS (Global Positioning System) + atomic clocks) for global external consistency (~<b>80–120 ms (milliseconds)</b> cross-region commits). <b>CockroachDB</b> uses Raft consensus groups, while <b>etcd</b> and <b>Apache ZooKeeper</b> provide strict linearizable reads/writes for Kubernetes cluster state, leader leases, and distributed locks.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to reach for them</small>Financial ledgers, global identity/auth, cluster metadata, and distributed locks where even 1 millisecond of staleness breaks correctness.</div>"
+          },
+          {
+            "label": "2/4 · Sequential / Log",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Total order per partition · Append log</span><div class=\"rp-flow\"><code>Kafka / ZooKeeper reads / Raft log</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Exact sequence per partition · Fast reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>numbered factory conveyor belt</b>: every inspector standing further down the belt might see Box #104 a split second later than the front, yet every inspector sees Boxes #101, #102, #103, #104 in the exact same order!</div><div class=\"rp-card\" data-kind=\"what\"><small>How real Sequential & Log systems work</small><b>Apache Kafka</b> guarantees strict sequential order within each partition — every consumer reads offsets <code>1, 2, 3…</code> in identical order, backed by <b>ISR (In-Sync Replicas)</b> for durability. <b>Apache ZooKeeper</b> serves fast sequential reads from local followers by default (and only pays linearizable cost when you explicitly call <code>sync()</code>).</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Massive throughput (hundreds of thousands of events/sec) while preserving a deterministic replayable order for event sourcing and audit trails.</div>"
+          },
+          {
+            "label": "3/4 · Causal Systems",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Causal + Session tokens · Tunable</span><div class=\"rp-flow\"><code>MongoDB causal sessions / Cosmos DB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Carry clusterTime token → Cause before effect</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Passing a <b>stamped boarding pass from gate to gate</b>: each agent checks your previous stamp so your connecting flight never boards before your first flight lands!</div><div class=\"rp-card\" data-kind=\"what\"><small>How real Causal systems work</small><b>MongoDB Causal Consistency Sessions</b> attach a logical <code>clusterTime</code> / <code>operationTime</code> token to client requests, giving you Read-Your-Writes, Monotonic Reads, Monotonic Writes, and Writes-Follow-Reads across replicas. <b>Azure Cosmos DB</b> offers a built-in <b>Session</b> consistency level (its default), while research/geo-replicated stores like <b>COPS</b> and <b>AntidoteDB</b> enforce full cross-region causal graphs.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it is the modern default</small>Delivers intuitive cause-before-effect ordering with local-region read speed (~<b>5–15 ms (milliseconds)</b>) and high availability.</div>"
+          },
+          {
+            "label": "4/4 · Eventual Systems",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Eventual · Global scale & uptime</span><div class=\"rp-flow\"><code>Cassandra / DynamoDB / DNS / CDN</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">~5 ms local reply · Converge asynchronously</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Global street-sign updates and postal address books</b>: every city answers directions locally in seconds without calling a central office, and updates ripple out across the map over time!</div><div class=\"rp-card\" data-kind=\"what\"><small>How real Eventual systems work</small><b>Apache Cassandra</b> and <b>Amazon DynamoDB</b> default to fast eventual reads (~<b>5 ms (milliseconds)</b>), while letting you dial up quorum (<code>W + R &gt; N</code>, where <b>W</b> = write replicas, <b>R</b> = read replicas, and <b>N</b> = total replicas) or <code>ConsistentRead=true</code> per query. <b>DNS (Domain Name System)</b> and <b>CDN (Content Delivery Network)</b> edge caches rely on <b>TTL (Time To Live)</b> expiration (e.g., 60–300 seconds) to converge globally, and collaborative apps use a <b>CRDT (Conflict-free Replicated Data Type)</b> to merge offline edits cleanly without clock-skewed <b>LWW (Last-Write-Wins)</b> data loss.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview standout</small>Always mention <i>both</i> the default mode and the tunable knob (e.g., DynamoDB eventual vs <code>ConsistentRead=true</code>, or Cassandra <code>ONE</code> vs <code>QUORUM</code>).</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Production Systems Consistency Map",
+        "subtitle": "Match real databases, logs, and caches to the exact guarantee they provide out of the box.",
+        "chain": [
+          "Linearizable DBs",
+          "Sequential Logs",
+          "Causal Sessions",
+          "Eventual Global Stores"
+        ],
+        "items": [
+          {
+            "badge": "Linearizable",
+            "label": "Spanner, CockroachDB, etcd, ZooKeeper",
+            "detail": "Consensus + quorum commits for strict real-time freshness on money, locks, and cluster metadata.",
+            "tone": "info"
+          },
+          {
+            "badge": "Sequential",
+            "label": "Kafka partitions & ZooKeeper local reads",
+            "detail": "Strict total order per partition backed by ISR (In-Sync Replicas) without cross-region real-time read locks.",
+            "tone": "info"
+          },
+          {
+            "badge": "Causal",
+            "label": "MongoDB Causal Sessions & Cosmos DB",
+            "detail": "Logical timestamps/tokens deliver all 4 session guarantees at local read latency.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Eventual",
+            "label": "Cassandra, DynamoDB, DNS, CDN",
+            "detail": "Ultra-fast ~5 ms local replies with TTL (Time To Live), tunable quorums, and CRDT (Conflict-free Replicated Data Type) merges.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Click through 1/4→4/4 to see how Spanner, Kafka, MongoDB, Cassandra, DynamoDB, and DNS implement each consistency level."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Choose the right consistency model for 4 real-world features",
+      "scene": {
+        "kind": "consistency-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick model by workload",
+        "moments": [
+          {
+            "label": "Bank Balance",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: Linearizable (Strong)</span><div class=\"rp-flow\"><code>Withdraw $500</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Quorum commit (~100 ms) · Zero double-spend</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>vault teller verifying your exact balance on the master ledger</b> before handing out cash: waiting 100 milliseconds is tiny compared to letting two cash machines dispense the same $500!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Linearizable (Strong) wins</small>Money cannot tolerate stale reads. If Account #101 has $500 and two concurrent withdrawals hit different replicas, anything weaker than <b>Linearizability</b> risks double-spending. Pay the ~<b>80–120 ms (milliseconds)</b> cross-region quorum <b>RTT (Round-Trip Time)</b> using Spanner, CockroachDB, or a synchronous primary <b>SQL (Structured Query Language)</b> ledger.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why weaker models fail</small>Eventual or even Causal consistency allows two independent withdrawals to both read $500 and succeed before replicas sync.</div>"
+          },
+          {
+            "label": "User Profile Edit",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: Read-Your-Writes (Session)</span><div class=\"rp-flow\"><code>Save new bio → Refresh</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Owner sees new bio · Friends sync in ~200 ms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating your <b>office nameplate on your own door</b>: you see the new plate immediately when you walk back in, while the building directory in the lobby updates a moment later!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Read-Your-Writes + Monotonic Reads wins</small>When a user updates their avatar or bio, <i>they</i> must see the change immediately on refresh (<b>Read-Your-Writes</b>) and never see it flicker back to the old version (<b>Monotonic Reads</b>). However, a friend on another continent seeing the new photo <b>200 ms (milliseconds)</b> later is completely harmless — no global linearizable lock needed!</div><div class=\"rp-card\" data-kind=\"good\"><small>Production recipe</small>Use an LSN / version token or a short 5-second <b>TTL (Time To Live)</b> primary-read window for the editing user, while everyone else reads fast local replicas.</div>"
+          },
+          {
+            "label": "Comment Reply Thread",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: Causal Consistency</span><div class=\"rp-flow\"><code>Post #1 → Reply #2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Reply never renders before Post #1</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>question-and-answer thread on a classroom board</b>: an answer must always be pinned beneath its question, whereas two unrelated questions from different students can sit in either column!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Causal Consistency wins</small>In social comments and chat threads, seeing “That's hilarious!” appear <i>before</i> the joke it replied to breaks conversation logic. <b>Causal Consistency</b> (especially <b>Writes-Follow-Reads</b>) enforces cause-before-effect across every replica while keeping writes fast (~<b>10–20 ms (milliseconds)</b>) and globally available without cross-region consensus.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why not Linearizable here?</small>Global linearizability would force every casual comment in Tokyo to wait for a US quorum just to order two totally unrelated threads.</div>"
+          },
+          {
+            "label": "View Counter",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Winner: Eventual (CRDT Counter)</span><div class=\"rp-flow\"><code>100k views/sec → Local +1 (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Batch & merge via CRDT → Converge</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Turnstiles at 10 stadium gates</b> counting fans separately and summing their totals every few seconds — nobody notices if the big screen reads 1,042,310 instead of 1,042,314 for two seconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Eventual Consistency + CRDT wins</small>At viral scale (e.g., 100,000 views/second), routing every increment through a single linearizable lock creates an instant bottleneck. Instead, increment locally in ~<b>5 ms (milliseconds)</b> using a <b>CRDT (Conflict-free Replicated Data Type)</b> grow-only counter (each replica tracks its own count and sums them cleanly) rather than naive <b>LWW (Last-Write-Wins)</b>, which would silently drop concurrent increments.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Infinite horizontal write scale, ~5 ms latency, and zero lost counts when partitions heal.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each feature to see why senior engineers match Bank Balance, Profile Edit, Comment Thread, and View Counter to four different consistency levels."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Consistency Models in a system design interview",
+      "scene": {
+        "kind": "consistency-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second pitch</span><div class=\"rp-flow\"><code>Strong → Causal → Session → Eventual</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pick weakest model that keeps feature correct</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>shipping menu with Overnight Courier, Tracked Delivery, and Standard Post</b>: you never pay overnight courier rates for flyers, and you never send a passport by untracked post!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Consistency models are a spectrum, not a binary switch. At the top, <b>Linearizability</b> gives real-time single-copy freshness for money and locks, but costs cross-region <b>RTT (Round-Trip Time)</b> and availability under <b>CAP (Consistency, Availability, Partition Tolerance)</b>. Below it, <b>Sequential</b> preserves one global order without real-time clocks, <b>Causal</b> preserves cause-before-effect for replies and chat, and <b>Session Guarantees</b> (Read-Your-Writes, Monotonic Reads) prevent jarring UI bugs on async replicas. At the bottom, <b>Eventual</b> delivers ~5 ms (milliseconds) local speed for counters and feeds. I always choose the weakest model per feature that still protects correctness.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Shows you design per-endpoint consistency pragmatically instead of blindly slapping “strong” or “eventual” onto an entire architecture.</div>"
+          },
+          {
+            "label": "Q1 · Strong vs Seq",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Linearizable vs Sequential</span><div class=\"rp-flow\"><code>Linearizable = Order + Wall Clock</code><span aria-hidden=\"true\">→</span><code>Sequential = Same Order (no real-time clock)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Watching a <b>live sports match on TV</b> (Linearizable: real-time score) versus watching a <b>2-second-delayed stream where every viewer sees plays in the exact same order</b> (Sequential)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Both guarantee all nodes agree on one single total order of operations. The key difference is <b>real wall-clock time</b>: <b>Linearizability</b> guarantees that if Write A finishes in real time before Read B starts, Read B must see A. <b>Sequential Consistency</b> drops the real-time requirement — a follower can serve a slightly older snapshot as long as every client sees operations in the exact same sequence without ever jumping backward.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>This is the #1 theory follow-up at senior levels — cleanly separating real-time recency from shared ordering proves deep understanding.</div>"
+          },
+          {
+            "label": "Q2 · Own Writes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Read-Your-Writes in practice</span><div class=\"rp-flow\"><code>Write returns LSN / version token</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Replica waits for token · Zero primary overload</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing a <b>numbered order ticket (#47)</b> to any pickup counter so the clerk makes sure batch #47 is ready before handing you your bag!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“To guarantee <b>Read-Your-Writes</b> without forcing global strong consistency, I have three practical options: first, route the editing user's reads to the Primary for a short <b>TTL (Time To Live)</b> window (say 5 seconds); second, return a monotonic <b>LSN (Log Sequence Number)</b> or version token on write and have any read replica wait until it catches up to that token; or third, use sticky replica routing for that session. The version-token approach scales best because read replicas still absorb most traffic.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus detail</small>Mentioning that carrying the highest-seen token also gives you <b>Monotonic Reads</b> for free is a huge senior signal.</div>"
+          },
+          {
+            "label": "Q3 · Why Eventual",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Speed + Global Uptime</span><div class=\"rp-flow\"><code>Skip cross-region consensus</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~5 ms local reads · Survives partitions</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>neighborhood corner store keeping milk in stock locally</b> instead of calling a national warehouse before ringing up every single carton!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“I choose <b>Eventual Consistency</b> when low latency (~<b>5 ms (milliseconds)</b> local replies), massive write throughput, and nonstop availability during network partitions matter more than instant global freshness — such as view counters, social feeds, product catalogs, shopping carts, and <b>DNS (Domain Name System)</b> caches. To avoid silent data loss from clock-skewed <b>LWW (Last-Write-Wins)</b>, I pair it with a <b>CRDT (Conflict-free Replicated Data Type)</b> or application-level merge.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common trap to avoid</small>Never say “eventual consistency means data might be lost forever” — eventual means replicas converge; losing concurrent updates happens only if you pick a poor conflict-resolution rule like blind <b>LWW (Last-Write-Wins)</b>.</div>"
+          },
+          {
+            "label": "Q4 · Strong Cost",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Physics + CAP tax</span><div class=\"rp-flow\"><code>Cross-region quorum (~100 ms RTT)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Higher latency + HTTP (Hypertext Transfer Protocol) 503 (Service Unavailable) on split</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Requiring <b>three bank managers in three cities to sign every $5 coffee receipt</b>: the audit trail is spotless, yet the morning coffee line grinds to a halt whenever one phone line drops!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Strong consistency (<b>Linearizability</b>) carries three real costs: first, <b>latency</b> — every write (and linearizable read) must pay cross-replica consensus <b>RTT (Round-Trip Time)</b>, often ~<b>80–120 ms (milliseconds)</b> across continents; second, <b>availability</b> — under <b>CAP (Consistency, Availability, Partition Tolerance)</b>, an isolated minority partition must reject requests instead of serving stale data; and third, <b>throughput limits</b> — single-leader or global lock contention caps writes per second on hot keys. That is why we isolate strong consistency strictly to money, inventory locks, and metadata.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Quantifying all three costs — latency, availability, and hot-key throughput — closes the loop on why the consistency spectrum exists.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions on Linearizable vs Sequential, Read-Your-Writes, Eventual consistency, and the cost of Strong consistency."
+      ],
+      "learned": 5
+    }
+  ]
+}

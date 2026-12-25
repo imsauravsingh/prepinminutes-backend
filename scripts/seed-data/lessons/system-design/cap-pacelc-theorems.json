@@ -1,0 +1,430 @@
+{
+  "slug": "cap-pacelc-theorems",
+  "title": "CAP & PACELC Theorems",
+  "subtitle": "Master CAP (Consistency, Availability, Partition Tolerance) and PACELC (if Partition → Availability or Consistency; Else → Latency or Consistency) to design real distributed databases.",
+  "level": "Advanced",
+  "minutes": 14,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Explain CAP (Consistency, Availability, Partition Tolerance) and why network partitions force a CP vs AP choice",
+    "Use PACELC (if Partition → Availability or Consistency; Else → Latency or Consistency) for the 99.9% normal time with no split",
+    "Avoid classic traps: why distributed CA systems do not exist and why CAP Consistency differs from ACID Consistency",
+    "Tune consistency per operation and map real databases (Spanner, DynamoDB, Cassandra, MongoDB, PostgreSQL) to PACELC",
+    "Pick CP, AP, or hybrid modes cleanly for ledgers, shopping carts, catalogs, and seat booking in system design interviews"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "CAP vs PACELC",
+      "tag": "PROBLEM",
+      "title": "Two theorems every distributed database architect must know",
+      "scene": {
+        "kind": "cap-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "CAP vs PACELC",
+        "moments": [
+          {
+            "label": "1 · CAP Theorem",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Emergency split rule</span><div class=\"rp-flow\"><code>Network splits (P)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Pick CP (fresh) or AP (always answers)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>bank branches whose phone line snaps</b> during a storm: either Branch B pauses withdrawals until the line heals so nobody overdrafts, or it keeps serving customers using slightly older balances!</div><div class=\"rp-card\" data-kind=\"what\"><small>What CAP means</small><b>CAP (Consistency, Availability, Partition Tolerance)</b> states that when a network link breaks between database replicas, a distributed store can guarantee either <b>C — Consistency</b> (specifically <i>linearizability</i>: every read sees the latest completed write as if there were one single copy) or <b>A — Availability</b> (every healthy node returns a non-error response), never both at once. <i>Note:</i> a <b>network partition (P)</b> is not a separate theorem — it is simply a real-world cable cut or packet drop that triggers this choice (explored visually in Step 2).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>CAP does <i>not</i> say “pick any 2 of 3 forever” — it only activates during a real network partition. When the network is healthy, you can have both fresh reads and high uptime.</div>"
+          },
+          {
+            "label": "2 · PACELC Theorem",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">The 99.9% everyday trade-off</span><div class=\"rp-flow\"><code>Normal healthy network (E)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pick Latency (5 ms) or Consistency (120 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running two <b>coffee shops across town with a working phone line</b>: even on a sunny day, do you wait on hold to sync every receipt (slower, 100% matching) or hand over the latte in 5 seconds and sync in the background (faster, briefly out of sync)?</div><div class=\"rp-card\" data-kind=\"what\"><small>What PACELC adds</small><b>PACELC (if Partition → Availability or Consistency; Else → Latency or Consistency)</b> extends CAP for the illustrative <b>99.9%</b> of normal time when there is <i>no</i> partition. Even on a healthy network, <b>replication (copying writes from one database node to backup replicas)</b> forces a trade-off between low <b>latency (response wait time in milliseconds)</b> and strong <b>consistency</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Mentioning PACELC immediately shows you understand everyday cross-region latency — not just rare network-cable cuts.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each theorem to compare what CAP governs (during splits) vs what PACELC adds (during normal healthy traffic)."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "CAP Theorem",
+      "tag": "TECHNIQUE",
+      "title": "CAP Theorem in action: what happens when a network partition hits",
+      "scene": {
+        "kind": "cap-theorem",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "CAP during a partition",
+        "moments": [
+          {
+            "label": "1 · What Is CAP Theorem? (C, A & P Explained)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">3 letters · Pick 2 during a split</span><div class=\"rp-flow\"><code>C + A + P (3 guarantees)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Network splits → Only 2 of 3 possible</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>notebook keepers in separate rooms</b> sharing one customer list: if the hallway door locks shut, you can either <b>keep both notebooks 100% identical by pausing updates</b> (Consistency) or <b>keep taking orders in both rooms</b> (Availability) — you cannot guarantee both while the door is locked!</div><div class=\"rp-card\" data-kind=\"what\"><small>Plain-English breakdown of C, A & P</small><b>CAP (Consistency, Availability, Partition Tolerance)</b> is a rule for distributed <b>DB (database)</b> systems with multiple copies:<br/>• <b>C — Consistency</b> (<i>linearizability</i>): every read returns the latest completed write, as if there were only one single copy.<br/>• <b>A — Availability</b>: every working server returns a valid, non-error answer (never a timeout or error page).<br/>• <b>P — Partition Tolerance</b>: the system keeps operating even when the network cable or link between servers breaks.<br/>The core law: <b>during a network split, you can only guarantee 2 of the 3</b> — and since P is unavoidable, you must choose <b>CP</b> or <b>AP</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why freshers mix this up</small>You do <i>not</i> throw away a letter on a normal healthy day! The forced 2-of-3 trade-off only kicks in when a network partition separates your servers.</div>"
+          },
+          {
+            "label": "2 · Why & Where We Use CAP (And How to Choose a DB)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">1-question DB picker</span><div class=\"rp-flow\"><code>Wrong data hurts → CP</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Downtime hurts → AP</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Running a <b>solo lemonade stand vs a city-wide chain</b>: a solo stand has one cash jar so CAP never applies, while a multi-branch chain needs a rule for whether to pause sales or keep serving if branches lose Wi-Fi!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where CAP applies & the 1-question rule</small>A <b>single-machine app</b> has no network between database copies, so it does not face CAP splits. Real distributed apps spanning multiple servers or regions <i>do</i> — like <b>banking ledgers, shopping carts, chat apps, and seat bookings</b>. Use this simple 1-question rule to pick a <b>DB (database)</b>:<br/>• <b>Does wrong or stale data hurt more? → Pick CP (Consistency + Partition Tolerance)</b> (payments, balances, ticket seats).<br/>• <b>Does downtime or a blocked button hurt more? → Pick AP (Availability + Partition Tolerance)</b> (shopping carts, social feeds, chat history).</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview shortcut</small>Ask “what is worse for my user during a 30-second outage: seeing a brief error screen (CP) or seeing slightly older data (AP)?” — that single answer picks your database class.</div>"
+          },
+          {
+            "label": "3 · Scenario 1: Healthy Network (No Split)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">No partition · C + A both work</span><div class=\"rp-flow\"><code>Write balance = $100</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Node A replicates → Node B ($100)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>cash registers plugged into the same live Wi-Fi</b> — when Register A rings up a sale, Register B sees the exact new balance a split second later, so every customer gets fast, accurate service.</div><div class=\"rp-card\" data-kind=\"what\"><small>How replication works normally</small>With a healthy link, <b>replication (copying writes from one database node to backup replicas)</b> keeps Node A and Node B in sync. Both <b>Consistency (linearizability)</b> and <b>Availability</b> hold at the same time — CAP is sleeping.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Every client reading from either replica sees the latest committed value without errors.</div>"
+          },
+          {
+            "label": "4 · Scenario 2: Network Partition Hits (P)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Link severed · Fork in the road</span><div class=\"rp-flow\"><code>Node A writes $100 → $80</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Link cut! Node B still holds $100</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>walkie-talkie battery dying between two ticket booths</b> right after Booth A sells the last concert seat — Booth B is still open, holds the old seat chart, and a buyer just walked up!</div><div class=\"rp-card\" data-kind=\"what\"><small>The exact CAP dilemma</small>A network partition cuts the wire between Node A and Node B. Node A accepts a new write (<code>balance = 80</code>), but cannot reach Node B (which still holds <code>100</code>). When a user now queries Node B, the database <i>must</i> choose between two painful options.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why you cannot have both</small>Node B either <b>refuses the request</b> (sacrificing Availability to stay Consistent) or <b>serves its stale <code>100</code></b> (sacrificing Consistency to stay Available).</div>"
+          },
+          {
+            "label": "5 · Scenario 3: Choose CP (Consistency Over Availability)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">CP · Consistency + Partition Tolerance</span><div class=\"rp-flow\"><code>Minority node gets request</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Returns HTTP 503 (Service Unavailable)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>locked ATM with an “Out of Service” sign</b> when the bank network drops — mildly annoying for a minute, but far better than letting someone withdraw the same $100 twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>How CP (Consistency + Partition Tolerance) works</small>In a <b>CP (Consistency + Partition Tolerance)</b> system, nodes require a <b>quorum (majority vote of replicas, e.g., 2 of 3)</b> before answering. The isolated minority node refuses reads/writes with <code>HTTP 503 (Service Unavailable)</code> so no user ever sees stale or contradictory state.</div><div class=\"rp-card\" data-kind=\"good\"><small>Concrete DB choices</small><b>Google Spanner</b>, <b>CockroachDB</b>, <b>ZooKeeper</b>, and <b>etcd</b> — ideal for bank ledgers, inventory counts, seat locks, and cluster coordination metadata.</div>"
+          },
+          {
+            "label": "6 · Scenario 4: Choose AP (Availability Over Consistency)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">AP · Availability + Partition Tolerance</span><div class=\"rp-flow\"><code>Both sides stay online</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Serve stale / diverge → Reconcile later</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>grocery stores accepting loyalty points offline</b> when the internet goes down — customers check out smoothly, and tonight headquarters merges both receipt logs!</div><div class=\"rp-card\" data-kind=\"what\"><small>How AP (Availability + Partition Tolerance) works</small>In an <b>AP (Availability + Partition Tolerance)</b> system, every reachable node keeps answering reads and writes using local data (<b>eventual consistency</b>: replicas may differ briefly, then converge once messages arrive). When the partition heals, conflicts are merged with rules like <b>LWW (Last Write Wins)</b> or a <b>CRDT (Conflict-free Replicated Data Type)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Concrete DB choices & watch-out</small><b>Cassandra</b>, <b>DynamoDB</b>, and <b>CouchDB</b> excel here. Watch out: <b>LWW (Last Write Wins)</b> relies on server clocks that can drift, silently dropping concurrent edits — use a <b>CRDT (Conflict-free Replicated Data Type)</b> or union merge when you cannot lose items (like shopping carts).</div>"
+          },
+          {
+            "label": "7 · CAP DBs (1/3) — CP Databases (Strong on Splits)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">CP · Consistency + Partition Tolerance</span><div class=\"rp-flow\"><code>Split hits minority node</code><span aria-hidden=\"true\">→</span><code>Reject write (HTTP 503) · zero stale data</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>armored bank truck</b>: if the intercom with HQ drops, the driver locks the vault door until the line returns — refusing a deposit beats letting someone spend the same rupee twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real CP databases & why teams pick them</small><b>Google Spanner</b> &amp; <b>CockroachDB</b> (global SQL ledgers using Raft/synchronized clocks), <b>Apache ZooKeeper</b> &amp; <b>etcd</b> (tiny cluster brain deciding who leads Kubernetes/Kafka), <b>Apache HBase</b> (strong big-table writes), and <b>MongoDB (w:majority)</b> when you require majority confirmation.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best fit</small>Payments, bank balances, last concert seat, distributed locks, and cluster leader election.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off</small>Minority side returns <b>HTTP 503 (Service Unavailable)</b> during a partition, and writes wait for majority confirmation.</div>"
+          },
+          {
+            "label": "7 · CAP DBs (2/3) — AP Databases (Always Available)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">AP · Availability + Partition Tolerance</span><div class=\"rp-flow\"><code>Split hits any node</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Accept write locally · merge after heal</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>24/7 ambulance team</b>: even if the radio is static, they treat the patient right now and sync the hospital chart once signal returns — never turning people away at the door!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real AP databases & why teams pick them</small><b>Apache Cassandra</b> &amp; <b>ScyllaDB</b> (masterless ring writing locally with zero single leader), <b>Amazon DynamoDB (default eventual reads)</b>, <b>Apache CouchDB</b> (offline-first sync), <b>Riak KV</b>, and <b>DNS (Domain Name System)</b> global caches.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best fit</small>Shopping carts, social feeds, likes/views counters, IoT (Internet of Things) telemetry, and global DNS records.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off</small>Brief stale reads and write conflicts after a partition heals — resolve with <b>CRDT (Conflict-free Replicated Data Type)</b> or union merge instead of blind clock-based <b>LWW (Last Write Wins)</b>.</div>"
+          },
+          {
+            "label": "7 · CAP DBs (3/3) — 1-Node & Tunable Databases",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Not fixed forever · Depends on config</span><div class=\"rp-flow\"><code>1 Box → Replicated Cluster</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Sync = CP · Async = AP · Tunable</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>single-chef food truck vs a franchise chain</b>: one chef needs no walkie-talkie (no CAP split possible). The moment you open a second kitchen, <i>your rulebook</i> decides whether kitchens call HQ first (<b>CP</b>) or cook solo (<b>AP</b>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>How traditional & tunable DBs behave</small><b>PostgreSQL / MySQL (1 node):</b> not distributed, so CAP does not apply. Add replicas with <b>sync / semi-sync</b> replication → behaves like <b>CP</b> (no lost writes, brief stall on split). Add <b>async</b> replicas → behaves like <b>AP</b> (fast, tiny lag loss window).<br/><b>Redis:</b> single node vs Sentinel/Cluster (async by default, can lose latest write on failover).<br/><b>Azure Cosmos DB:</b> lets you pick consistency level per query.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview gold</small>Always name the <b>exact mode or replication setting</b> (e.g., “DynamoDB with <code>ConsistentRead=true</code>” vs “default eventual reads”) — it separates real engineers from textbook memorizers!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "CAP Theorem Partition Lifecycle",
+        "subtitle": "From understanding C, A, and P to how a replicated database behaves before, during, and after a network split.",
+        "chain": [
+          "Understand C, A, P",
+          "Copy across DBs",
+          "Network split (P)",
+          "Pick CP or AP",
+          "Heal & reconcile"
+        ],
+        "items": [
+          {
+            "badge": "Basics",
+            "label": "Understand C, A, and P",
+            "detail": "Consistency (fresh reads), Availability (non-error replies), and Partition Tolerance (surviving broken links); pick CP when wrong data hurts, AP when downtime hurts.",
+            "tone": "info"
+          },
+          {
+            "badge": "Healthy",
+            "label": "Replication keeps nodes in sync",
+            "detail": "Writes copy cleanly between Node A and Node B; both Consistency (linearizability) and Availability hold.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Split (P)",
+            "label": "Network partition isolates replicas",
+            "detail": "Dropped packets or a cut link stop replication, so nodes cannot tell whether peers crashed or are just unreachable.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Choice",
+            "label": "Pick CP or AP behavior",
+            "detail": "CP (Consistency + Partition Tolerance) rejects minority traffic with HTTP 503 (Service Unavailable); AP (Availability + Partition Tolerance) keeps serving potentially stale data.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Heal",
+            "label": "Network recovers & state reconciles",
+            "detail": "CP catches up followers from the leader log; AP merges diverged writes via LWW (Last Write Wins) or CRDT (Conflict-free Replicated Data Type).",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→9 to learn C, A & P from scratch, how to pick a DB, CP vs AP behavior, and each real CAP database category (CP, AP, and 1-Node / Tunable)."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "PACELC",
+      "tag": "TECHNIQUE",
+      "title": "PACELC Theorem: the latency vs consistency trade-off you pay every day",
+      "scene": {
+        "kind": "cap-pacelc",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "PACELC everyday trade-off",
+        "moments": [
+          {
+            "label": "1 · What Is PACELC & Why CAP Needs It",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">6 letters · Covers the 99.9% normal day</span><div class=\"rp-flow\"><code>If P → A or C</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Else (E) → Latency (L) or Consistency (C)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Buying a car by only asking <b>“how do the airbags work in a crash?”</b> (CAP) while ignoring <b>gas mileage on your daily commute</b> (PACELC) — you spend 99.9% of your life commuting, not crashing!</div><div class=\"rp-card\" data-kind=\"what\"><small>Every letter of PACELC decoded</small><b>PACELC (if Partition → Availability or Consistency; Else → Latency or Consistency)</b> was introduced by Daniel Abadi to cover what CAP ignores:<br/>• <b>P</b> = If there is a <b>Partition</b> → choose <b>A</b> (<b>Availability</b>) or <b>C</b> (<b>Consistency</b>) — that is classic CAP.<br/>• <b>E</b> = <b>Else</b> (normal healthy network, illustrative <b>99.9%</b> of the time) → choose <b>L</b> (<b>Latency</b>: fast local reply) or <b>C</b> (<b>Consistency</b>: wait for replicas to agree).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why CAP alone isn't enough</small>Network cable cuts are rare, but every single user request on a normal day pays the Latency vs Consistency trade-off.</div>"
+          },
+          {
+            "label": "2 · Normal-Day Trade-off: Latency (5 ms) vs Consistency (120 ms)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Zero outage · Still a real trade-off</span><div class=\"rp-flow\"><code>Local reply (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">vs Cross-region quorum (~120 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>office in New York updating a shared ledger with London</b> on a crystal-clear phone line: either you answer the customer at your desk in <b>5 seconds</b> and email London later (fast, briefly out of sync), or you put the customer on hold until London confirms the update (<b>120 seconds</b>, 100% matching)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why healthy networks still force a choice</small>Even with zero outages, <b>replication (copying writes across regions)</b> obeys the speed of light. Answering from your local replica takes ~<b>5 ms</b> of <b>latency (response wait time in milliseconds)</b>, but a reader in another region may briefly see stale data. Waiting for a cross-region <b>quorum (majority vote of replicas)</b> guarantees fresh reads everywhere, but adds ~<b>120 ms</b> to every request.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this matters in design</small>You cannot cheat fiber-optic physics between continents — every distributed database must decide whether speed (<b>EL</b>) or strict freshness (<b>EC</b>) wins on normal days.</div>"
+          },
+          {
+            "label": "3 · PC / EC (Strong Consistency Always)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Strictest safety · Higher latency</span><div class=\"rp-flow\"><code>Partition → C · Else → C</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Wait for quorum (~120 ms) · Zero stale reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>notary who calls headquarters to verify every signature</b> before stamping a deed — whether the phone line is fine or flickering, they refuse to guess so the paperwork is always 100% ironclad.</div><div class=\"rp-card\" data-kind=\"what\"><small>How PC/EC (Partition → Consistency / Else → Consistency) works</small><b>PC/EC (Partition → Consistency / Else → Consistency)</b> systems always prioritize <b>linearizability (every read sees the latest completed write)</b>. During a partition they block minority nodes (<b>PC</b>); during normal operation they still wait for synchronous replica confirmation (<b>EC</b>), trading higher latency (for example, ~120 ms cross-region) for zero stale reads.</div><div class=\"rp-card\" data-kind=\"good\"><small>Real-world examples</small>Google Spanner, CockroachDB, HBase, and VoltDB — built for financial ledgers, global identity, and strict transactional state.</div>"
+          },
+          {
+            "label": "4 · PA / EL (Fast Latency Always)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Ultra-fast · Eventual consistency</span><div class=\"rp-flow\"><code>Partition → A · Else → L</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Local reply (~5 ms) · Async replication</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Updating a <b>local sticky board at your desk</b> and syncing a text backup to the other office in the background — you reply in 5 milliseconds, and the other office catches up a moment later!</div><div class=\"rp-card\" data-kind=\"what\"><small>How PA/EL (Partition → Availability / Else → Latency) works</small><b>PA/EL (Partition → Availability / Else → Latency)</b> systems follow <b>BASE (Basically Available, Soft state, Eventually consistent)</b>. During a partition they keep accepting traffic (<b>PA</b>); during normal operation they answer from the nearest replica in ~<b>5 ms</b> (<b>EL</b>) and replicate asynchronously in the background.</div><div class=\"rp-card\" data-kind=\"good\"><small>Real-world examples</small>Apache Cassandra (default quorum-one reads), Amazon DynamoDB (default eventual reads), and Riak — ideal for social feeds, IoT (Internet of Things) telemetry, and shopping carts.</div>"
+          },
+          {
+            "label": "5 · Hybrids: PC / EL & PA / EC (Tunable Databases)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Best-of-both tuning</span><div class=\"rp-flow\"><code>PC/EL or PA/EC</code><span aria-hidden=\"true\">→</span><code>Different choices when healthy vs split</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>cafe that takes fast orders on busy days</b> (fast latency) but <b>freezes refunds if headquarters disconnects</b> (<b>PC/EL</b>), or the reverse — <b>normally checks headquarters carefully so balances match</b>, yet <b>takes orders offline during an outage and reconciles later</b> (<b>PA/EC</b>) — different rules for normal days vs emergencies!</div><div class=\"rp-card\" data-kind=\"what\"><small>How hybrid modes work</small><b>PC/EL (Partition → Consistency / Else → Latency)</b> — like Yahoo PNUTS or a leader-based DB with async read replicas — serves fast ~5 ms local reads when healthy (<b>EL</b>) while refusing minority writes during a split (<b>PC</b>). <b>PA/EC (Partition → Availability / Else → Consistency)</b> — like MongoDB with majority reads/writes when healthy or configurable DynamoDB strong modes — keeps strong reads normally (<b>EC</b>) yet degrades to available local reads if a split occurs (<b>PA</b>).</div><div class=\"rp-card\" data-kind=\"why\"><small>Key takeaway</small>A database's PACELC class is not a fixed tattoo — modern databases let you pick strong or fast behavior depending on the table and query.</div>"
+          },
+          {
+            "label": "6 · PACELC DBs (1/4) — PC / EC (Strong Always)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">PC/EC · Strong on split AND normal</span><div class=\"rp-flow\"><code>Write across regions</code><span aria-hidden=\"true\">→</span><code>Wait for quorum (~120 ms) · always fresh</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>notary signing a property deed</b>: even on a calm sunny Tuesday, they call the central registry to double-check ownership before stamping — slower, but zero mistakes ever!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real PC/EC databases & how they work</small><b>Google Spanner</b> (TrueTime atomic clocks across regions), <b>CockroachDB</b> (Raft consensus groups), <b>Apache ZooKeeper</b> (leader metadata coordination), <b>Apache HBase</b> (strong single-region writes), and <b>VoltDB</b> (in-memory strict SQL). Every write pays normal-day cross-node wait time so reads never see stale data.</div><div class=\"rp-card\" data-kind=\"good\"><small>Best fit</small>Money ledgers, double-entry accounting, seat/ticket locking, and service discovery / leader metadata.</div>"
+          },
+          {
+            "label": "6 · PACELC DBs (2/4) — PA / EL (Fast Always)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">PA/EL · Available & ultra-fast</span><div class=\"rp-flow\"><code>Write hits nearest node</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Reply ~5 ms · sync copy later</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Posting a <b>like counter</b> at a local store: you jot +1 on your notepad immediately in 5 seconds and text headquarters later — shoppers never wait on hold!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real PA/EL databases & how they work</small><b>Amazon DynamoDB (default eventual reads)</b>, <b>Apache Cassandra (default)</b>, <b>ScyllaDB</b>, and <b>Riak KV</b>. Writes succeed fast on the nearest node/quorum and replicate asynchronously in the background, optimizing for low <b>latency (~5 ms)</b> and massive global throughput.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Readers in another region may momentarily see slightly older data until background replication catches up (eventual consistency).</div>"
+          },
+          {
+            "label": "6 · PACELC DBs (3/4) — PC / EL (Split-Safe, Fast Normal)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">PC/EL · Fast normal, safe on split</span><div class=\"rp-flow\"><code>Healthy → ~5 ms local read</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Split → refuse conflicting write</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>neighborhood cafe with a phone line to HQ</b>: on normal busy mornings, the barista serves from the local menu sheet fast; if the phone line snaps, they pause refunds until HQ reconnects!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real PC/EL examples & how they work</small><b>Yahoo! PNUTS</b> (famous timeline consistency — records follow one ordered history per key while serving fast local reads) and <b>leader-based DBs with async read replicas</b> (reads hit nearby fast replicas during normal traffic, while minority splits cannot promote a rogue leader).</div><div class=\"rp-card\" data-kind=\"good\"><small>Best fit</small>User profiles, session preferences, and read-heavy apps that want low read latency without risking split-brain writes.</div>"
+          },
+          {
+            "label": "6 · PACELC DBs (4/4) — PA / EC (Tunable Hybrids)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">PA/EC · Consistent normal, stays up</span><div class=\"rp-flow\"><code>Healthy → strong read</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Split → stay available / tune per query</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>dimmer switch instead of a plain light switch</b>: dial it all the way up for checkout payments (fresh &amp; safe) and dial it down for product view counts (blazing fast &amp; always online)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Real PA/EC & tunable databases</small><b>MongoDB</b> (configure <code>w:majority</code> + read concern <code>linearizable</code> for strong consistency, or lower settings for speed/availability) and <b>Azure Cosmos DB</b> (offers 5 explicit consistency levels: Strong, Bounded Staleness, Session, Consistent Prefix, Eventual).</div><div class=\"rp-card\" data-kind=\"why\"><small>Senior interview takeaway</small>Real-world systems rarely choose one global letter forever — they pick a tunable database and match each endpoint's setting to business risk.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "PACELC Decision Flow",
+        "subtitle": "Decode P-A-C-E-L-C, then answer two linked questions: what happens during a rare partition, and what happens during the 99.9% normal time.",
+        "chain": [
+          "Decode P-A-C-E-L-C",
+          "If Partition (P)",
+          "Pick A or C",
+          "Else Normal (E)",
+          "Pick Latency or Consistency"
+        ],
+        "items": [
+          {
+            "badge": "Decode",
+            "label": "Read the 6 letters in plain English",
+            "detail": "If Partition (P) → Availability (A) or Consistency (C); Else (E) → Latency (L) or Consistency (C).",
+            "tone": "info"
+          },
+          {
+            "badge": "If P",
+            "label": "A network partition occurs",
+            "detail": "Replicas cannot communicate across the broken link; the classic CAP emergency rule kicks in.",
+            "tone": "bad"
+          },
+          {
+            "badge": "A vs C",
+            "label": "Choose Availability (PA) or Consistency (PC)",
+            "detail": "PA keeps serving requests with possible staleness; PC rejects minority requests with HTTP 503 (Service Unavailable).",
+            "tone": "warn"
+          },
+          {
+            "badge": "Else (E)",
+            "label": "Normal healthy network (99.9% of time)",
+            "detail": "Packets flow normally between regions, yet speed-of-light network hops still take tens of milliseconds.",
+            "tone": "info"
+          },
+          {
+            "badge": "L vs C",
+            "label": "Choose Latency (EL) or Consistency (EC)",
+            "detail": "EL answers locally in ~5 ms with async replication; EC waits ~120 ms for a cross-region quorum so every read is fresh.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→5 to decode P-A-C-E-L-C, see the normal-day 5 ms vs 120 ms trade-off, and compare PC/EC, PA/EL, and hybrids."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Real World",
+      "tag": "TECHNIQUE",
+      "title": "Real-world nuances: myths, ACID vs CAP, and per-operation tuning",
+      "scene": {
+        "kind": "cap-nuance",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Real-world CAP & PACELC",
+        "moments": [
+          {
+            "label": "1 · Why \"CA\" Doesn't Exist",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Myth busted · No distributed CA</span><div class=\"rp-flow\"><code>Claim: “My DB is CA”</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">1 cable cut → Instantly becomes CP or AP</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Designing a <b>delivery fleet by assuming traffic jams never happen</b> — the moment one highway closes, your trucks still have to either wait (CP) or take an unverified detour (AP)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why CA (Consistency + Availability) is impossible in distributed systems</small>Textbooks often label a single-node PostgreSQL server as <b>CA (Consistency + Availability)</b> because it has no network between replicas to split. The second you add a second node over a network, partitions <i>will</i> happen — so every truly distributed <b>DB (database)</b> is really <b>CP</b> or <b>AP</b> under a split.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Interview trap</small>Never say “we will use a CA distributed database.” Even a single-node DB goes completely offline if that one machine loses power or its network card fails.</div>"
+          },
+          {
+            "label": "2 · CAP C ≠ ACID C",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Same word · Two meanings!</span><div class=\"rp-flow\"><code>CAP C = Linearizability</code><span aria-hidden=\"true\">→</span><code>ACID C = Schema & business rules</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The word <b>“bank”</b> meaning both a <b>riverbank</b> and a <b>money bank</b> — same spelling, totally different concepts!</div><div class=\"rp-card\" data-kind=\"what\"><small>Separating CAP Consistency from ACID Consistency</small><b>CAP Consistency</b> means <b>linearizability (every read across all replicas sees the latest completed write)</b>. In <b>ACID (Atomicity, Consistency, Isolation, Durability)</b>, <b>Consistency</b> means a transaction preserves database invariants — like foreign keys, unique constraints, and <code>balance &gt;= 0</code>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>An <b>ACID</b> single-node DB can enforce <code>balance &gt;= 0</code>, yet once you add an async read replica it stops being <b>CAP-consistent</b> because a reader on the lagging replica can still see an older balance.</div>"
+          },
+          {
+            "label": "3 · Per-Operation Tuning",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Not a whole-DB binary switch</span><div class=\"rp-flow\"><code>Same DB · Two endpoints</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Checkout = Quorum (CP) · Feed = Local (AP)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Choosing <b>registered signature mail for a passport</b> and <b>regular fast post for a birthday card</b> — both travel through the exact same postal service!</div><div class=\"rp-card\" data-kind=\"what\"><small>Tunable consistency per request</small>Modern distributed databases let you tune consistency per <b>API (Application Programming Interface)</b> endpoint instead of locking the entire cluster. In <b>DynamoDB</b>, set <code>ConsistentRead=true</code> (<b>PC/EC</b>, higher latency) for balance checks and <code>ConsistentRead=false</code> (<b>PA/EL</b>, ~5 ms) for product views. In <b>Cassandra</b>, with <code>N=3</code> total replicas, writing to <code>W=2</code> and reading from <code>R=2</code> guarantees <code>W + R &gt; N</code> (<code>2 + 2 &gt; 3</code>) — so your write set and read set <b>must overlap on at least 1 replica</b> that holds the latest value, while <code>W=1, R=1</code> skips overlap for ultra-low latency.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>You only pay the ~120 ms cross-region quorum tax on the 5% of critical writes that truly require strict freshness.</div>"
+          },
+          {
+            "label": "4 · Real DB Matrix",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Map real databases to PACELC</span><div class=\"rp-flow\"><code>Spanner / Cockroach → PC/EC</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cassandra / DynamoDB → PA/EL (tunable)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Picking a <b>vehicle from a garage</b>: an armored van (PC/EC) for cash, a courier scooter (PA/EL) for flyers, and a hybrid SUV (tunable) when one trip needs both!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where popular databases land</small><b>Google Spanner &amp; CockroachDB</b>: <b>PC/EC</b> (strong quorum + synchronized clocks/Raft — shared timekeeping and leader-agreement protocol). <b>PostgreSQL (sync replica)</b>: <b>PC/EC</b>; with async read replicas: <b>PC/EL</b>. <b>MongoDB</b>: <b>PC/EC</b> by default (single primary), tunable to <b>PA/EL</b> with secondary reads. <b>Cassandra &amp; DynamoDB</b>: <b>PA/EL</b> by default (<b>BASE</b>), tunable toward stronger quorum reads per call.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview gold</small>Naming the exact PACELC class <i>and</i> the tunable knob (like DynamoDB <code>ConsistentRead</code> or Cassandra quorum) proves hands-on architecture depth.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Real-World Engineering Checklist",
+        "subtitle": "How senior engineers move from textbook CAP slogans to production database configuration.",
+        "chain": [
+          "Real network splits",
+          "Separate CAP vs ACID",
+          "Tune per endpoint",
+          "Pick right DB mode"
+        ],
+        "items": [
+          {
+            "badge": "Reality",
+            "label": "Accept that partitions always happen",
+            "detail": "Drop the “CA distributed DB” myth — every multi-node database must define CP or AP behavior under a split.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Clarity",
+            "label": "Separate CAP C from ACID C",
+            "detail": "CAP Consistency = linearizability across replicas; ACID Consistency = schema constraints and invariants.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Tune",
+            "label": "Pick consistency per endpoint",
+            "detail": "Use strong quorum reads for money or seat locks, and fast ~5 ms local reads for feeds and catalogs.",
+            "tone": "info"
+          },
+          {
+            "badge": "Select",
+            "label": "Match the DB's PACELC class",
+            "detail": "Map Spanner/CockroachDB (PC/EC), Cassandra/DynamoDB (PA/EL, tunable), and PostgreSQL/MongoDB to your exact SLA (Service Level Agreement).",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to bust the CA myth, separate CAP C from ACID C, and map real databases to PACELC."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Choose the right CAP & PACELC mode for 4 real workloads",
+      "scene": {
+        "kind": "cap-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick CAP & PACELC by workload",
+        "moments": [
+          {
+            "label": "1 · Bank Ledger",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Winner: PC / EC (CP)</span><div class=\"rp-flow\"><code>Transfer $500</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Quorum commit (~120 ms) · Block on split</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bank vault that locks its door during a power flicker</b> rather than letting two people withdraw the same $500 bill at the same time!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why PC/EC (Partition → Consistency / Else → Consistency) wins</small>Double-spending is catastrophic, whereas a rare <code>HTTP 503 (Service Unavailable)</code> or an extra ~<b>120 ms</b> cross-region <b>quorum (majority vote of replicas)</b> wait is completely acceptable. Use a <b>CP</b>, <b>PC/EC</b> store like Spanner, CockroachDB, or PostgreSQL with synchronous replication.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why AP fails here</small>An <b>AP (Availability + Partition Tolerance)</b> ledger would allow conflicting withdrawals during a partition, turning a 10-second network blip into a costly financial reconciliation nightmare.</div>"
+          },
+          {
+            "label": "2 · Shopping Cart",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: PA / EL (AP + CRDT)</span><div class=\"rp-flow\"><code>Add item (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Never block checkout · Merge 200-byte carts</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Letting a shopper <b>keep tossing groceries into their basket</b> even if the store's intercom glitches — if two baskets get merged later, seeing one extra item is easy to remove, whereas locking the cart loses the sale!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why PA/EL (Partition → Availability / Else → Latency) wins</small>This is the classic Amazon Dynamo paper example: an unavailable “Add to Cart” button directly loses revenue. A <b>PA/EL</b> store answers locally in ~<b>5 ms</b> and merges two diverged ~<b>200</b>-byte carts on heal using a <b>CRDT (Conflict-free Replicated Data Type)</b> — a data structure that merges concurrent edits automatically without losing items — with an <i>add-wins set</i> (if one side adds an item while another deletes or edits it, the add wins) instead of <b>LWW (Last Write Wins)</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Checkout stays 99.99% responsive worldwide, while actual payment charging switches to a strict <b>CP</b> ledger at the final step.</div>"
+          },
+          {
+            "label": "3 · Product Catalog",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Winner: PA / EL or PC / EL</span><div class=\"rp-flow\"><code>Browse items (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Serve fast local replica · Sync in seconds</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing out <b>printed restaurant menus</b> while the chef updates today's soup description — a 2-second delay on a photo or description hurts nobody, and every table gets a menu instantly!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why low-latency EL (Else → Latency) wins</small>Catalog browsing is 99% reads where speed drives conversion. Serving from local read replicas (<b>PA/EL</b> or <b>PC/EL</b>) delivers ~<b>5 ms</b> page loads with <b>eventual consistency (replicas converge once updates arrive)</b>, while admin edits still write safely to a primary DB.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch later</small>Keep the browse catalog fast (<b>EL</b>), but validate the <i>final price and stock count</i> against a strong <b>PC/EC</b> source right when the shopper clicks “Pay.”</div>"
+          },
+          {
+            "label": "4 · Seat Booking",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Winner: Hybrid (EL browse + PC/EC lock)</span><div class=\"rp-flow\"><code>Browse map (~5 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Lock Seat 12A → Strong CP quorum (~120 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Letting <b>10,000 fans look at a stadium map at once</b> (fast), but handing the <b>one physical key for Seat 12A</b> through a single locked window so two fans never sit in the same chair!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why a per-operation hybrid wins</small>Do not force one label onto the whole app! Use fast <b>PA/EL</b> or <b>PC/EL</b> cached/replica reads (~<b>5 ms</b>) for browsing the seat map, and switch to strict <b>CP</b> / <b>PC/EC</b> (linearizable lock or conditional quorum write) for the 10-minute reservation hold on Seat 12A.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview standout</small>Splitting read browsing (<b>EL</b>) from the critical seat-lock write (<b>PC/EC</b>) is the exact pattern senior engineers use for Ticketmaster, airlines, and hotels.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world workload to see which CAP / PACELC mode wins — and why hybrid per-operation designs dominate."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain CAP & PACELC Theorems in an interview",
+      "scene": {
+        "kind": "cap-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>CAP (Partition: CP vs AP)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">PACELC (Normal: Latency vs Consistency)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Two rules for every distributed database</b>: an <i>emergency rule</i> when the phone line snaps (<b>CAP</b>) and a <i>daily commute rule</i> when the line is healthy (<b>PACELC</b>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“In any distributed database, network partitions are unavoidable, so <b>CAP (Consistency, Availability, Partition Tolerance)</b> forces a choice during a split: <b>CP</b> rejects minority requests to preserve linearizability, while <b>AP</b> stays available with eventual consistency and merges conflicts later. For the normal healthy state, <b>PACELC</b> captures the everyday trade-off between low local <b>Latency</b> and strong cross-region <b>Consistency</b>. In real systems, I tune this per endpoint — using strict <b>PC/EC</b> for ledgers or seat locks and fast <b>PA/EL</b> for carts and catalogs.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Covers CAP, unavoidable partitions, PACELC, and per-operation tuning in 30 clear seconds without falling for the “pick 2 of 3” or “CA” myths.</div>"
+          },
+          {
+            "label": "Q1 · Why Not CA?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Classic trap · Distributed CA</span><div class=\"rp-flow\"><code>“Pick CA” in distributed DB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Impossible — partitions are physics</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Trying to build an <b>outdoor wedding with a “no rain” button</b> — you cannot switch off the weather, so you must pick a tent plan (CP) or umbrellas (AP)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A distributed <b>CA (Consistency + Availability)</b> system does not exist because you cannot opt out of <b>Network Partitions (P)</b> — switches crash, fiber gets cut, and packets drop. Single-node databases are sometimes called CA only because they are not distributed; the moment you replicate across nodes, you must choose <b>CP</b> or <b>AP</b> when the link splits.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “PostgreSQL is CA so I'll shard it (split data across multiple machines) for CA at scale” — sharding or replicating immediately introduces network partitions!</div>"
+          },
+          {
+            "label": "Q2 · CAP C vs ACID C",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Terminology check</span><div class=\"rp-flow\"><code>CAP C = Linearizability</code><span aria-hidden=\"true\">→</span><code>ACID C = Valid invariants & rules</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking whether <b>all clocks in a house show the exact same second</b> (CAP C) versus checking that <b>no clock ever shows 25:00</b> (ACID C)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“They share the letter C, but mean completely different things. <b>CAP Consistency</b> is <b>linearizability</b> — every read across all replicas sees the latest completed write as if there were one copy. <b>ACID (Atomicity, Consistency, Isolation, Durability) Consistency</b> means every transaction leaves the database obeying its schema rules and invariants, like foreign keys or non-negative balances.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Separates candidates who actually understand distributed replication from those who memorized acronyms.</div>"
+          },
+          {
+            "label": "Q3 · Why PACELC?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Normal-time latency vs freshness</span><div class=\"rp-flow\"><code>If P → A or C</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Else (healthy) → Latency or Consistency</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Judging an airline not just on <b>emergency landings</b> (CAP), but on whether it flies <b>nonstop or makes a long layover on every normal flight</b> (PACELC)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“CAP only describes behavior during a rare network partition. <b>PACELC (if Partition → Availability or Consistency; Else → Latency or Consistency)</b> explains the everyday trade-off when the network is healthy: either replicate synchronously across regions for strong <b>Consistency (EC)</b> at higher latency, or answer immediately from a local replica for low <b>Latency (EL)</b> with eventual consistency.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Shows you think about cross-region user latency and replication cost even when nothing is broken.</div>"
+          },
+          {
+            "label": "Q4 · Mix CP & AP",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Real-world hybrid architecture</span><div class=\"rp-flow\"><code>One app · Two guarantees</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">AP/EL for browse & carts · CP/EC for money</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>airport using fast self-scan kiosks for boarding info</b> (AP/EL) and a <b>strict passport booth for border control</b> (CP/EC) inside the exact same terminal!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Yes — almost every large system mixes <b>CP</b> and <b>AP</b> by operation, not just one label for the whole app. In an e-commerce or ticket-booking platform, I serve the product catalog and shopping cart with fast <b>PA/EL</b>, and switch to strict <b>PC/EC</b> quorum writes for inventory deduction, seat locking, and payment ledgers. After a partition heals on the <b>AP</b> side, I avoid plain <b>LWW (Last Write Wins)</b> where server clock drift can silently drop edits, and instead reconcile diverged carts with a <b>CRDT (Conflict-free Replicated Data Type)</b> or set-union merge.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Demonstrates pragmatic system design: paying the latency and availability cost of strong consistency only where business correctness demands it.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions on CAP, PACELC, ACID vs CAP, and hybrid CP/AP systems."
+      ],
+      "learned": 5
+    }
+  ]
+}

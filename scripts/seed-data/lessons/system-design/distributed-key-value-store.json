@@ -1,0 +1,1090 @@
+{
+  "slug": "distributed-key-value-store",
+  "title": "Design a Key-Value Store (Dynamo)",
+  "subtitle": "Design a planet-scale leaderless Key-Value Store like Amazon Dynamo and Apache Cassandra: partition 30 TB (terabytes) across a consistent-hashing ring, tune N/W/R quorums, write fast with WAL (Write-Ahead Log) and LSM-tree (Log-Structured Merge-tree) storage, and heal crashes via Gossip and Merkle trees.",
+  "level": "Practice",
+  "minutes": 20,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "clients",
+      "label": "Clients",
+      "caption": "100K ops/s peak",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "lb",
+      "label": "Load\nBalancer",
+      "sub": "any healthy node",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "route",
+      "u": 5.5,
+      "v": 4,
+      "size": 0.94
+    },
+    {
+      "id": "coord",
+      "label": "Coordinator\nNode",
+      "sub": "hash + quorum",
+      "shape": "hex",
+      "color": "server",
+      "icon": "split",
+      "u": 11,
+      "v": 4,
+      "size": 0.98
+    },
+    {
+      "id": "gossip",
+      "label": "Gossip\nRing",
+      "sub": "heartbeats",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "heart",
+      "u": 11,
+      "v": -3,
+      "size": 0.88
+    },
+    {
+      "id": "wal",
+      "label": "WAL +\nLSM-Tree",
+      "sub": "fast disk engine",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "layers",
+      "u": 11,
+      "v": 11,
+      "size": 0.88
+    },
+    {
+      "id": "merkle",
+      "label": "Merkle\nTree",
+      "sub": "anti-entropy",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "rotate",
+      "u": 5.5,
+      "v": 11,
+      "size": 0.88
+    },
+    {
+      "id": "nodeA",
+      "label": "Node A",
+      "sub": "primary owner",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 17,
+      "v": -1.8,
+      "size": 0.84
+    },
+    {
+      "id": "nodeB",
+      "label": "Node B",
+      "sub": "replica 2",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 17,
+      "v": 4,
+      "size": 0.84
+    },
+    {
+      "id": "nodeC",
+      "label": "Node C",
+      "sub": "replica 3",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 17,
+      "v": 9.8,
+      "size": 0.84
+    }
+  ],
+  "links": [
+    {
+      "a": "clients",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "coord"
+    },
+    {
+      "a": "coord",
+      "b": "nodeA",
+      "via": [
+        [
+          14,
+          4
+        ],
+        [
+          14,
+          -1.8
+        ]
+      ]
+    },
+    {
+      "a": "coord",
+      "b": "nodeB"
+    },
+    {
+      "a": "coord",
+      "b": "nodeC",
+      "via": [
+        [
+          14,
+          4
+        ],
+        [
+          14,
+          9.8
+        ]
+      ]
+    },
+    {
+      "a": "coord",
+      "b": "gossip",
+      "dash": true
+    },
+    {
+      "a": "gossip",
+      "b": "nodeA",
+      "dash": true,
+      "via": [
+        [
+          17,
+          -3
+        ]
+      ]
+    },
+    {
+      "a": "coord",
+      "b": "wal",
+      "dash": true
+    },
+    {
+      "a": "wal",
+      "b": "nodeC",
+      "dash": true,
+      "via": [
+        [
+          17,
+          11
+        ]
+      ]
+    },
+    {
+      "a": "coord",
+      "b": "merkle",
+      "dash": true,
+      "via": [
+        [
+          8.2,
+          4
+        ],
+        [
+          8.2,
+          11
+        ]
+      ]
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Split 30 TB (terabytes) of keys across storage nodes using consistent hashing and virtual nodes so adding or losing a server moves minimal data",
+    "Tune N, W, and R quorums (W + R > N for strong reads vs lower W/R for fast availability) under the CAP (Consistency, Availability, Partition Tolerance) trade-off",
+    "Handle 100K peak QPS (Queries Per Second) under 10 ms (milliseconds) p99 (99th percentile) using WAL (Write-Ahead Log), RAM (Random Access Memory) memtables, and LSM-tree (Log-Structured Merge-tree) SSTable (Sorted String Table) files",
+    "Survive crashes and network splits with hinted handoff, read repair, vector clocks vs LWW (Last-Write-Wins), Gossip heartbeats, and Merkle tree sync",
+    "Answer senior Dynamo interview follow-ups on node crashes, stale reads, split-brain conflicts, and live cluster expansion"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, see what a distributed key-value store does for everyday users",
+      "scene": {
+        "kind": "dyn-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · End-user view</span><div class=\"rp-flow\"><code>1 single locker crashes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">user:42 & cart:9 unreachable · App fails!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping every shopper's coat and bag inside <b>one tiny locker room with a single door</b>: if that one door jams during a holiday sale, nobody can open their profile or shopping cart!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why one single storage machine fails at scale</small>When millions of people save profiles (<code>user:42 → Maya</code>) or shopping carts (<code>cart:9 → 2 items</code>) at once, one computer quickly runs out of space and turns into a single weak link. Press <b>Next</b> to see how we fix it!</div>"
+          },
+          {
+            "label": "2 · Save a Key",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Simple lookup · Key → Value</span><div class=\"rp-flow\"><code>PUT user:42 \"Maya\"</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Saved in Locker A · Fast GET lookup</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dropping your backpack into a <b>numbered train-station locker</b>: you do not fill out a big form — you just hand over a short locker label (the <b>key</b>, like <code>user:42</code> or <code>cart:9</code>) and store whatever is inside (the <b>value</b>, like <code>Maya</code> or <code>2 items</code>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the app saves and fetches</small>Every item has a short label (like <code>user:42</code> or <code>cart:9</code>) and a saved value (<code>Maya</code> or <code>2 items</code>). To save (<code>PUT</code>) or read (<code>GET</code>) it back, the app just asks by that label — simple, fast, and instant.</div>"
+          },
+          {
+            "label": "3 · Copy to 3 Servers",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Built-in safety · 3 copies</span><div class=\"rp-flow\"><code>PUT user:42 once</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Copied to Locker A, Locker B & Locker C</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing your flight ticket number on <b>three separate sticky notes</b> — one in your wallet, one in your bag, and one with your travel buddy — so losing one never ruins your trip!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the cluster protects every save</small>Behind the scenes, the moment the app runs <code>PUT</code>, the system quietly sends copies of your key into <b>3 different lockers</b> (<code>Locker A</code>, <code>Locker B</code>, and <code>Locker C</code>). Even if one machine melts down, two fresh copies are already safe.</div>"
+          },
+          {
+            "label": "4 · Server Dies, Still Works!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">End payoff · Always online</span><div class=\"rp-flow\"><code>Node B goes down!</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">GET user:42 → \"Maya\" from Locker A & C!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>One cashier's register losing power while <b>two neighbor registers already have your receipt on screen</b> — you tap to pay and walk out without even noticing a hiccup!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why giants run on this pattern</small>Even with <b>Node B down</b>, <code>GET user:42</code> returns <code>Maya</code> (and <code>GET cart:9</code> returns <code>2 items</code>) from Locker A &amp; C in milliseconds. Real systems like <b>Amazon DynamoDB</b>, <b>Apache Cassandra</b>, and <b>Riak</b> use this exact idea so apps never stop.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to see how a distributed key-value store keeps data fast and alive even when servers crash."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two core ideas power Dynamo: Consistent Hashing & Quorum Copies",
+      "scene": {
+        "kind": "dyn-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Consistent Hashing (Split)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Pillar 1 · Partitioning data</span><div class=\"rp-flow\"><code>hash(key) → spot on 0..360° ring</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Walk clockwise → owner storage node</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Seating <b>storage servers around a giant clock face</b>: to store a key, you hash it to a minute mark and walk clockwise to the first server you meet. If a new server joins at 3 o'clock, only the keys right before 3 o'clock move!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we split keys on a hash ring instead of hash(key) % N</small>With plain modulo (<code>hash(key) % N</code>), adding 1 server changes <code>N</code> and forces almost <b>100% of keys</b> to shuffle across the network. On a <b>consistent-hashing ring</b> with <b>virtual nodes</b> (each physical server gets ~100–200 small slices around the circle), adding or removing 1 of <code>K</code> servers moves only <code>~1/K</code> of the data and prevents hot spots.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Zero central directory bottleneck: any server can hash <code>cart_u42</code> in microseconds and know the exact 3 replica nodes that own it.</div>"
+          },
+          {
+            "label": "2 · Quorum Copies (Survive Crash)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Pillar 2 · Leaderless replication</span><div class=\"rp-flow\"><code>N = 3 copies · W = 2 writes · R = 2 reads</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">W + R = 4 > 3 → overlap guarantees fresh read!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Leaving a message with <b>at least 2 out of 3 housemates</b> (<code>W = 2</code>), and later asking <b>any 2 of the 3</b> (<code>R = 2</code>) what the message said — by the pigeonhole principle, at least one person you ask MUST have heard the latest update!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Dynamo has no single leader</small>A single leader <b>DB (Database)</b> stalls writes if the leader dies. In a <b>leaderless</b> Dynamo cluster, <b>any node</b> can coordinate a <code>put(key, val)</code> or <code>get(key)</code>. You copy each key to <b>N = 3</b> clockwise neighbors and tune <b>W</b> (write acknowledgments) and <b>R</b> (read replies) to trade off freshness vs speed under <b>HA (High Availability)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why W + R > N is the golden rule</small>When <code>W + R &gt; N</code> (like <code>N=3, W=2, R=2</code>), the read set and write set always intersect on at least 1 up-to-date node, so you still tolerate <b>1 dead server</b> with zero downtime.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Compare Consistent Hashing (how we split keys) and Quorum Copies (how we survive crashes) before sizing the cluster."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Sizing",
+      "tag": "TECHNIQUE",
+      "title": "Size traffic, 30 TB storage, quorum math, virtual nodes, and disk speed",
+      "scene": {
+        "kind": "dyn-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Sizing",
+        "moments": [
+          {
+            "label": "1 · Scope & API",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify first · Simple API</span><div class=\"rp-flow\"><code>put(k, v, ctx) · get(k) · delete(k)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Target: < 10 ms p99 · 99.99% HA</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Agreeing on whether you are building a <b>high-speed coat-check locker</b> (fast key lookups) or a <b>full library search desk</b> (complex SQL joins) before pouring concrete!</div><div class=\"rp-card\" data-kind=\"what\"><small>Lock in the API (Application Programming Interface) and SLA (Service Level Agreement)</small><b>In scope:</b> <code>put(key, value, context)</code>, <code>get(key)</code>, and optional <b>TTL (Time To Live)</b> expiry over <b>HTTP (Hypertext Transfer Protocol)</b> or binary RPC, storing values up to ~10 <b>KB (kilobytes)</b>.<br/><b>Out of scope:</b> multi-key SQL joins or ad-hoc secondary indexes.<br/><b>Non-functional SLA (Service Level Agreement):</b> under <b>10 ms (milliseconds)</b> at <b>p99 (99th percentile)</b>, <b>HA (High Availability)</b> (always writable during failures), and horizontal scale to <b>TB (terabytes)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why the context token matters</small>Passing a small version <code>context</code> (vector clock) on every <code>put</code> lets the store detect concurrent edits during network splits without locking.</div>"
+          },
+          {
+            "label": "2 · 100K QPS Traffic",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Throughput · Balanced read/write</span><div class=\"rp-flow\"><code>50K reads/s + 50K writes/s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">100K peak QPS (×3 replicas = 150K disk writes/s)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>busy toll highway with 100,000 cars every second</b>: a single lane jams instantly, so you open dozens of parallel lanes and keep every booth's work under 10 milliseconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing peak QPS (Queries Per Second)</small>Suppose our cluster serves an illustrative workload of <b>100,000 peak QPS (Queries Per Second)</b> — split roughly <b>50K reads/s</b> and <b>50K writes/s</b>.<br/>• Because each write copies to <b>N = 3</b> nodes, internal storage writes reach <b>150,000 writes/s</b>.<br/>• Each storage node comfortably sustains ~5K–10K writes/s, so we want <b>~20–30 storage nodes</b> for headroom and crash absorption.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this number decides</small>High write volume rules out a single primary <b>DB (Database)</b> — we need leaderless horizontal writes and an append-only disk engine.</div>"
+          },
+          {
+            "label": "3 · 30 TB Storage (3×)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Capacity · 10 TB raw → 30 TB total</span><div class=\"rp-flow\"><code>10B keys × 1 KB = 10 TB raw</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">× 3 replicas = 30 TB total across ring</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Storing <b>10 warehouses of boxes with 3 identical copies</b> so a fire in one building loses zero inventory — you need 30 warehouses of total shelf space!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing disk and RAM (Random Access Memory)</small>• <b>Active keys:</b> 10 billion keys × ~1 <b>KB (kilobytes)</b> average = <b>10 TB (terabytes)</b> raw.<br/>• <b>3× replication (N = 3):</b> 10 TB × 3 = <b>30 TB (terabytes)</b> total disk.<br/>• <b>Per node:</b> across 20 nodes (~2 TB SSD each), every node holds <b>~1.5 TB (terabytes)</b> plus <b>64 GB (gigabytes)</b> of <b>RAM (Random Access Memory)</b> for hot memtables and Bloom filters.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why 30 TB forces partitioning</small><b>30 TB (terabytes)</b> cannot live comfortably on one server — consistent hashing splits it cleanly across 20+ commodity machines.</div>"
+          },
+          {
+            "label": "4 · Quorum Math (N/W/R)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Tunable consistency · W + R > N</span><div class=\"rp-flow\"><code>N = 3, W = 2, R = 2 (Strong)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">N = 3, W = 1, R = 1 (Ultra-fast AP)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>sliding volume dial between freshness and speed</b>: turn <code>W</code> and <code>R</code> up to 2 so reads always overlap the latest write, or turn <code>W = 1</code> for blazing-fast saves when brief staleness is okay!</div><div class=\"rp-card\" data-kind=\"what\"><small>Comparing the three classic quorum presets (N = 3)</small>• <b>Balanced Strong (W = 2, R = 2):</b> <code>2 + 2 &gt; 3</code>. Guarantees reading the latest write and survives 1 dead node.<br/>• <b>Fast Writes (W = 1, R = 3):</b> writes return after 1 node (~2 <b>ms (milliseconds)</b>), but reads wait for all 3 nodes.<br/>• <b>Fast Reads (W = 3, R = 1):</b> reads hit 1 node fast, but any single dead node blocks writes.<br/>• <b>Eventual AP (W = 1, R = 1):</b> lowest latency and highest uptime, accepting occasional stale reads healed in the background.</div><div class=\"rp-card\" data-kind=\"good\"><small>Interview superpower</small>Dynamo lets each <b>table or request</b> pick its own <code>W</code> and <code>R</code> instead of forcing one global setting.</div>"
+          },
+          {
+            "label": "5 · Virtual Nodes (Ring)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Even load · ~150 vnodes/server</span><div class=\"rp-flow\"><code>1 physical node → 150 ring tokens</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Std-dev skew drops from ~40% to < 5%</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Cutting a birthday cake into <b>150 thin slices per guest</b> instead of 1 giant chunk each — even if the cuts are slightly uneven, everyone ends up with almost the exact same amount of cake!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why raw consistent hashing still creates hot spots</small>With only 1 point per server on a 20-node ring, random hash positions can leave one server owning 3× more keys than its neighbor. Giving each server <b>100–200 virtual nodes (vnodes)</b> spreads its ownership across the whole ring — and when a node dies, its recovery load is shared by <i>all</i> surviving nodes instead of crushing one neighbor.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off to mention</small>More virtual nodes mean a slightly larger ring-routing table in <b>RAM (Random Access Memory)</b> — ~150 vnodes per server is the sweet spot.</div>"
+          },
+          {
+            "label": "6 · LSM-Tree Write Speed",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Storage engine · Sequential I/O</span><div class=\"rp-flow\"><code>Append WAL + RAM MemTable</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Flush sorted SSTables in background</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Jotting every incoming order onto the <b>bottom line of a notepad</b> (instant!) and sorting neat index cards later during quiet minutes, instead of hunting through filing cabinets while customers wait in line!</div><div class=\"rp-card\" data-kind=\"what\"><small>How WAL and LSM-tree (Log-Structured Merge-tree) hit < 10 ms p99</small>Random disk seeks kill write throughput. Instead, each storage node appends every write sequentially to a disk <b>WAL (Write-Ahead Log)</b> for crash durability, inserts it into a sorted in-memory <b>MemTable</b> in <b>RAM (Random Access Memory)</b> (~1 <b>ms (milliseconds)</b>), and periodically flushes immutable sorted files called <b>SSTable (Sorted String Table)</b> segments to disk. Background compaction merges old SSTables, while <b>Bloom filters</b> let reads skip files that definitely do not contain the key.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why Dynamo & Cassandra use LSM-trees</small>Turns random 50K/s writes into sequential disk appends, keeping write latency flat under <b>10 ms (milliseconds)</b> at <b>p99 (99th percentile)</b>.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From 100K QPS sizing to ring partitioning, quorums, and LSM-tree storage",
+        "subtitle": "How traffic, 30 TB storage, N/W/R quorums, virtual nodes, and WAL + LSM-tree lock in the architecture",
+        "chain": [
+          "100K Peak QPS",
+          "30 TB (3× Replicas)",
+          "Hash Ring + Vnodes",
+          "Quorum (N=3, W=2, R=2)",
+          "WAL + LSM-Tree (<10 ms)"
+        ],
+        "items": [
+          {
+            "badge": "API & SLA",
+            "label": "put(k, v, ctx) & get(k) under 10 ms p99",
+            "detail": "Simple key-value API (Application Programming Interface) targeting 99.99% HA (High Availability) with optional TTL (Time To Live).",
+            "tone": "info"
+          },
+          {
+            "badge": "Scale",
+            "label": "100K peak QPS & 30 TB across 20+ nodes",
+            "detail": "50K writes/s × 3 replicas = 150K internal writes/s; 10 TB raw × 3 replicas = 30 TB (terabytes) total disk.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Quorum",
+            "label": "N = 3, W = 2, R = 2 (W + R > N)",
+            "detail": "Tunable per-request quorum guarantees overlapping reads and writes while tolerating 1 failed node.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Engine",
+            "label": "WAL + MemTable + SSTable (LSM-tree)",
+            "detail": "Sequential disk appends to WAL (Write-Ahead Log) and background compaction keep writes blazing fast.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size 100K QPS, 30 TB storage, N/W/R quorum math, virtual nodes, and LSM-tree write speed."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "clients",
+        "lb",
+        "coord",
+        "nodeA",
+        "nodeB",
+        "nodeC",
+        "wal",
+        "merkle",
+        "gossip"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every component exists & what breaks without it",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "clients",
+          "to": "lb",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "PUT / GET"
+        },
+        {
+          "from": "lb",
+          "to": "coord",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55
+        },
+        {
+          "from": "coord",
+          "to": "nodeA",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.52,
+          "label": "W1"
+        },
+        {
+          "from": "coord",
+          "to": "nodeB",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.52,
+          "label": "W2"
+        },
+        {
+          "from": "coord",
+          "to": "nodeC",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.42,
+          "label": "W3"
+        },
+        {
+          "from": "coord",
+          "to": "gossip",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.35,
+          "label": "alive?"
+        },
+        {
+          "from": "coord",
+          "to": "wal",
+          "kind": "lookup",
+          "count": 1,
+          "speed": 0.38,
+          "label": "LSM"
+        },
+        {
+          "from": "coord",
+          "to": "merkle",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.32,
+          "label": "sync"
+        }
+      ],
+      "captions": {
+        "nodeC": "N = 3 replicas · W = 2 · R = 2"
+      },
+      "explains": "nodeB",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "full",
+          "label": "1 · Map",
+          "title": "Full Dynamo Key-Value Architecture — End to End",
+          "html": true,
+          "view": {
+            "explains": "nodeB",
+            "show": [
+              "clients",
+              "lb",
+              "coord",
+              "nodeA",
+              "nodeB",
+              "nodeC",
+              "wal",
+              "merkle",
+              "gossip"
+            ],
+            "flows": [
+              {
+                "from": "clients",
+                "to": "lb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "PUT / GET"
+              },
+              {
+                "from": "lb",
+                "to": "coord",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55
+              },
+              {
+                "from": "coord",
+                "to": "nodeA",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "W1"
+              },
+              {
+                "from": "coord",
+                "to": "nodeB",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "W2"
+              },
+              {
+                "from": "coord",
+                "to": "nodeC",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.42,
+                "label": "W3"
+              },
+              {
+                "from": "coord",
+                "to": "gossip",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.35,
+                "label": "alive?"
+              },
+              {
+                "from": "coord",
+                "to": "wal",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.38,
+                "label": "LSM"
+              },
+              {
+                "from": "coord",
+                "to": "merkle",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.32,
+                "label": "sync"
+              }
+            ],
+            "captions": {
+              "nodeC": "N = 3 replicas · W = 2 · R = 2"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · Leaderless Ring</span><div class=\"rp-flow\"><code>Client → LB → Coordinator</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Nodes A/B/C + WAL/LSM + Gossip + Merkle</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A self-healing <b>locker warehouse with no single boss</b>: the front gate (<b>Load Balancer</b>) sends you to any clerk (<b>Coordinator</b>), who hashes your key to 3 lockers (<b>Node A, B, C</b>), writes fast via a sequential notepad (<b>WAL + LSM-Tree</b>), whispers health updates (<b>Gossip</b>), and runs nightly inventory audits (<b>Merkle Tree</b>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to walk through this diagram</small>Press <b>Next point →</b> (or click any pill below) to inspect each component. For every box, you will see <b>why we added it</b> and <b>what drawback or trade-off</b> it introduces.</div>"
+        },
+        {
+          "id": "coord",
+          "label": "2 · Coord",
+          "title": "Coordinator Node — Stateless Request Router & Quorum Waiter",
+          "html": true,
+          "view": {
+            "explains": "coord",
+            "show": [
+              "clients",
+              "lb",
+              "coord",
+              "nodeA",
+              "nodeB",
+              "nodeC"
+            ],
+            "flows": [
+              {
+                "from": "clients",
+                "to": "lb",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.55,
+                "label": "PUT k"
+              },
+              {
+                "from": "lb",
+                "to": "coord",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.55,
+                "label": "any node"
+              },
+              {
+                "from": "coord",
+                "to": "nodeA",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "fan-out"
+              },
+              {
+                "from": "coord",
+                "to": "nodeB",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52
+              },
+              {
+                "from": "coord",
+                "to": "nodeC",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              }
+            ],
+            "captions": {
+              "coord": "hash(key) → 3 replicas"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Leaderless Entry · Zero SPOF</span><div class=\"rp-flow\"><code>Any node acts as Coordinator</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fans out to N = 3 · waits for W or R replies</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Any bank teller being able to look up your vault number and collect <b>2 out of 3 signatures</b> for you — you never wait in line for one special manager!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added the Coordinator role</small>There is <b>no master node</b> and therefore no <b>SPOF (Single Point of Failure)</b>. The Load Balancer hands each <code>PUT</code> or <code>GET</code> to any healthy node, which hashes the key on its local ring map, forwards to the <b>N = 3</b> preference-list nodes, waits for <b>W</b> or <b>R</b> acknowledgments, and replies to the client.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Adds 1 extra internal network hop (~0.5–1 <b>ms (milliseconds)</b>) when the Coordinator is not itself one of the 3 replica owners, and requires keeping every node's ring map fresh via Gossip.</div>"
+        },
+        {
+          "id": "nodeA",
+          "label": "3 · Node A",
+          "title": "Node A — Primary Ring Owner & Local LSM-Tree Storage",
+          "html": true,
+          "view": {
+            "explains": "nodeA",
+            "show": [
+              "coord",
+              "nodeA",
+              "wal"
+            ],
+            "flows": [
+              {
+                "from": "coord",
+                "to": "nodeA",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "1st owner"
+              },
+              {
+                "from": "coord",
+                "to": "wal",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.45,
+                "label": "WAL + MemTable"
+              }
+            ],
+            "captions": {
+              "nodeA": "1st clockwise owner",
+              "wal": "append-only < 2 ms"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Primary Slice · Fast Local Write</span><div class=\"rp-flow\"><code>hash(cart_u42) → Node A</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Append WAL + RAM MemTable → ACK</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>The <b>first storage locker clockwise</b> from your key's hash mark on the clock face — it logs your item onto a crash-safe notepad before saying Done!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Node A uses WAL + LSM-tree (Log-Structured Merge-tree)</small>Node A is the first clockwise virtual node for <code>cart_u42</code>. To sustain 50K+ cluster writes/s under <b>10 ms (milliseconds)</b>, Node A appends sequentially to its <b>WAL (Write-Ahead Log)</b>, updates its sorted <b>RAM (Random Access Memory)</b> MemTable, and flushes sorted <b>SSTable (Sorted String Table)</b> files asynchronously.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small><b>LSM-tree (Log-Structured Merge-tree)</b> compaction uses extra background disk I/O (write amplification), and reads that miss the MemTable may check multiple SSTables unless sped up with Bloom filters.</div>"
+        },
+        {
+          "id": "nodeB",
+          "label": "4 · Node B",
+          "title": "Node B — Second Replica That Completes Quorum (W = 2)",
+          "html": true,
+          "view": {
+            "explains": "nodeB",
+            "show": [
+              "coord",
+              "nodeA",
+              "nodeB"
+            ],
+            "flows": [
+              {
+                "from": "coord",
+                "to": "nodeA",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.55,
+                "label": "ACK #1"
+              },
+              {
+                "from": "coord",
+                "to": "nodeB",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.55,
+                "label": "ACK #2 (W=2)"
+              }
+            ],
+            "captions": {
+              "nodeB": "2nd distinct rack · W = 2 met"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Quorum Partner · Rack-Aware Copy</span><div class=\"rp-flow\"><code>Node A + Node B both ACK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">W = 2 satisfied → return 200 OK!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Storing your backup spare key in a <b>different building across the street</b> — if Building A loses power, Building B still answers the door immediately!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Node B sits in a separate rack or availability zone</small>Walking clockwise around the ring, Dynamo skips duplicate virtual nodes on the same physical machine and places Replica 2 on <b>Node B</b> in a different rack/zone. Once Node A and Node B both acknowledge, <b>W = 2</b> is met and the client gets a fast success response.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Cross-zone replication adds ~1–2 <b>ms (milliseconds)</b> of network latency and doubles storage cost compared to a single-copy store.</div>"
+        },
+        {
+          "id": "nodeC",
+          "label": "5 · Node C",
+          "title": "Node C — Third Replica & Hinted Handoff Safety Net",
+          "html": true,
+          "view": {
+            "explains": "nodeC",
+            "show": [
+              "coord",
+              "nodeB",
+              "nodeC",
+              "wal"
+            ],
+            "flows": [
+              {
+                "from": "coord",
+                "to": "nodeB",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "healthy"
+              },
+              {
+                "from": "coord",
+                "to": "nodeC",
+                "kind": "slow",
+                "count": 1,
+                "speed": 0.4,
+                "label": "async / hint"
+              },
+              {
+                "from": "wal",
+                "to": "nodeC",
+                "kind": "lookup",
+                "count": 1,
+                "speed": 0.35,
+                "label": "replay"
+              }
+            ],
+            "captions": {
+              "nodeC": "3rd copy · tolerates 1 crash"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">3rd Copy · Fault Tolerance</span><div class=\"rp-flow\"><code>Node C lags or reboots</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">W = 2 still succeeds · Hint queued for replay</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>third teammate who steps out for coffee</b>: the first two still finish the job on time, and a neighbor leaves a sticky note (<b>hinted handoff</b>) on their desk so they catch up the second they return!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why N = 3 (not N = 2) is the production standard</small>With only 2 copies and <code>W = 2</code>, a single dead server blocks all writes. Adding <b>Node C</b> (<code>N = 3</code>) means <b>1 node can crash or reboot for maintenance</b> while <code>W = 2, R = 2</code> keeps serving reads and writes with zero errors. Under <b>sloppy quorum</b>, if a target node is unreachable, a healthy stand-in holds a temporary hint until Node C recovers.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>3× replication triples raw disk usage (10 TB raw → <b>30 TB (terabytes)</b>) and requires background repair if Node C stays offline longer than the hint retention window.</div>"
+        },
+        {
+          "id": "gossip",
+          "label": "6 · Gossip",
+          "title": "Gossip Protocol — Decentralized Membership & Failure Detection",
+          "html": true,
+          "view": {
+            "explains": "gossip",
+            "show": [
+              "coord",
+              "gossip",
+              "nodeA"
+            ],
+            "flows": [
+              {
+                "from": "coord",
+                "to": "gossip",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.42,
+                "label": "heartbeat++"
+              },
+              {
+                "from": "gossip",
+                "to": "nodeA",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.42,
+                "label": "peer exchange"
+              }
+            ],
+            "captions": {
+              "gossip": "every 1s · no central master"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Cluster Health · Epidemic Sync</span><div class=\"rp-flow\"><code>Every 1s: ping 2 random peers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Dead node detected across cluster in seconds</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Office word-of-mouth</b>: every second, each worker chats with two random coworkers and compares who was last seen active — if someone stops checking in, everyone learns within a few seconds without needing a boss!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added Gossip instead of a central heartbeat master</small>Each node increments its own heartbeat counter and exchanges membership tables with random peers every second. If a node's counter stops rising past a timeout, peers mark it <b>suspected down</b> and route traffic around it — keeping membership completely decentralized.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Gossip is <b>eventually consistent</b>: during a brief network hiccup, two nodes can temporarily disagree on whether Node C is down (false positives), so Dynamo uses a suspicion window before declaring a node dead.</div>"
+        },
+        {
+          "id": "merkle",
+          "label": "7 · Merkle",
+          "title": "Merkle Tree — Fast Background Anti-Entropy Sync",
+          "html": true,
+          "view": {
+            "explains": "merkle",
+            "show": [
+              "coord",
+              "merkle",
+              "nodeC"
+            ],
+            "flows": [
+              {
+                "from": "coord",
+                "to": "merkle",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.4,
+                "label": "root hash"
+              },
+              {
+                "from": "coord",
+                "to": "nodeC",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.4,
+                "label": "sync 1 diff"
+              }
+            ],
+            "captions": {
+              "merkle": "O(log N) diff · tiny bandwidth"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Permanent Repair · Anti-Entropy</span><div class=\"rp-flow\"><code>Compare 1 root hash first</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Equal = 0 bytes sent · Differ = sync exact leaf</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Comparing <b>two 1,000-page encyclopedias by checking a single summary fingerprint on the cover</b>: if the cover fingerprints match, you skip all 1,000 pages; if not, you check left half vs right half until you pinpoint the exact misprinted paragraph!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Merkle Trees are essential for long-term durability</small>What if a node crashes for 2 days and hinted handoffs expire, or a cold key is never read so read-repair never triggers? Two replicas build a <b>hash tree (Merkle tree)</b> over each shared key range and compare root hashes. Only differing branches are walked, repairing silently diverged keys using tiny network bandwidth.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Rebuilding Merkle trees when key ranges split (adding or removing nodes) costs CPU and disk reads, so clusters run anti-entropy syncs on a throttled background schedule.</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Dynamo request, storage, membership, and repair map",
+        "subtitle": "How Clients, Load Balancer, Coordinator, 3 Replicas, WAL/LSM-Tree, Gossip, and Merkle Trees work together",
+        "chain": [
+          "Client → Load Balancer",
+          "Coordinator (Hash Ring)",
+          "N=3 Replicas (WAL + LSM)",
+          "Gossip Health",
+          "Merkle Anti-Entropy"
+        ],
+        "items": [
+          {
+            "badge": "Entry",
+            "label": "Load Balancer → Any Coordinator Node",
+            "detail": "Leaderless design eliminates any SPOF (Single Point of Failure); any node can coordinate reads or writes.",
+            "tone": "info"
+          },
+          {
+            "badge": "Replicas",
+            "label": "Nodes A, B, C across separate racks",
+            "detail": "W = 2 and R = 2 overlap to keep reads fresh while surviving 1 crashed node with zero downtime.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Disk",
+            "label": "WAL (Write-Ahead Log) + LSM-tree",
+            "detail": "Sequential appends plus RAM (Random Access Memory) MemTable hit < 10 ms p99 even at 50K writes/s.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Healing",
+            "label": "Gossip + Hinted Handoff + Merkle Tree",
+            "detail": "Gossip spots dead nodes in seconds; hinted handoff handles short blips; Merkle trees heal long outages.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Trace every path: ring routing, writes, disk engine, reads, handoff & healing",
+      "scene": {
+        "kind": "dyn-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · Hash Ring & Vnodes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 1 · Partition routing</span><div class=\"rp-flow\"><code>hash(cart_u42) → 142° on ring</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Preference list: [Node A, Node B, Node C]</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Spinning a <b>compass needle to 142°</b> and picking the next <b>3 different buildings</b> clockwise so your 3 copies never sit inside the same power panel!</div><div class=\"rp-card\" data-kind=\"what\"><small>Building the preference list</small>When a request arrives at the Coordinator, it hashes the key (e.g. MD5/Murmur3) onto the <code>0..2³²-1</code> ring and walks clockwise to pick the first <b>N = 3 distinct physical nodes</b> (skipping extra virtual nodes that belong to the same host or rack).</div><div class=\"rp-card\" data-kind=\"good\"><small>Why skipping same-host vnodes matters</small>Guarantees all 3 copies live on independent hardware, protecting against both single-server crashes and top-of-rack switch failures.</div>"
+          },
+          {
+            "label": "2 · Quorum Write (W=2)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 2 · Parallel write fan-out</span><div class=\"rp-flow\"><code>Coordinator → A, B, C in parallel</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">2 ACKs received (W = 2) → 200 OK (< 6 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sending a group text to <b>3 friends</b> and moving forward the second <b>2 of them reply Got it!</b> — one slow phone never holds up your whole evening!</div><div class=\"rp-card\" data-kind=\"what\"><small>How a write completes without waiting for the slowest node</small>The Coordinator attaches a new version (vector clock or timestamp) and sends <code>put(cart_u42, v2)</code> to <b>Node A, Node B, and Node C</b> simultaneously. As soon as any <b>W = 2</b> nodes persist the write and reply, the Coordinator returns success to the client while Node C finishes asynchronously.</div><div class=\"rp-card\" data-kind=\"good\"><small>Tail-latency win</small>Waiting for 2 of 3 nodes cuts <b>p99 (99th percentile)</b> tail latency dramatically because a single garbage-collection pause on Node C does not slow the client.</div>"
+          },
+          {
+            "label": "3 · WAL & LSM-Tree Disk",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 3 · Inside each storage node</span><div class=\"rp-flow\"><code>1. Append WAL → 2. RAM MemTable</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3. Flush SSTable → 4. Compact + Bloom</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A restaurant writing orders straight onto a <b>kitchen receipt roll</b> (WAL) and pinning them to a <b>sorted rail</b> (MemTable), then archiving neat stacks into binders (SSTables) once the rail fills up!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens inside Node A during a write</small>1. <b>WAL (Write-Ahead Log):</b> append bytes sequentially to disk so a power cut loses zero acknowledged writes.<br/>2. <b>MemTable:</b> insert into a sorted tree in <b>RAM (Random Access Memory)</b>.<br/>3. <b>SSTable (Sorted String Table):</b> once MemTable reaches ~64 MB, flush it as an immutable sorted file on disk.<br/>4. <b>Compaction + Bloom filter:</b> merge old SSTables to reclaim overwritten/deleted keys (tombstones) and use Bloom filters to avoid pointless disk reads.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why deletes use tombstones</small>Because SSTables are immutable, <code>delete(k)</code> writes a special <b>tombstone</b> marker that compaction later purges after all replicas agree.</div>"
+          },
+          {
+            "label": "4 · Quorum Read (R=2)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 4 · Fresh read + Read Repair</span><div class=\"rp-flow\"><code>Read Node A (v2) + Node C (v1)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Return v2 to client · Async repair Node C!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking <b>two wall calendars</b> where one says Tuesday (v2) and the other still says Monday (v1): you trust the newer page right away and flip the old calendar forward so it stays accurate!</div><div class=\"rp-card\" data-kind=\"what\"><small>How quorum reads heal stale replicas on the fly</small>On <code>get(cart_u42)</code>, the Coordinator reads from <b>R = 2</b> nodes (or sends a digest check to the 3rd). Suppose Node A returns <code>v2</code> and Node C returns stale <code>v1</code>. Because <code>W + R &gt; N</code>, the Coordinator spots that <code>v2</code> is newer, returns <code>v2</code> to the user immediately, and fires an asynchronous <b>read repair</b> write to update Node C.</div><div class=\"rp-card\" data-kind=\"good\"><small>Zero extra latency for healing</small>Read repair happens in the background after replying to the user — hot keys stay self-healed automatically.</div>"
+          },
+          {
+            "label": "5 · Sloppy Quorum & Handoff",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stage 5 · Always-writable resilience</span><div class=\"rp-flow\"><code>Node C down → Node D holds hint</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Node C returns → Node D replays write!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A delivery driver leaving your parcel with your <b>next-door neighbor (Node D)</b> when you are not home, with a tag saying <i>For House C</i> — the moment you return, the neighbor walks it over!</div><div class=\"rp-card\" data-kind=\"what\"><small>How sloppy quorum + hinted handoff keep writes alive</small>In a <b>strict quorum</b>, if 2 of the 3 preference-list nodes go down, writes fail. Under Dynamo's <b>sloppy quorum</b>, the Coordinator walks further clockwise to the next healthy node (<b>Node D</b>), saves the write with a <b>hint header</b> (<code>target: Node C</code>), and still returns success. When Gossip announces Node C is back, Node D streams the hinted writes home and deletes its temporary copy.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Trade-off to call out</small>Sloppy quorum trades strict consistency for <b>HA (High Availability)</b>: until hints replay, a read on another partition might briefly miss that write.</div>"
+          },
+          {
+            "label": "6 · Gossip & Merkle Sync",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 6 · Background cluster healing</span><div class=\"rp-flow\"><code>Gossip spots failures in ~3 s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Merkle trees sync cold missing keys</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Pairing a <b>live group chat</b> (Gossip — who is online right now?) with a <b>weekly warehouse barcode audit</b> (Merkle tree — did any box go missing on shelf 4?)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Two background loops keep the ring healthy forever</small>• <b>Gossip membership:</b> every node exchanges heartbeat tables with random peers every second — zero central coordinator, zero <b>SPOF (Single Point of Failure)</b>.<br/>• <b>Merkle tree anti-entropy:</b> replicas periodically compare root hashes of each virtual-node key range. If two roots match, 0 data is sent; if they differ, only the exact out-of-sync keys are transferred — healing even cold keys that nobody has read in months.</div><div class=\"rp-card\" data-kind=\"good\"><small>Complete defense in depth</small>Hinted handoff fixes short blips, read repair fixes hot keys, and Merkle trees fix long outages and cold keys.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Full Dynamo write, disk, read, failover, and anti-entropy pipeline",
+        "subtitle": "Every stage from hashing a key to self-healing replicas after a crash",
+        "chain": [
+          "Hash Ring + Vnodes",
+          "Quorum Write (W=2)",
+          "WAL + LSM-Tree",
+          "Quorum Read + Repair",
+          "Hinted Handoff + Merkle"
+        ],
+        "items": [
+          {
+            "badge": "Write",
+            "label": "Parallel fan-out to 3 distinct racks",
+            "detail": "Coordinator waits for W = 2 ACKs; each node appends sequentially to WAL (Write-Ahead Log) + MemTable.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Read",
+            "label": "R = 2 overlap + async Read Repair",
+            "detail": "Coordinator compares versions, returns the newest value, and silently heals any stale replica.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Failover",
+            "label": "Sloppy quorum + Hinted Handoff",
+            "detail": "Healthy stand-in node buffers writes with a target hint and replays them when the original node recovers.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Audit",
+            "label": "Gossip heartbeats + Merkle Tree sync",
+            "detail": "Decentralized failure detection plus O(log N) hash-tree diffing heals long outages and cold keys.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Walk through stages 1→6 to trace consistent hashing, quorum writes, WAL/LSM-trees, read repair, hinted handoff, and Merkle sync."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Trade-offs & Scale",
+      "tag": "TECHNIQUE",
+      "title": "Four senior design trade-offs every interviewer probes on Dynamo",
+      "scene": {
+        "kind": "dyn-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-offs & Scale",
+        "moments": [
+          {
+            "label": "1/4 · CAP: AP vs CP",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Decision 1 · Network split behavior</span><div class=\"rp-flow\"><code>AP (Dynamo / Cassandra): stay writable</code><span aria-hidden=\"true\">→</span><code>CP (etcd / Spanner): block minority side</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two bank branches when the phone line snaps: an <b>AP</b> branch keeps letting customers add items to a wishlist and merges later, while a <b>CP</b> branch locks the vault until both sides reconnect so nobody double-spends!</div><div class=\"rp-card\" data-kind=\"what\"><small>CAP (Consistency, Availability, Partition Tolerance) in practice</small>Network partitions (<code>P</code>) always happen in real data centers, so you must pick how a split behaves:<br/>• <b>AP (Availability + Partition Tolerance):</b> Dynamo with sloppy quorum or <code>W=1, R=1</code> keeps accepting writes on both sides — great for shopping carts and feeds, risking temporary stale reads or conflicts.<br/>• <b>CP (Consistency + Partition Tolerance):</b> Raft/Paxos stores (like etcd or Spanner) reject writes on the minority side so every read is strictly linearizable.</div><div class=\"rp-card\" data-kind=\"why\"><small>How Dynamo stays flexible</small>With <code>N=3, W=2, R=2</code> and strict quorum, Dynamo leans consistent on the majority side; with sloppy quorum, it leans <b>AP</b> for maximum uptime.</div>"
+          },
+          {
+            "label": "2/4 · LWW vs Vector Clocks",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Decision 2 · Conflict resolution</span><div class=\"rp-flow\"><code>LWW: highest clock wins (simple)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Vector Clocks: detect siblings (zero loss)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two editors editing the same grocery list offline: <b>LWW</b> throws away the earlier paper completely, while <b>Vector Clocks</b> hand both papers to the shopper so they merge <i>milk + bread</i> without losing either item!</div><div class=\"rp-card\" data-kind=\"what\"><small>LWW (Last-Write-Wins) vs Vector Clocks</small>• <b>LWW (Last-Write-Wins):</b> attach a wall-clock timestamp; highest timestamp wins. Super simple (Cassandra default), <i>but</i> server clocks drift (NTP skew), which can silently drop a valid concurrent write.<br/>• <b>Vector Clocks:</b> track a list of <code>[node, counter]</code> pairs (e.g. <code>[(A,1), (B,1)]</code>). If one vector dominates the other, overwrite automatically; if neither dominates, return both <b>siblings</b> to the client to merge (Amazon's shopping cart unions both carts!).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Vector clock catch</small>Vector lists grow if many nodes touch a key, so Dynamo caps vector length and prunes the oldest entries.</div>"
+          },
+          {
+            "label": "3/4 · LSM-Tree vs B-Tree",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Decision 3 · Storage engine choice</span><div class=\"rp-flow\"><code>LSM-Tree: blazing sequential writes</code><span aria-hidden=\"true\">→</span><code>B-Tree: predictable fast point reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tossing new receipts onto a <b>fast chronological stack</b> (<b>LSM-tree</b>) versus opening a <b>heavy alphabetical binder</b> to slip every single page into its exact slot right away (<b>B-Tree</b>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Dynamo-style stores favor LSM-tree (Log-Structured Merge-tree)</small>• <b>LSM-tree (Log-Structured Merge-tree):</b> sequential <b>WAL (Write-Ahead Log)</b> + <b>RAM (Random Access Memory)</b> MemTable + immutable <b>SSTable (Sorted String Table)</b> flushes. Unbeatable for write-heavy workloads (50K+ writes/s), with Bloom filters keeping point reads fast.<br/>• <b>B-Tree:</b> updates 4–16 KB pages in place. Faster predictable reads (1 tree lookup), but random writes cause page splits and lower write throughput.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to mention compaction tuning</small>Size-tiered compaction optimizes write-heavy logs; leveled compaction (RocksDB) cuts space amplification and read tail latency.</div>"
+          },
+          {
+            "label": "4/4 · Read Repair vs Merkle",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Decision 4 · Keeping replicas in sync</span><div class=\"rp-flow\"><code>Read Repair: heals hot keys on read</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Merkle Tree: heals cold keys in background</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Fixing a typo on a <b>popular front-page sign the moment a visitor spots it</b> (Read Repair), while also running a <b>monthly audit of dusty back-room files</b> nobody opens (Merkle Tree)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why production clusters run BOTH together</small>• <b>Read Repair (Active):</b> piggybacks on normal <code>get()</code> requests — zero extra schedule, heals hot keys within milliseconds, <i>but</i> never touches keys that are rarely read.<br/>• <b>Merkle Tree Anti-Entropy (Passive):</b> compares hash trees across key ranges in the background — heals cold keys and long-offline nodes using minimal network traffic, <i>but</i> runs periodically rather than instantly.</div><div class=\"rp-card\" data-kind=\"good\"><small>Together they close every gap</small>Hot keys heal immediately via read repair; cold keys heal reliably via Merkle trees; short outages heal via hinted handoff.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Four core Dynamo trade-offs: CAP, conflicts, storage engine, and repair",
+        "subtitle": "How to weigh AP vs CP, LWW vs Vector Clocks, LSM-tree vs B-Tree, and Read Repair vs Merkle Trees",
+        "chain": [
+          "CAP: AP vs CP",
+          "LWW vs Vector Clocks",
+          "LSM-Tree vs B-Tree",
+          "Read Repair + Merkle"
+        ],
+        "items": [
+          {
+            "badge": "CAP",
+            "label": "Tune W, R, and sloppy quorum per use case",
+            "detail": "AP keeps carts writable during splits; CP blocks minority partitions to protect strict balances.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Conflicts",
+            "label": "Vector Clocks preserve concurrent edits",
+            "detail": "LWW (Last-Write-Wins) is simple but can drop updates under clock skew; Vector Clocks let clients merge siblings.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Storage",
+            "label": "LSM-tree (Log-Structured Merge-tree) for write scale",
+            "detail": "Sequential WAL + MemTable + SSTable + Bloom filters outperform B-Trees on write-heavy key-value workloads.",
+            "tone": "info"
+          },
+          {
+            "badge": "Repair",
+            "label": "Read Repair (hot) + Merkle Tree (cold)",
+            "detail": "Combining active read repair with background Merkle anti-entropy keeps 100% of replicas converged.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1/4→4/4 to master CAP, LWW vs Vector Clocks, LSM-tree vs B-Tree, and Read Repair vs Merkle Trees."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Pick the right Dynamo configuration for four real-world workloads",
+      "scene": {
+        "kind": "dyn-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "Shopping Cart (AP)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit · Classic Amazon Dynamo</span><div class=\"rp-flow\"><code>N=3, W=1/2, R=2 + Sloppy Quorum</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Vector Clocks merge concurrent cart edits</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A supermarket that <b>never locks the shopping cart bay</b> — if two family members add items from different phones during a Wi-Fi blip, both items show up in the cart instead of throwing an error!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why AP + Vector Clocks wins for Shopping Carts</small>Every failed <b>Add to Cart</b> click directly loses revenue, so <b>HA (High Availability)</b> beats strict locking. Use <b>N = 3</b>, sloppy quorum with hinted handoff, and <b>Vector Clocks</b> so concurrent updates merge cleanly by unioning both carts.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch later</small>At final <b>Checkout / Payment</b>, hand off to a strongly consistent <b>CP</b> transactional database so inventory is never oversold.</div>"
+          },
+          {
+            "label": "Bank Balance (CP)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Strict fit · Do NOT use AP here!</span><div class=\"rp-flow\"><code>Leaderless AP risks double-spend</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pick CP Raft/Paxos DB (Spanner / CockroachDB)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>ATM cash dispenser</b>: if the network to headquarters breaks, you would rather see <i>Temporarily unavailable</i> than let someone withdraw the same $500 twice!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why Bank Balances need CP (Consistency + Partition Tolerance)</small>Even with <code>W = 2, R = 2</code>, Dynamo's leaderless sloppy quorum cannot guarantee cross-key atomic transfers or prevent split-brain overdrafts. Use a <b>CP</b> consensus store (Raft/Paxos) with strict serializable transactions.</div><div class=\"rp-card\" data-kind=\"good\"><small>Senior interview signal</small>Knowing when <b>NOT</b> to use Dynamo earns huge trust — always match the consistency model to the business risk.</div>"
+          },
+          {
+            "label": "Session & Cache Store",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Speed fit · Sub-5 ms reads</span><div class=\"rp-flow\"><code>N=3, W=1, R=1 + TTL (Time To Live)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">LWW (Last-Write-Wins) + RAM-first reads</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>concert wristband that expires at midnight</b>: checking it at the door must take half a second, and if a guest refreshes their pass, the newest timestamp simply wins!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why W=1, R=1 + TTL fits user sessions</small>Login sessions, feature flags, and user preferences need ultra-low latency (< 5 <b>ms (milliseconds)</b>) and automatic expiry via <b>TTL (Time To Live)</b>. Using <code>W = 1, R = 1</code> with <b>LWW (Last-Write-Wins)</b> and heavy <b>RAM (Random Access Memory)</b> caching delivers massive QPS cheaply.</div><div class=\"rp-card\" data-kind=\"why\"><small>When to switch later</small>For security-critical revocation (like instant password-reset logout), bump reads/writes to <code>W = 2, R = 2</code> so revoked tokens are rejected immediately.</div>"
+          },
+          {
+            "label": "High-Write Telemetry",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Throughput fit · 500K+ writes/s</span><div class=\"rp-flow\"><code>N=3, W=1 + LSM-tree + TTL</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Size-tiered compaction · Time-bucket keys</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>flight black-box recorder</b> streaming thousands of sensor readings every second onto fast sequential tape and automatically recycling tapes older than 30 days!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why LSM-tree + W=1 dominates IoT & metrics ingestion</small>Sensor pings and clickstreams are 95% writes and rarely edited in place. Pairing <code>W = 1</code>, <b>WAL (Write-Ahead Log)</b> + <b>LSM-tree (Log-Structured Merge-tree)</b> sequential writes, and time-bucketed keys with <b>TTL (Time To Live)</b> sustains hundreds of thousands of writes/s with minimal hardware.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out for hot partitions</small>Never use raw timestamp alone as the partition key — combine <code>device_id + hour_bucket</code> so writes spread evenly across the consistent-hashing ring.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see which quorum, conflict strategy, and storage tuning wins — and when to pick a CP database instead."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "Nail the Dynamo interview: 30-second pitch & 4 senior follow-ups",
+      "scene": {
+        "kind": "dyn-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second pitch · Full whiteboard</span><div class=\"rp-flow\"><code>Hash Ring + Vnodes → Quorum (N/W/R)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">WAL/LSM Disk + Handoff + Gossip + Merkle</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Explaining a <b>self-healing locker network</b> in three clear beats: how we <b>split</b> keys evenly, how we <b>copy</b> them without a single boss, and how we <b>heal</b> automatically when servers crash!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this 30-second pitch smoothly</small><i>“To build a Dynamo-style Key-Value Store, I make it leaderless so there is no single point of failure. I partition keys across storage nodes using <b>consistent hashing with virtual nodes</b> for even load. Each key is replicated to <b>N = 3</b> distinct racks, with tunable <b>W</b> and <b>R</b> quorums (default <code>W = 2, R = 2</code> so <code>W + R &gt; N</code>). Every node writes sequentially to a <b>WAL (Write-Ahead Log)</b> and <b>LSM-tree (Log-Structured Merge-tree)</b> for sub-10 ms writes, while <b>Gossip</b>, <b>hinted handoff</b>, <b>read repair</b>, and <b>Merkle trees</b> keep replicas healed automatically.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Practice the 4 follow-ups next</small>Click <b>Q1 → Q4</b> below to rehearse the exact stress-test questions interviewers ask right after you draw the ring.</div>"
+          },
+          {
+            "label": "Q1 · Node Crashes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 1 · Fault tolerance</span><div class=\"rp-flow\"><code>Node C dies mid-write</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">W = 2 still succeeds · Hinted Handoff + Merkle</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>three-person relay team</b> where one runner trips: the other two still finish the handoff on time, and a reserve runner holds the missed baton until they recover!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Because we replicate to <b>N = 3</b> racks with <code>W = 2, R = 2</code>, losing one node causes zero downtime — the other two replicas still satisfy both read and write quorums. <b>Gossip</b> detects the dead node in seconds. Under sloppy quorum, the next healthy node on the ring stores a <b>hinted handoff</b> and replays it once the node returns. If the outage is permanent, <b>Merkle tree</b> anti-entropy streams missing ranges to a replacement node.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Verifies you distinguish <b>temporary blips</b> (hinted handoff) from <b>permanent disk loss</b> (Merkle tree re-replication).</div>"
+          },
+          {
+            "label": "Q2 · Stale Read",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 2 · Consistency & repair</span><div class=\"rp-flow\"><code>Node C holds v1 · Node A holds v2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">R = 2 spots v2 → returns v2 + Read Repair!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking <b>two clerks for the latest price</b>: one has the updated sticker and one has yesterday's, so you pay the updated price and hand the second clerk a fresh sticker on the way out!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“With <code>N = 3, W = 2, R = 2</code>, <code>W + R &gt; N</code> guarantees our read set overlaps at least one node holding the newest write. The Coordinator compares versions (timestamps or vector clocks), immediately returns the newest value to the client, and triggers asynchronous <b>read repair</b> to update the lagging replica. If a client chose <code>W = 1, R = 1</code> for speed, they explicitly accept brief eventual consistency healed by read repair and Merkle trees.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Claiming <code>W + R &gt; N</code> gives full linearizability — in leaderless Dynamo, sloppy quorum or concurrent writes can still create edge cases, so call it strong-quorum freshness rather than strict Raft linearizability.</div>"
+          },
+          {
+            "label": "Q3 · Split Conflict",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Follow-up 3 · Concurrent writes</span><div class=\"rp-flow\"><code>Network splits → two writes to cart_u42</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Vector Clocks detect siblings → client merges</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two people editing the same shopping list on an airplane without Wi-Fi: instead of silently deleting one person's items, you <b>combine both lists</b> when the plane lands!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“During a network partition, two users can write to the same key on opposite sides. If we use <b>LWW (Last-Write-Wins)</b>, the highest wall-clock timestamp wins — simple, but clock skew can silently lose data. For critical user state like shopping carts, I use <b>Vector Clocks</b>: each write increments its coordinator's counter, so when neither version dominates the other, the store keeps both <b>siblings</b> and returns them on the next read for application-level merge.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus senior signal</small>Mentioning that vector clocks detect <b>causality</b> (not just wall-clock time) and require bounding vector size shows deep distributed-systems mastery.</div>"
+          },
+          {
+            "label": "Q4 · Add Node",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up 4 · Zero-downtime scaling</span><div class=\"rp-flow\"><code>Add Node E with 150 virtual nodes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Only ~1/K keys stream · Gossip updates ring</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening a <b>new checkout lane</b> where every neighboring lane hands over just a few shoppers — nobody closes the store and no single lane does all the moving!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“When we add a new server to a 20-node cluster, it joins via <b>Gossip</b> and claims ~150 <b>virtual nodes</b> spread around the consistent-hashing ring. Because of consistent hashing, only roughly <code>1/21</code> (~5%) of keys need to move, and because of virtual nodes, that transfer streams in parallel from all 20 existing nodes instead of overloading one neighbor. We throttle streaming bandwidth and switch ownership cleanly once caught up.”</i></div><div class=\"rp-card\" data-kind=\"good\"><small>Why this closes the interview strong</small>Ties virtual nodes, Gossip membership, and throttled background streaming together into a clean zero-downtime operations story.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second Dynamo pitch and all 4 senior interview follow-ups on node crashes, stale reads, split conflicts, and adding nodes."
+      ],
+      "learned": 5
+    }
+  ]
+}
