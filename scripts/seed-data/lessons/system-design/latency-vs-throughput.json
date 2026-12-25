@@ -1,0 +1,804 @@
+{
+  "slug": "latency-vs-throughput",
+  "title": "Latency vs Throughput",
+  "subtitle": "How long one request takes, how many finish each second, and why they pull against each other.",
+  "level": "Beginner",
+  "minutes": 10,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [
+    {
+      "id": "thr",
+      "label": "Throughput (RPS — Requests Per Second)",
+      "icon": "activity"
+    },
+    {
+      "id": "avg",
+      "label": "Average latency",
+      "icon": "timer"
+    }
+  ],
+  "learn": [
+    "Tell latency and throughput apart with their units and Little's Law",
+    "Quote the latency numbers and p50/p95/p99 tail latency that judge a design",
+    "Trade latency for throughput on purpose with batching"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Watch both",
+      "tag": "PROBLEM",
+      "title": "Watch latency and throughput",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Two different kinds of fast</span><div class=\"rp-flow\"><code>Latency = time for 1 request</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Throughput = Requests Per Second (RPS)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>highway toll plaza</b> — <b>latency</b> is how many seconds one car takes to pay and pass the gate, while <b>throughput</b> is how many cars clear all lanes every minute. Opening more lanes raises throughput, even if one car still takes 6 seconds to pay.</div><div class=\"rp-card\" data-kind=\"what\"><small>Latency vs Throughput in plain English</small><b>Latency</b> is the stopwatch for one single request (measured in milliseconds or seconds, including any time spent waiting in line). <b>Throughput</b> is the counter for the whole system: <b>RPS (Requests Per Second)</b> for web servers, <b>QPS (Queries Per Second)</b> for databases, or <b>IOPS (Input/Output Operations Per Second)</b> for storage drives.</div><div class=\"rp-card\" data-kind=\"why\"><small>Little's Law: how they connect</small><b>Little's Law</b> states: <b>Requests in flight = Throughput × Latency</b>. If 100 <b>RPS (Requests Per Second)</b> arrive and each request takes 0.5 seconds, then <b>50 requests</b> are inside your system at the same instant. When latency spikes, requests pile up fast.</div>"
+      ],
+      "overview": {
+        "tone": "light",
+        "title": "One order fast, or many orders done?",
+        "context": "Your order goes App → Order Service → Payment Service. A stopwatch times your one order (latency). A counter counts orders finished each minute (throughput).",
+        "stages": [],
+        "workflow": [
+          {
+            "name": "Compare",
+            "what": "Stopwatch and counter, at once.",
+            "scene": {
+              "kind": "race-wait",
+              "manual": true,
+              "title": "One food delivery kitchen, measured two ways",
+              "lanes": [
+                {
+                  "name": "Latency",
+                  "what": "Stopwatch: how long ONE order takes"
+                },
+                {
+                  "name": "Throughput",
+                  "what": "Counter: how many orders finish a minute"
+                }
+              ],
+              "steps": [
+                {
+                  "name": "One order",
+                  "bubble": {
+                    "title": "One order, calm kitchen",
+                    "parts": [
+                      {
+                        "label": "Latency",
+                        "text": "No line. The order goes straight through."
+                      },
+                      {
+                        "label": "Throughput",
+                        "text": "10 orders come, 10 get done."
+                      }
+                    ]
+                  },
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "watch",
+                        "value": 6,
+                        "unit": "seconds",
+                        "share": 0.1,
+                        "note": "2 s order + 4 s payment"
+                      },
+                      "say": "No line. The order goes straight through."
+                    },
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "count",
+                        "value": 10,
+                        "unit": "a minute",
+                        "share": 0.25,
+                        "note": "2 workers, can do 20"
+                      },
+                      "say": "10 orders come, 10 get done."
+                    }
+                  ]
+                },
+                {
+                  "name": "More load",
+                  "bubble": {
+                    "title": "When more orders come",
+                    "parts": [
+                      {
+                        "label": "Latency",
+                        "text": "A line builds, so your wait grows."
+                      },
+                      {
+                        "label": "Throughput",
+                        "text": "Stuck at 20. That is all 2 workers can do."
+                      }
+                    ]
+                  },
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "watch",
+                        "value": 36,
+                        "unit": "seconds",
+                        "share": 0.6,
+                        "note": "30 s in line + 6 s work"
+                      },
+                      "say": "A line builds, so your wait grows."
+                    },
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "count",
+                        "value": 20,
+                        "unit": "a minute",
+                        "share": 0.5,
+                        "note": "30 come, 10 left in line"
+                      },
+                      "say": "Stuck at 20. That is all 2 workers can do."
+                    }
+                  ]
+                },
+                {
+                  "name": "Add workers",
+                  "bubble": {
+                    "title": "What more workers change",
+                    "parts": [
+                      {
+                        "label": "Latency",
+                        "text": "The wait is gone. The work still takes 6 s."
+                      },
+                      {
+                        "label": "Throughput",
+                        "text": "Up from 20. All 30 get done."
+                      }
+                    ]
+                  },
+                  "differs": "They split here",
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "watch",
+                        "value": 6,
+                        "unit": "seconds",
+                        "share": 0.1,
+                        "note": "4 workers, no line"
+                      },
+                      "say": "The wait is gone. The work still takes 6 s."
+                    },
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "count",
+                        "value": 30,
+                        "unit": "a minute",
+                        "share": 0.75,
+                        "note": "4 workers, can do 40"
+                      },
+                      "say": "Up from 20. All 30 get done."
+                    }
+                  ]
+                },
+                {
+                  "name": "Result",
+                  "bubble": {
+                    "title": "What each one costs",
+                    "parts": [
+                      {
+                        "label": "Latency",
+                        "text": "Cost: to go below 6 s, make the work faster."
+                      },
+                      {
+                        "label": "Throughput",
+                        "text": "Cost: 2 more workers to pay for."
+                      }
+                    ]
+                  },
+                  "lanes": [
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "watch",
+                        "value": 6,
+                        "unit": "seconds",
+                        "share": 0.1,
+                        "note": "best with this work"
+                      },
+                      "say": "Cost: to go below 6 s, make the work faster."
+                    },
+                    {
+                      "lines": [],
+                      "meter": {
+                        "kind": "count",
+                        "value": 30,
+                        "unit": "a minute",
+                        "share": 0.75,
+                        "note": "room for 40"
+                      },
+                      "say": "Cost: 2 more workers to pay for."
+                    }
+                  ]
+                }
+              ],
+              "sections": [
+                {
+                  "title": "Latency",
+                  "lines": [
+                    "Time for ONE order, start to end.",
+                    "Food app: you tap Place order, and 6 s later it is paid."
+                  ]
+                },
+                {
+                  "title": "Throughput",
+                  "lines": [
+                    "How many orders finish in a given time.",
+                    "Food app: Order Service finishes 30 orders a minute."
+                  ]
+                },
+                {
+                  "title": "How they differ",
+                  "lines": [
+                    "Unit: seconds, against orders a minute.",
+                    "More workers raise throughput. They do not make one order faster.",
+                    "Too much load: a line forms and latency rises."
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "Latency",
+            "what": "Time one order: rush, workers, payment.",
+            "scene": {
+              "kind": "order-watch",
+              "title": "Time one food order",
+              "heading": "Latency",
+              "kitchen": {
+                "own": 2,
+                "quiet": 10,
+                "rush": 30
+              },
+              "idle": {
+                "title": "Tap Place order",
+                "text": "The stopwatch times your order only. It is lunch rush with 2 workers."
+              },
+              "about": {
+                "title": "Latency means",
+                "text": "The time one request takes, from start to answer. Waiting in line counts."
+              },
+              "tools": [
+                "Tracing shows where the time went: OpenTelemetry"
+              ]
+            }
+          },
+          {
+            "name": "Throughput",
+            "what": "Count a minute: load and workers.",
+            "scene": {
+              "kind": "order-count",
+              "title": "Count one minute of food orders",
+              "heading": "Throughput",
+              "kitchen": {
+                "own": 2,
+                "quiet": 10,
+                "rush": 30
+              },
+              "pay": 4,
+              "arrivals": [
+                10,
+                30,
+                60
+              ],
+              "workers": [
+                2,
+                4,
+                8
+              ],
+              "idle": {
+                "title": "Tap Start the minute",
+                "text": "30 orders will arrive. 2 workers, 6 s for each order."
+              },
+              "about": {
+                "title": "Throughput means",
+                "text": "How many requests finish in a given time, such as orders a minute."
+              },
+              "tools": [
+                "Add workers, or instances behind a load balancer",
+                "Payment Service must take that many calls at once"
+              ]
+            }
+          }
+        ],
+        "infographic": {
+          "domain": "system-design",
+          "slug": "latency-vs-throughput",
+          "title": "Latency vs Throughput",
+          "panels": [
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "LATENCY IN TWO LISTS",
+              "title": "Latency: time for one order",
+              "lead": "You tap Place order and watch the screen. Tap any chip.",
+              "sides": [
+                {
+                  "label": "MEASURE",
+                  "title": "What latency tells you",
+                  "sub": "What you count or time.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"start, wait, done\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">start</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">wait</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">done</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Unit is time",
+                      "tip": "Milliseconds or seconds. Here one order takes 6 s."
+                    },
+                    {
+                      "label": "Waiting counts",
+                      "tip": "30 s in line + 6 s of work = 36 s."
+                    }
+                  ]
+                },
+                {
+                  "label": "CHANGE",
+                  "title": "What moves it",
+                  "sub": "What helps, what hurts.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"line, work, far\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">line</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">work</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">far</text></svg>",
+                  "chips": [
+                    {
+                      "label": "A line raises it",
+                      "tip": "Near full load, the wait grows fast."
+                    },
+                    {
+                      "label": "Faster work lowers it",
+                      "tip": "Payment in 2 s makes an order 4 s."
+                    },
+                    {
+                      "label": "Fewer hops lower it",
+                      "tip": "Each network call adds its time."
+                    },
+                    {
+                      "label": "Workers only cut waiting",
+                      "tip": "With no line, more workers do not help one order."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "pink",
+              "kicker": "THROUGHPUT IN TWO LISTS",
+              "title": "Throughput: orders done per minute",
+              "lead": "The restaurant counts finished orders at lunch.",
+              "sides": [
+                {
+                  "label": "MEASURE",
+                  "title": "What throughput tells you",
+                  "sub": "What you count or time.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"come, work, count\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">come</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">work</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">count</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Unit is a rate",
+                      "tip": "Orders a minute, or requests a second."
+                    },
+                    {
+                      "label": "Has a ceiling",
+                      "tip": "1 worker does 10 a minute at 6 s each, so 2 do 20."
+                    },
+                    {
+                      "label": "Demand limits it too",
+                      "tip": "If only 30 come, you finish 30, even with room for 40."
+                    }
+                  ]
+                },
+                {
+                  "label": "CHANGE",
+                  "title": "What moves it",
+                  "sub": "What helps, what hurts.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"add, batch, limit\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">add</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">batch</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">limit</text></svg>",
+                  "chips": [
+                    {
+                      "label": "More workers raise it",
+                      "tip": "4 workers can do 40 a minute."
+                    },
+                    {
+                      "label": "Batching raises it",
+                      "tip": "Grouping work shares a fixed cost, but each item waits more."
+                    },
+                    {
+                      "label": "The slowest part caps it",
+                      "tip": "If Payment takes only 3 calls at once, extra workers just queue there."
+                    },
+                    {
+                      "label": "Costs money",
+                      "tip": "Every worker must be paid for, even when idle."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "when",
+              "tint": "pink",
+              "kicker": "WHICH ONE FIRST",
+              "title": "Which one, where?",
+              "columns": [
+                {
+                  "title": "Watch latency",
+                  "tint": "blue",
+                  "items": [
+                    {
+                      "place": "Paying for the order",
+                      "pick": "Latency",
+                      "why": "A person is waiting on the button."
+                    },
+                    {
+                      "place": "Search as you type",
+                      "pick": "Latency",
+                      "why": "A late answer is useless."
+                    },
+                    {
+                      "place": "Live order tracking",
+                      "pick": "Latency",
+                      "why": "An old position misleads."
+                    }
+                  ]
+                },
+                {
+                  "title": "Watch throughput",
+                  "tint": "pink",
+                  "items": [
+                    {
+                      "place": "Lunch rush capacity",
+                      "pick": "Throughput",
+                      "why": "All orders must get through, or a line grows."
+                    },
+                    {
+                      "place": "Nightly sales report",
+                      "pick": "Throughput",
+                      "why": "Only the total time of the job matters."
+                    },
+                    {
+                      "place": "Offer emails to everyone",
+                      "pick": "Throughput",
+                      "why": "Nobody waits for one email."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {
+        "thr": [
+          "—"
+        ],
+        "avg": [
+          "—"
+        ]
+      },
+      "short": "The numbers",
+      "tag": "TECHNIQUE",
+      "title": "Latency numbers to know",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Orders of magnitude matter most</span><div class=\"rp-flow\"><code>Memory (100 ns) → SSD (0.1 ms)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Cross-region RTT (100 ms) = 1,000,000× slower</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Grabbing a book: picking it off your <b>desk</b> (memory) takes 1 second, walking to a <b>bookshelf</b> (<b>SSD — Solid-State Drive</b>) takes 15 minutes, and flying it across an ocean (cross-region network <b>RTT — Round-Trip Time</b>) takes weeks.</div><div class=\"rp-card\" data-kind=\"what\"><small>Step through the table</small>Press <b>Next</b> to walk row by row across six <b>orders of magnitude</b>, from nanoseconds to ~100 milliseconds. Real hardware varies, so focus on the huge jumps: a same-datacentre network <b>RTT (Round-Trip Time)</b> is ~5,000× slower than memory, and a cross-region call hits ~100 milliseconds because light has a speed limit.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why tail latency (p50, p95, p99) beats averages</small>Averages hide pain! Engineers measure percentiles: <b>p50 (50th percentile — median)</b> is a typical user, <b>p95 (95th percentile)</b> is the slowest 1 in 20, and <b>p99 (99th percentile)</b> is the slowest 1 in 100. When one screen fires 10 backend calls, the slowest call sets the wait — so <b>p99</b> tail latency is what users actually feel.</div><div class=\"rp-card\" data-kind=\"good\"><small>Quick design rule</small>Count every network hop and disk read on the user's path. Cache hot data in memory to move up the table, and keep heavy <b>CPU (Central Processing Unit)</b> or cross-region work out of live requests.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Rough time per operation (orders of magnitude)",
+        "compare": {
+          "rows": [
+            "Memory read",
+            "SSD (Solid-State Drive) random read",
+            "Same-datacentre RTT (Round-Trip Time)",
+            "Cache read over the network",
+            "Database query (indexed)",
+            "Disk seek (spinning disk)",
+            "Cross-region RTT (Round-Trip Time)"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "The baseline: data already in memory. It costs about 100 nanoseconds (0.0001 milliseconds).",
+            "SSD (Solid-State Drive) storage: about 1,000 times slower than memory, but still far under a millisecond and capable of high IOPS (Input/Output Operations Per Second).",
+            "A call to another machine in the same datacentre. With these figures a memory read is thousands of times faster (about 5,000 times) than a same-datacentre RTT (Round-Trip Time). Every extra network call costs.",
+            "A cache like Redis over the network is fast, but its cost is mostly the network RTT (Round-Trip Time), not the memory read.",
+            "A simple query by index: a few milliseconds. A bad query or a missing index can be 100 times worse and wreck your p95/p99 tail latency.",
+            "Moving a mechanical disk head. Rare now, but it explains why old designs avoid random reads and low IOPS (Input/Output Operations Per Second).",
+            "Across an ocean or continent: light itself takes tens of milliseconds for a single RTT (Round-Trip Time). You cannot optimise physics away, only cache or replicate nearby."
+          ],
+          "summary": {
+            "title": "In short: what to say in an interview",
+            "points": [
+              "<b>Memory</b> is nanoseconds, <b>SSD (Solid-State Drive)</b> is microseconds, <b>a same-datacentre RTT (Round-Trip Time)</b> is under a millisecond, and <b>a cross-region call</b> is about 100 milliseconds.",
+              "<b>Count the network calls</b> in a request: each hop adds latency and worsens <b>p95/p99</b> tail latency.",
+              "<b>Cache</b> to move work up the table; replicate data near the user to avoid the bottom row."
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "t",
+            "label": "Time (about)"
+          },
+          {
+            "id": "w",
+            "label": "So what"
+          }
+        ],
+        "cards": [
+          {
+            "id": "t1",
+            "text": "100 ns",
+            "col": "t",
+            "tone": "good"
+          },
+          {
+            "id": "t2",
+            "text": "100 µs (0.1 ms)",
+            "col": "t",
+            "tone": "good"
+          },
+          {
+            "id": "t3",
+            "text": "0.5 ms",
+            "col": "t",
+            "tone": "good"
+          },
+          {
+            "id": "t4",
+            "text": "1 ms",
+            "col": "t"
+          },
+          {
+            "id": "t5",
+            "text": "5 ms",
+            "col": "t",
+            "tone": "warn"
+          },
+          {
+            "id": "t6",
+            "text": "10 ms",
+            "col": "t",
+            "tone": "warn"
+          },
+          {
+            "id": "t7",
+            "text": "100 ms",
+            "col": "t",
+            "tone": "bad"
+          },
+          {
+            "id": "w1",
+            "text": "The baseline: keep hot data here",
+            "col": "w"
+          },
+          {
+            "id": "w2",
+            "text": "1,000× slower than memory, still fast",
+            "col": "w"
+          },
+          {
+            "id": "w3",
+            "text": "Thousands of times slower than memory",
+            "col": "w",
+            "tone": "warn"
+          },
+          {
+            "id": "w4",
+            "text": "Cost is the network RTT, not memory",
+            "col": "w"
+          },
+          {
+            "id": "w5",
+            "text": "Fine once; painful ten times per request",
+            "col": "w",
+            "tone": "warn"
+          },
+          {
+            "id": "w6",
+            "text": "Avoid random reads on spinning disks",
+            "col": "w",
+            "tone": "warn"
+          },
+          {
+            "id": "w7",
+            "text": "Physics: cache or replicate nearby",
+            "col": "w",
+            "tone": "bad"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "FIGURES ARE ORDERS OF MAGNITUDE",
+        "text": "Real values vary by hardware and network. Use them to compare designs (one network RTT or ten?), not to quote exact times."
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {
+        "thr": [
+          "max 167 to 952",
+          "good"
+        ],
+        "avg": [
+          "6 to 600 ms",
+          "warn"
+        ]
+      },
+      "short": "The trade",
+      "tag": "TECHNIQUE",
+      "title": "Trade one for the other: batching",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"warn\">Throughput up, latency up</span><div class=\"rp-flow\"><code>Batch 1 → Batch 10 → Batch 100</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">167 → 667 → 952 items/s (6 → 600 ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>taxi vs a city bus</b> — a taxi leaves the moment you sit down (<b>low latency</b>, 6 ms), while a bus waits at the stop until 100 passengers board (<b>high throughput</b>, 952 items/s, but every rider waits much longer: 600 ms).</div><div class=\"rp-card\" data-kind=\"what\"><small>How the batching trade-off works</small>Sending items one by one pays a fixed 5 ms setup overhead every time. <b>Batching</b> groups 10 or 100 items into one call so they share that cost. Toggle the switches to see max throughput jump from <b>167 to 952 items/s</b> — needed once load passes 167 items/s — while per-item latency climbs 100× because each item waits for its batch to fill.</div><div class=\"rp-card\" data-kind=\"why\"><small>Where to use batching</small>Use batching for background logs, analytics, or bulk database writes where nobody is waiting on one single item. Keep live user-facing paths unbatched (or tiny batches) so clicks stay snappy.</div><div class=\"rp-card\" data-kind=\"good\"><small>How to improve both at once</small>Batching trades latency for throughput, but adding <b>parallelism</b> (more workers and <b>CPU — Central Processing Unit</b> cores) or <b>caching</b> hot reads can improve both measures together.</div>"
+      ],
+      "sim": {
+        "v": 1,
+        "kind": "live",
+        "title": "Sending 100 items a second, one call per batch",
+        "rate": 2.2,
+        "scale": "1 dot ≈ 50 items",
+        "nodes": [
+          {
+            "id": "src",
+            "label": "Producer",
+            "sub": "100 items/s",
+            "color": "client"
+          },
+          {
+            "id": "buf",
+            "label": "Batch buffer",
+            "sub": "fills, then sends",
+            "color": "cache"
+          },
+          {
+            "id": "db",
+            "label": "Database",
+            "sub": "5 ms per call + 1 ms per item",
+            "color": "db"
+          }
+        ],
+        "paths": [
+          {
+            "id": "b1",
+            "label": "Batch of 1: each item alone",
+            "weight": 1,
+            "hops": [
+              "src",
+              "buf",
+              "db"
+            ],
+            "ms": 6,
+            "tone": "good"
+          },
+          {
+            "id": "b10",
+            "label": "Batch of 10",
+            "weight": 0,
+            "hops": [
+              "src",
+              "buf",
+              "db"
+            ],
+            "ms": 60,
+            "tone": "warn"
+          },
+          {
+            "id": "b100",
+            "label": "Batch of 100",
+            "weight": 0,
+            "hops": [
+              "src",
+              "buf",
+              "db"
+            ],
+            "ms": 600,
+            "tone": "bad"
+          }
+        ],
+        "counters": [
+          {
+            "label": "Items done",
+            "value": "total"
+          },
+          {
+            "label": "Avg time per item",
+            "value": "avg",
+            "warnAbove": 100
+          }
+        ],
+        "switches": [
+          {
+            "id": "b10",
+            "label": "Batch of 10",
+            "help": "Group items into one call.",
+            "weights": {
+              "b1": 0,
+              "b10": 1,
+              "b100": 0
+            },
+            "note": "One call per 10 items shares the 5 ms overhead. One connection can now push up to <b>about 667 items/s</b> (up from 167). But each item waits for its batch to fill (about 45 ms) and then for the call: <b>about 60 ms</b> per item (up from 6)."
+          },
+          {
+            "id": "b100",
+            "label": "Batch of 100",
+            "help": "Group items into one call.",
+            "weights": {
+              "b1": 0,
+              "b10": 0,
+              "b100": 1
+            },
+            "note": "Overhead is almost gone: up to <b>about 952 items/s</b>. But at 100 items a second a batch takes a full second to fill, so an item waits about 495 ms plus a 105 ms call: <b>about 600 ms</b> per item. Throughput up, latency 100 times worse."
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "No free lunch from batching",
+        "text": "Batching buys throughput by spending latency. Use it where nobody is waiting on a single item."
+      },
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Say it",
+      "tag": "RECAP",
+      "title": "Say it in an interview",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">Interview-ready answer</span><div class=\"rp-flow\"><code>Units + p50/p95/p99 + Little's Law</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Low latency for UI, batching for bulk</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant delivery guarantee</b> — your <b>SLO (Service Level Objective)</b> is the kitchen's internal goal (for example, <b>p99</b> under 300 milliseconds), while your <b>SLA (Service Level Agreement)</b> is the formal customer contract with refunds if you miss it.</div><div class=\"rp-card\" data-kind=\"what\"><small>Practice your 30-second answer</small>Tap each card to check yourself. State both units clearly (milliseconds for latency, <b>RPS — Requests Per Second</b> or <b>QPS — Queries Per Second</b> for throughput), explain why <b>p95/p99</b> tail latency beats averages, and quote rough numbers to show you did the math.</div><div class=\"rp-card\" data-kind=\"good\"><small>What interviewers love to hear</small>Connect traffic and wait time using <b>Little's Law</b> (<b>In-flight = Throughput × Latency</b>), use <b>batching</b> only for background jobs, and protect user-facing paths with caching and clear <b>SLO (Service Level Objective)</b> targets.</div>"
+      ],
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each card to turn it over",
+        "cards": [
+          {
+            "id": "a1",
+            "text": "1. Define them",
+            "sub": "the two measures",
+            "back": "Latency is how long one request takes, in milliseconds. Throughput is how many requests finish per second — RPS (Requests Per Second) or QPS (Queries Per Second). Low latency does not guarantee high throughput, or the reverse."
+          },
+          {
+            "id": "a4",
+            "text": "2. The trade",
+            "sub": "what I choose",
+            "back": "Batching raises throughput and latency together, so I use it for background work and keep user-facing paths short."
+          },
+          {
+            "id": "n1",
+            "text": "Mention next: SLOs & SLAs",
+            "sub": "turning a speed target into a promise",
+            "back": "An SLO (Service Level Objective) is an internal target such as p99 under 300 milliseconds with an error budget; an SLA (Service Level Agreement) is the external customer contract."
+          },
+          {
+            "id": "n2",
+            "text": "Mention next: tail latency",
+            "sub": "p50, p95, and p99 slowest requests",
+            "back": "A request that calls many services is slow if any one is slow, so p95 (95th percentile) and p99 (99th percentile) tail latency matter far more than the p50 (50th percentile) median as the chain grows."
+          },
+          {
+            "id": "n3",
+            "text": "Mention next: auto-scaling",
+            "sub": "adding workers on demand",
+            "back": "Add workers and CPU (Central Processing Unit) capacity when traffic rises so a queue does not form (Little's Law: in-flight = throughput × latency), and remove them when traffic falls."
+          }
+        ]
+      },
+      "note": {
+        "type": "next",
+        "title": "INTERVIEW CHECKLIST",
+        "text": "Two units (ms & RPS/QPS) · latency numbers · p50/p95/p99 tail latency · Little's Law · batching trade · SLO/SLA."
+      },
+      "learned": 3
+    }
+  ]
+}

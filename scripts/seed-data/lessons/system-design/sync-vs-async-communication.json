@@ -1,0 +1,2278 @@
+{
+  "slug": "sync-vs-async-communication",
+  "title": "Synchronous vs Asynchronous Communication",
+  "subtitle": "Who waits for the answer, and what that does to speed, failures and design.",
+  "level": "Beginner",
+  "minutes": 10,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Explain Sync (Synchronous) vs Async (Asynchronous) in one sentence: who waits for the answer",
+    "Describe how a message queue decouples two services and absorbs traffic spikes",
+    "Compare waiting time, coupling, failures, consistency, and p99 (99th percentile latency)",
+    "Name the real costs of Async (Asynchronous) systems and why consumers must be idempotent"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Watch all",
+      "tag": "PROBLEM",
+      "title": "Watch Sync (Synchronous) and Async (Asynchronous) work",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">CORE RULE · WHO WAITS?</span>",
+        "<div class=\"rp-flow\"><code>Sync (Synchronous): Call and wait</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Answer now</code></div>",
+        "<div class=\"rp-flow\"><code>Async (Asynchronous): Queue and ACK (Acknowledge)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Work runs later</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>phone call</b> vs a <b>text message</b>. On a phone call — Sync (Synchronous) — you stay on the line doing nothing else until the other person answers. With a text message — Async (Asynchronous) — you hit send, get a delivered checkmark, and move on with your day.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>What you are watching here</small>You order food on an app. Charging your card uses a Sync (Synchronous) HTTP (Hypertext Transfer Protocol) or RPC (Remote Procedure Call) API (Application Programming Interface) call because the app must know yes or no right now. Sending the email and kitchen ticket uses an Async (Asynchronous) FIFO (First In, First Out) queue so your screen does not freeze.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Try breaking Payment in the stage</small>Switch between <b>Compare</b>, <b>Synchronous</b>, and <b>Asynchronous</b> on the left. Make Payment slow or down to see how Sync (Synchronous) stalls the caller while Async (Asynchronous) returns an ACK (Acknowledge) right away and parks failed jobs in a DLQ (Dead-Letter Queue).</div>"
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Food order: Sync (Synchronous) pay vs Async (Asynchronous) follow-up",
+        "subtitle": "How one user tap combines both patterns safely.",
+        "chain": [
+          "App",
+          "Sync Pay API",
+          "Queue (ACK)",
+          "Worker",
+          "DLQ"
+        ],
+        "items": [
+          {
+            "badge": "1",
+            "label": "Sync (Synchronous) payment call",
+            "detail": "Order service calls Payment over HTTP (Hypertext Transfer Protocol) or RPC (Remote Procedure Call) and waits for paid or declined.",
+            "tone": "warn"
+          },
+          {
+            "badge": "2",
+            "label": "Timeout protects the caller",
+            "detail": "If Payment hangs, a strict timeout stops your API (Application Programming Interface) threads from piling up and wrecking p99 (99th percentile latency).",
+            "tone": "bad"
+          },
+          {
+            "badge": "3",
+            "label": "Async (Asynchronous) handoff",
+            "detail": "Once paid, Order service pushes the job to a FIFO (First In, First Out) queue and receives an instant ACK (Acknowledge).",
+            "tone": "ok"
+          },
+          {
+            "badge": "4",
+            "label": "Background worker + DLQ (Dead-Letter Queue)",
+            "detail": "Workers send the receipt email and kitchen ticket later. Repeated failures move to a DLQ (Dead-Letter Queue) for safe replay.",
+            "tone": "info"
+          }
+        ]
+      },
+      "overview": {
+        "tone": "light",
+        "title": "Sync (Synchronous) or Async (Asynchronous): do you wait for the answer?",
+        "context": "You order food. You must know if the payment worked, so you wait on a Sync (Synchronous) call. The email and kitchen ticket can follow seconds later, so they go on an Async (Asynchronous) queue.",
+        "stages": [],
+        "workflow": [
+          {
+            "name": "Compare",
+            "what": "Both side by side, at once.",
+            "map": {
+              "kind": "workflow-map",
+              "title": "Synchronous and asynchronous on one food order",
+              "begin": "One food order, the same Payment Service, two ways to call it.",
+              "tallBelow": 480,
+              "manual": true,
+              "nodes": {
+                "sync": {
+                  "title": "Synchronous",
+                  "body": {
+                    "type": "group",
+                    "of": [],
+                    "strong": true
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": -16,
+                    "y": 0,
+                    "w": 872,
+                    "h": 122
+                  },
+                  "tall": {
+                    "x": -8,
+                    "y": 0,
+                    "w": 500,
+                    "h": 128
+                  }
+                },
+                "async": {
+                  "title": "Asynchronous",
+                  "body": {
+                    "type": "group",
+                    "of": [],
+                    "strong": true
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": -16,
+                    "y": 134,
+                    "w": 872,
+                    "h": 440
+                  },
+                  "tall": {
+                    "x": -8,
+                    "y": 140,
+                    "w": 500,
+                    "h": 476
+                  }
+                },
+                "broker": {
+                  "title": "Order Queue · RabbitMQ / Kafka",
+                  "short": "RabbitMQ / Kafka",
+                  "body": {
+                    "type": "group",
+                    "of": []
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 392,
+                    "y": 164,
+                    "w": 256,
+                    "h": 402
+                  },
+                  "tall": {
+                    "x": 142,
+                    "y": 176,
+                    "w": 172,
+                    "h": 432
+                  }
+                },
+                "s0": {
+                  "title": "Your App",
+                  "icon": "phone",
+                  "body": {
+                    "type": "fact",
+                    "text": "you order"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 0,
+                    "y": 36,
+                    "w": 150,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 0,
+                    "y": 42,
+                    "w": 108,
+                    "h": 76
+                  }
+                },
+                "s1": {
+                  "title": "Order Service",
+                  "icon": "service",
+                  "body": {
+                    "type": "fact",
+                    "text": "takes order"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 200,
+                    "y": 36,
+                    "w": 164,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 116,
+                    "y": 42,
+                    "w": 182,
+                    "h": 76
+                  }
+                },
+                "s2": {
+                  "title": "Payment Service",
+                  "icon": "shield",
+                  "body": {
+                    "type": "fact",
+                    "text": "charges you"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 660,
+                    "y": 36,
+                    "w": 180,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 306,
+                    "y": 42,
+                    "w": 178,
+                    "h": 76
+                  }
+                },
+                "a0": {
+                  "title": "Your App",
+                  "icon": "phone",
+                  "body": {
+                    "type": "fact",
+                    "text": "you order"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 0,
+                    "y": 232,
+                    "w": 150,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 0,
+                    "y": 208,
+                    "w": 140,
+                    "h": 76
+                  }
+                },
+                "a1": {
+                  "title": "Order Service",
+                  "icon": "service",
+                  "body": {
+                    "type": "fact",
+                    "text": "takes order"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 200,
+                    "y": 232,
+                    "w": 164,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 0,
+                    "y": 374,
+                    "w": 140,
+                    "h": 76
+                  }
+                },
+                "pq": {
+                  "title": "Payment Queue",
+                  "icon": "queue",
+                  "body": {
+                    "type": "pipe",
+                    "size": 3
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 410,
+                    "y": 190,
+                    "w": 220,
+                    "h": 88
+                  },
+                  "tall": {
+                    "x": 146,
+                    "y": 204,
+                    "w": 164,
+                    "h": 94
+                  }
+                },
+                "rq": {
+                  "title": "Result Queue",
+                  "icon": "queue",
+                  "body": {
+                    "type": "pipe",
+                    "size": 3,
+                    "back": true
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 410,
+                    "y": 284,
+                    "w": 220,
+                    "h": 88
+                  },
+                  "tall": {
+                    "x": 146,
+                    "y": 304,
+                    "w": 164,
+                    "h": 94
+                  }
+                },
+                "eq": {
+                  "title": "Email Queue",
+                  "icon": "queue",
+                  "body": {
+                    "type": "pipe",
+                    "size": 3
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 410,
+                    "y": 378,
+                    "w": 220,
+                    "h": 88
+                  },
+                  "tall": {
+                    "x": 146,
+                    "y": 404,
+                    "w": 164,
+                    "h": 94
+                  }
+                },
+                "kq": {
+                  "title": "Kitchen Queue",
+                  "icon": "queue",
+                  "body": {
+                    "type": "pipe",
+                    "size": 3
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 410,
+                    "y": 472,
+                    "w": 220,
+                    "h": 88
+                  },
+                  "tall": {
+                    "x": 146,
+                    "y": 504,
+                    "w": 164,
+                    "h": 94
+                  }
+                },
+                "p1": {
+                  "title": "Payment Service",
+                  "icon": "shield",
+                  "body": {
+                    "type": "fact",
+                    "text": "charges you"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 660,
+                    "y": 190,
+                    "w": 180,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 316,
+                    "y": 204,
+                    "w": 168,
+                    "h": 76
+                  }
+                },
+                "es": {
+                  "title": "Email Service",
+                  "icon": "service",
+                  "body": {
+                    "type": "fact",
+                    "text": "sends receipt"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 660,
+                    "y": 386,
+                    "w": 180,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 316,
+                    "y": 413,
+                    "w": 168,
+                    "h": 76
+                  }
+                },
+                "ks": {
+                  "title": "Kitchen Service",
+                  "icon": "service",
+                  "body": {
+                    "type": "fact",
+                    "text": "starts cooking"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 660,
+                    "y": 480,
+                    "w": 180,
+                    "h": 72
+                  },
+                  "tall": {
+                    "x": 316,
+                    "y": 513,
+                    "w": 168,
+                    "h": 76
+                  }
+                }
+              },
+              "links": [
+                {
+                  "from": "s0",
+                  "to": "s1",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                },
+                {
+                  "from": "s1",
+                  "to": "s2",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                },
+                {
+                  "from": "a0",
+                  "to": "a1",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "bottom",
+                      "top"
+                    ]
+                  }
+                },
+                {
+                  "from": "a1",
+                  "to": "pq",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                },
+                {
+                  "from": "pq",
+                  "to": "p1",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                },
+                {
+                  "from": "p1",
+                  "to": "rq",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "left",
+                      "right"
+                    ],
+                    "tall": [
+                      "left",
+                      "right"
+                    ]
+                  }
+                },
+                {
+                  "from": "rq",
+                  "to": "a1",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "left",
+                      "right"
+                    ],
+                    "tall": [
+                      "left",
+                      "right"
+                    ]
+                  }
+                },
+                {
+                  "from": "a1",
+                  "to": "eq",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                },
+                {
+                  "from": "a1",
+                  "to": "kq",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                },
+                {
+                  "from": "eq",
+                  "to": "es",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                },
+                {
+                  "from": "kq",
+                  "to": "ks",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "sides": {
+                    "wide": [
+                      "right",
+                      "left"
+                    ],
+                    "tall": [
+                      "right",
+                      "left"
+                    ]
+                  }
+                }
+              ],
+              "views": 1,
+              "levels": [
+                {
+                  "name": "Side by side",
+                  "short": "Both",
+                  "text": "Both lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "Synchronous",
+                      "lines": [
+                        "You call, then wait for the answer.",
+                        "Food order: Order Service asks Payment Service to charge you. Your screen waits for paid or declined."
+                      ]
+                    },
+                    {
+                      "title": "Asynchronous",
+                      "lines": [
+                        "You send a message and move on. The result comes later.",
+                        "Food order: you see payment pending, then get a push. Email and Kitchen follow.",
+                        "Real apps often keep payment synchronous."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Waiting: sync for the result, async for the handover.",
+                        "Coupling: sync needs both up; async needs the queue.",
+                        "Failure: sync errors reach you; async retries.",
+                        "Use: sync for answers now, async if it can wait."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -32,
+                    "y": -16,
+                    "w": 904,
+                    "h": 606
+                  },
+                  "tall": {
+                    "x": -18,
+                    "y": -10,
+                    "w": 520,
+                    "h": 636
+                  }
+                },
+                {
+                  "name": "Side by side",
+                  "short": "Both",
+                  "text": "Both lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "Synchronous",
+                      "lines": [
+                        "You call, then wait for the answer.",
+                        "Food order: Order Service asks Payment Service to charge you. Your screen waits for paid or declined."
+                      ]
+                    },
+                    {
+                      "title": "Asynchronous",
+                      "lines": [
+                        "You send a message and move on. The result comes later.",
+                        "Food order: you see payment pending, then get a push. Email and Kitchen follow.",
+                        "Real apps often keep payment synchronous."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Waiting: sync for the result, async for the handover.",
+                        "Coupling: sync needs both up; async needs the queue.",
+                        "Failure: sync errors reach you; async retries.",
+                        "Use: sync for answers now, async if it can wait."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -32,
+                    "y": -16,
+                    "w": 904,
+                    "h": 606
+                  },
+                  "tall": {
+                    "x": -18,
+                    "y": -10,
+                    "w": 520,
+                    "h": 636
+                  }
+                },
+                {
+                  "name": "Side by side",
+                  "short": "Both",
+                  "text": "Both lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "Synchronous",
+                      "lines": [
+                        "You call, then wait for the answer.",
+                        "Food order: Order Service asks Payment Service to charge you. Your screen waits for paid or declined."
+                      ]
+                    },
+                    {
+                      "title": "Asynchronous",
+                      "lines": [
+                        "You send a message and move on. The result comes later.",
+                        "Food order: you see payment pending, then get a push. Email and Kitchen follow.",
+                        "Real apps often keep payment synchronous."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Waiting: sync for the result, async for the handover.",
+                        "Coupling: sync needs both up; async needs the queue.",
+                        "Failure: sync errors reach you; async retries.",
+                        "Use: sync for answers now, async if it can wait."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -32,
+                    "y": -16,
+                    "w": 904,
+                    "h": 606
+                  },
+                  "tall": {
+                    "x": -18,
+                    "y": -10,
+                    "w": 520,
+                    "h": 636
+                  }
+                },
+                {
+                  "name": "Side by side",
+                  "short": "Both",
+                  "text": "Both lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "Synchronous",
+                      "lines": [
+                        "You call, then wait for the answer.",
+                        "Food order: Order Service asks Payment Service to charge you. Your screen waits for paid or declined."
+                      ]
+                    },
+                    {
+                      "title": "Asynchronous",
+                      "lines": [
+                        "You send a message and move on. The result comes later.",
+                        "Food order: you see payment pending, then get a push. Email and Kitchen follow.",
+                        "Real apps often keep payment synchronous."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Waiting: sync for the result, async for the handover.",
+                        "Coupling: sync needs both up; async needs the queue.",
+                        "Failure: sync errors reach you; async retries.",
+                        "Use: sync for answers now, async if it can wait."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -32,
+                    "y": -16,
+                    "w": 904,
+                    "h": 606
+                  },
+                  "tall": {
+                    "x": -18,
+                    "y": -10,
+                    "w": 520,
+                    "h": 636
+                  }
+                }
+              ],
+              "trips": [
+                {
+                  "id": "pay ₹300-14",
+                  "about": "payment",
+                  "start": 0.4,
+                  "label": "pay ₹300",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "s0",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "s0",
+                        "s0"
+                      ]
+                    },
+                    {
+                      "at": "s1",
+                      "stay": 0.8,
+                      "say": [
+                        {
+                          "text": "Sync: you tap Pay. Your app now waits."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "s1",
+                        "s1"
+                      ]
+                    },
+                    {
+                      "at": "s2",
+                      "stay": 4.4,
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "s2",
+                        "s2"
+                      ]
+                    },
+                    {
+                      "at": "s1",
+                      "stay": 0.6,
+                      "travel": 0.6,
+                      "label": "paid",
+                      "tone": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "s1",
+                        "s1"
+                      ]
+                    },
+                    {
+                      "at": "s0",
+                      "stay": 1.2,
+                      "say": [
+                        {
+                          "text": "Sync: paid. Only now does your app move on."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "mark": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "s0",
+                        "s0"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#7-15",
+                  "about": "async",
+                  "start": 1.4,
+                  "label": "#7",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "a0",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "a0",
+                        "a0"
+                      ]
+                    },
+                    {
+                      "at": "a1",
+                      "stay": 0.6,
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "pq",
+                      "stay": 0.6,
+                      "travel": 0.6,
+                      "push": {
+                        "pq": "#7"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "pq",
+                        "pq"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "pending-16",
+                  "about": "async",
+                  "start": 2.6,
+                  "label": "pending",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "a1",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "a0",
+                      "stay": 1,
+                      "say": [
+                        {
+                          "text": "Async: at once you see: order received, payment pending."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "a0",
+                        "a0"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#7-17",
+                  "about": "async",
+                  "start": 4.6,
+                  "label": "#7",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "pq",
+                      "stay": 0.2,
+                      "pull": {
+                        "pq": "#7"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "pq",
+                        "pq"
+                      ]
+                    },
+                    {
+                      "at": "p1",
+                      "stay": 1.6,
+                      "say": [
+                        {
+                          "text": "Async: Payment Service takes the message and charges you."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "p1",
+                        "p1"
+                      ]
+                    },
+                    {
+                      "at": "rq",
+                      "stay": 0.8,
+                      "travel": 0.6,
+                      "push": {
+                        "rq": "#7"
+                      },
+                      "label": "paid",
+                      "tone": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "rq",
+                        "rq"
+                      ]
+                    },
+                    {
+                      "at": "a1",
+                      "stay": 0.6,
+                      "travel": 0.6,
+                      "pull": {
+                        "rq": "#7"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "a0",
+                      "stay": 1,
+                      "say": [
+                        {
+                          "text": "Async: a push tells your app: order confirmed."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "mark": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "a0",
+                        "a0"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#7-18",
+                  "about": "async",
+                  "start": 11.4,
+                  "label": "#7",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "a1",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "eq",
+                      "stay": 0.5,
+                      "travel": 0.6,
+                      "push": {
+                        "eq": "#7"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "eq",
+                        "eq"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#7-19",
+                  "about": "async",
+                  "start": 11.6,
+                  "label": "#7",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "a1",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "kq",
+                      "stay": 0.5,
+                      "travel": 0.6,
+                      "push": {
+                        "kq": "#7"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "kq",
+                        "kq"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#7-20",
+                  "about": "async",
+                  "start": 13,
+                  "label": "#7",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "eq",
+                      "stay": 0.2,
+                      "pull": {
+                        "eq": "#7"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "eq",
+                        "eq"
+                      ]
+                    },
+                    {
+                      "at": "es",
+                      "stay": 1,
+                      "say": [
+                        {
+                          "text": "Async: now Email and Kitchen get the paid order."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "mark": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "es",
+                        "es"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#7-21",
+                  "about": "async",
+                  "start": 13,
+                  "label": "#7",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "kq",
+                      "stay": 0.2,
+                      "pull": {
+                        "kq": "#7"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "kq",
+                        "kq"
+                      ]
+                    },
+                    {
+                      "at": "ks",
+                      "stay": 1,
+                      "travel": 0.6,
+                      "mark": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "ks",
+                        "ks"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "pay ₹450-22",
+                  "about": "payment, slow",
+                  "start": 16,
+                  "label": "pay ₹450",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "s0",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "s0",
+                        "s0"
+                      ]
+                    },
+                    {
+                      "at": "s1",
+                      "stay": 0.8,
+                      "say": [
+                        {
+                          "text": "Now Payment Service is slow, in both lanes."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "set": {
+                        "p1": {
+                          "status": "slow",
+                          "text": "slow"
+                        }
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "s1",
+                        "s1"
+                      ]
+                    },
+                    {
+                      "at": "s2",
+                      "stay": 6.4,
+                      "travel": 0.6,
+                      "set": {
+                        "s2": {
+                          "status": "slow",
+                          "text": "slow"
+                        }
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "s2",
+                        "s2"
+                      ]
+                    },
+                    {
+                      "at": "s1",
+                      "stay": 1.6,
+                      "say": [
+                        {
+                          "text": "Sync: after 3 s the timeout fires."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "tone": "bad",
+                      "label": "timeout",
+                      "hidden": true,
+                      "lights": [
+                        "s1",
+                        "s1"
+                      ]
+                    },
+                    {
+                      "at": "s0",
+                      "stay": 2,
+                      "say": [
+                        {
+                          "text": "Sync: you see an error. The failure reached you."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "mark": "bad",
+                      "hidden": true,
+                      "lights": [
+                        "s0",
+                        "s0"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#8-23",
+                  "about": "async",
+                  "start": 16.8,
+                  "label": "#8",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "a0",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "a0",
+                        "a0"
+                      ]
+                    },
+                    {
+                      "at": "a1",
+                      "stay": 0.6,
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "pq",
+                      "stay": 0.6,
+                      "travel": 0.6,
+                      "push": {
+                        "pq": "#8"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "pq",
+                        "pq"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "pending-24",
+                  "about": "async",
+                  "start": 18.6,
+                  "label": "pending",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "a1",
+                      "stay": 0.1,
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "a0",
+                      "stay": 1,
+                      "say": [
+                        {
+                          "text": "Async: you still see payment pending at once."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "a0",
+                        "a0"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "#8-25",
+                  "about": "async",
+                  "start": 29.4,
+                  "label": "#8",
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "stops": [
+                    {
+                      "at": "pq",
+                      "stay": 0.2,
+                      "say": [
+                        {
+                          "text": "Async: Payment Service recovers. The message waited."
+                        }
+                      ],
+                      "set": {
+                        "p1": {
+                          "status": "up",
+                          "text": ""
+                        },
+                        "s2": {
+                          "status": "up",
+                          "text": ""
+                        }
+                      },
+                      "pull": {
+                        "pq": "#8"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "pq",
+                        "pq"
+                      ]
+                    },
+                    {
+                      "at": "p1",
+                      "stay": 1.2,
+                      "travel": 0.6,
+                      "hidden": true,
+                      "lights": [
+                        "p1",
+                        "p1"
+                      ]
+                    },
+                    {
+                      "at": "rq",
+                      "stay": 0.5,
+                      "travel": 0.6,
+                      "push": {
+                        "rq": "#8"
+                      },
+                      "label": "paid",
+                      "tone": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "rq",
+                        "rq"
+                      ]
+                    },
+                    {
+                      "at": "a1",
+                      "stay": 0.4,
+                      "travel": 0.6,
+                      "pull": {
+                        "rq": "#8"
+                      },
+                      "hidden": true,
+                      "lights": [
+                        "a1",
+                        "a1"
+                      ]
+                    },
+                    {
+                      "at": "a0",
+                      "stay": 1,
+                      "say": [
+                        {
+                          "text": "Async: order confirmed by push. Late, not lost."
+                        }
+                      ],
+                      "travel": 0.6,
+                      "mark": "ok",
+                      "hidden": true,
+                      "lights": [
+                        "a0",
+                        "a0"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "events": []
+            }
+          },
+          {
+            "name": "Synchronous",
+            "what": "Call and wait: tap Pay, then break Payment.",
+            "scene": {
+              "kind": "call-wait",
+              "title": "A synchronous call: paying for a food order",
+              "heading": "Synchronous",
+              "actors": [
+                {
+                  "name": "Your App"
+                },
+                {
+                  "name": "Order Service",
+                  "does": "takes your order"
+                },
+                {
+                  "name": "Payment Service",
+                  "does": "charges your card"
+                }
+              ],
+              "pay": "₹300",
+              "times": {
+                "hop": 0.3,
+                "before": 0.3,
+                "after": 0.2,
+                "charge": 1,
+                "slow": 8,
+                "timeout": 3,
+                "pause": 1
+              },
+              "backAt": 1.5,
+              "choices": {
+                "health": {
+                  "ok": "OK",
+                  "slow": "Slow",
+                  "down": "Down briefly"
+                }
+              },
+              "labels": {
+                "health": "Payment Service is",
+                "timeout": "Timeout",
+                "retry": "Retry once",
+                "key": "Same order key",
+                "charged": "Card charged",
+                "card": [
+                  "no",
+                  "once",
+                  "twice"
+                ],
+                "second": "Payment, 2nd charge"
+              },
+              "about": {
+                "title": "Synchronous means",
+                "text": "The caller sends a request and waits. It goes on only after the answer, or after it gives up."
+              },
+              "idle": {
+                "title": "Tap Pay and watch who waits",
+                "text": "First choose how Payment Service behaves. Then tap Pay in the app."
+              },
+              "say": {
+                "send": {
+                  "title": "Your App waits",
+                  "text": "The app sends Pay. It cannot finish the order until an answer comes."
+                },
+                "work": {
+                  "title": "Order Service works",
+                  "text": "It checks your order. You are still waiting."
+                },
+                "call": {
+                  "title": "Order Service waits too",
+                  "text": "It calls Payment and stops here. Now two callers are waiting."
+                },
+                "charge": {
+                  "title": "Payment charges the card",
+                  "text": "Only this service is working. Both callers wait for it."
+                },
+                "slow": {
+                  "title": "Payment is very slow",
+                  "text": "The delay travels back up. A slow Payment makes your app slow."
+                },
+                "refused": {
+                  "title": "Payment is down",
+                  "text": "Nothing is listening, so the call fails fast. No money moved."
+                },
+                "timeout": {
+                  "title": "Timeout: stop waiting",
+                  "text": "Order Service gives up after 3 s. This does not prove that the payment failed."
+                },
+                "pause": {
+                  "title": "Wait, then retry",
+                  "text": "A short pause gives Payment time to recover."
+                },
+                "retry": {
+                  "title": "Second try",
+                  "text": "Order Service calls again. The user is still waiting."
+                },
+                "sameKey": {
+                  "title": "Same key: no new charge",
+                  "text": "Payment has seen this order id. It answers: already in progress."
+                },
+                "noKey": {
+                  "title": "No key: a second charge starts",
+                  "text": "Payment thinks this is a new payment. It charges again."
+                },
+                "reply": {
+                  "title": "The answer comes back",
+                  "text": "Each caller unblocks in turn: Order Service first, then your app."
+                },
+                "lateCharge": {
+                  "title": "Card charged late",
+                  "text": "Payment finished after the caller had stopped listening."
+                },
+                "secondCharge": {
+                  "title": "Charged twice",
+                  "text": "The second charge also finished. You paid two times."
+                }
+              },
+              "outcomes": {
+                "paid": {
+                  "screen": "Order placed",
+                  "order": "Placed",
+                  "title": "Simple and clear",
+                  "why": [
+                    "The app knows the result at once. That is why payment is often a sync call.",
+                    "Your wait is the total of every step behind the call."
+                  ]
+                },
+                "recovered": {
+                  "screen": "Order placed",
+                  "order": "Placed",
+                  "title": "The retry hid the outage",
+                  "why": [
+                    "The first call never ran, so one retry worked. You only waited a little longer.",
+                    "You cannot always know that the first call never ran. So always send the same order key."
+                  ]
+                },
+                "paidLate": {
+                  "screen": "Order placed",
+                  "order": "Placed",
+                  "title": "No timeout: a long hang",
+                  "why": [
+                    "It worked, but you stared at a spinner for many seconds.",
+                    "Order Service held a worker the whole time. Many slow calls can use up all workers."
+                  ]
+                },
+                "failed": {
+                  "screen": "Payment failed",
+                  "order": "Not paid",
+                  "title": "A clear failure",
+                  "why": [
+                    "No money moved, so the app can safely say: please try again.",
+                    "Turn Retry on to hide a short outage from the user."
+                  ]
+                },
+                "checking": {
+                  "screen": "Checking payment",
+                  "order": "Unknown",
+                  "title": "A timeout means: not sure",
+                  "why": [
+                    "Do not say it failed. Payment may still charge the card.",
+                    "Ask Payment for the status of this order, then update the app."
+                  ]
+                },
+                "checkingKey": {
+                  "screen": "Checking payment",
+                  "order": "Unknown",
+                  "title": "Retry was safe, not helpful",
+                  "why": [
+                    "The key stopped a double charge, but you waited even longer.",
+                    "Retrying a slow service adds load. Retry once or twice, with a pause."
+                  ]
+                },
+                "twice": {
+                  "screen": "Checking payment",
+                  "order": "Unknown",
+                  "title": "Double charge",
+                  "why": [
+                    "A retry without an idempotency key can charge you twice.",
+                    "Send the same key on every try. Payment then charges only once."
+                  ]
+                }
+              },
+              "tools": [
+                "Timeout: HTTP timeout, gRPC deadline",
+                "Retry and circuit breaker: Resilience4j",
+                "Key: Idempotency-Key header"
+              ]
+            }
+          },
+          {
+            "name": "Asynchronous",
+            "what": "Send and move on: queue, retry, DLQ (Dead-Letter Queue).",
+            "scene": {
+              "kind": "queue-wait",
+              "title": "Asynchronous work: paying through a queue",
+              "heading": "Asynchronous",
+              "actors": [
+                {
+                  "name": "Your App"
+                },
+                {
+                  "name": "Order Service",
+                  "does": "queues the job"
+                },
+                {
+                  "name": "Payment Service",
+                  "does": "takes oldest first"
+                }
+              ],
+              "queues": {
+                "jobs": "Payment Queue",
+                "results": "Result Queue",
+                "dead": "Dead-Letter Queue"
+              },
+              "pay": "₹300",
+              "ids": [
+                "#7",
+                "#8",
+                "#9"
+              ],
+              "times": {
+                "hop": 0.3,
+                "gap": 1,
+                "charge": 1,
+                "slow": 4,
+                "fail": 0.5,
+                "pauses": [
+                  1,
+                  1.5
+                ]
+              },
+              "backAt": 3,
+              "choices": {
+                "health": {
+                  "ok": "OK",
+                  "slow": "Slow",
+                  "down": "Down"
+                },
+                "healthLabel": "Payment Service is",
+                "outageLabel": "Outage lasts",
+                "short": "Short",
+                "long": "Long"
+              },
+              "then": [
+                "email",
+                "kitchen"
+              ],
+              "idle": {
+                "title": "Tap Pay and watch the queue",
+                "text": "First choose how Payment Service behaves. Then tap Pay in the app."
+              },
+              "say": {
+                "send": {
+                  "title": "Your App sends Pay",
+                  "text": "Order Service will not call Payment. It will leave a message."
+                },
+                "queued": {
+                  "title": "The message is queued",
+                  "text": "Order #7 waits safely in Payment Queue until a worker takes it."
+                },
+                "pending": {
+                  "title": "Pending, at once",
+                  "text": "Your app is free now. The payment happens later."
+                },
+                "more": {
+                  "title": "More orders arrive",
+                  "text": "Other customers are not blocked. Their messages line up behind yours."
+                },
+                "take": {
+                  "title": "A worker takes #7",
+                  "text": "Payment Service takes the oldest message and charges the card."
+                },
+                "slow": {
+                  "title": "Payment is slow",
+                  "text": "Only the queue gets longer. Nobody is stuck on a spinner."
+                },
+                "fail": {
+                  "title": "The charge failed",
+                  "text": "The bank link is down. The worker sends no ack, so the message is not lost."
+                },
+                "retry": {
+                  "title": "Retry from the queue",
+                  "text": "After a pause the same message is delivered again."
+                },
+                "dead": {
+                  "title": "Moved to Dead-Letter",
+                  "text": "Three tries failed. The message is set aside and the team gets an alert."
+                },
+                "paid": {
+                  "title": "Paid: result queued",
+                  "text": "Payment puts a paid event on Result Queue."
+                },
+                "told": {
+                  "title": "The result arrives later",
+                  "text": "Order Service reads the event and pushes it to your app."
+                }
+              },
+              "outcomes": {
+                "paid": {
+                  "screen": "Order confirmed",
+                  "order": "Paid",
+                  "title": "Pending, then confirmed",
+                  "why": [
+                    "The answer came a little later, and you did not have to wait for it.",
+                    "A queue adds steps. If the user needs the answer now, a sync call is simpler."
+                  ]
+                },
+                "paidLate": {
+                  "screen": "Order confirmed",
+                  "order": "Paid",
+                  "title": "Slow worker, long queue",
+                  "why": [
+                    "All orders were paid, only later. The queue absorbed the delay.",
+                    "If the queue keeps growing, add more workers. Alert on its length."
+                  ]
+                },
+                "recovered": {
+                  "screen": "Order confirmed",
+                  "order": "Paid",
+                  "title": "The retry fixed it",
+                  "why": [
+                    "The outage ended before the last try. No order was lost.",
+                    "A message can be delivered twice, so charge with an idempotency key."
+                  ]
+                },
+                "dead": {
+                  "screen": "Payment delayed",
+                  "order": "In dead-letter",
+                  "title": "Parked, not lost",
+                  "why": [
+                    "After repeated failures the messages wait in the dead-letter queue. No card was charged.",
+                    "Someone must replay or cancel them, and tell the user. Nothing does that by itself."
+                  ]
+                }
+              },
+              "about": {
+                "title": "Asynchronous means",
+                "text": "The caller hands over a message and carries on. The work is done later."
+              },
+              "tools": [
+                "Queue: RabbitMQ, Kafka, SQS",
+                "Dead-letter: SQS DLQ, RabbitMQ DLX",
+                "Key: Idempotency-Key header"
+              ]
+            }
+          }
+        ],
+        "infographic": {
+          "domain": "system-design",
+          "slug": "sync-vs-async-communication",
+          "title": "Synchronous vs Asynchronous Communication",
+          "panels": [
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "SYNC IN TWO LISTS",
+              "title": "Sync (Synchronous): ask, then wait",
+              "lead": "Paying for your food order. Tap any chip.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What SYNC does",
+                  "sub": "The jobs it takes on.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"ask, wait, answer\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">ask</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">wait</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">answer</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Sends a request",
+                      "tip": "Order service sends an HTTP (Hypertext Transfer Protocol) or RPC (Remote Procedure Call) request asking Payment to charge ₹300."
+                    },
+                    {
+                      "label": "Waits",
+                      "tip": "Nothing moves on until Payment answers or a timeout fires."
+                    },
+                    {
+                      "label": "Returns the result",
+                      "tip": "Paid or declined comes straight back to the caller through the API (Application Programming Interface)."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well it does it",
+                  "sub": "The quality you get, and what it costs.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"simple, tied\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">simple</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">tied</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Easy to follow",
+                      "tip": "One request, one answer, and one stack trace to see the error."
+                    },
+                    {
+                      "label": "Both must be up",
+                      "tip": "If Payment is down, this order cannot finish right now."
+                    },
+                    {
+                      "label": "Waits add up",
+                      "tip": "Every downstream call adds to your caller wait and p99 (99th percentile latency)."
+                    },
+                    {
+                      "label": "Needs a timeout",
+                      "tip": "Without a timeout, one hung service freezes every caller waiting on it."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "pink",
+              "kicker": "ASYNC IN TWO LISTS",
+              "title": "Async (Asynchronous): hand over, move on",
+              "lead": "The confirmation email and the kitchen ticket.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What ASYNC does",
+                  "sub": "The jobs it takes on.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"send, queue, work\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">send</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">queue</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">work</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Sends a message",
+                      "tip": "Order service writes “order 7 paid” to a FIFO (First In, First Out) message queue."
+                    },
+                    {
+                      "label": "Replies early",
+                      "tip": "The broker sends an ACK (Acknowledge) right away, so the app shows Order placed immediately."
+                    },
+                    {
+                      "label": "Works later",
+                      "tip": "A background worker picks up the job to send the email and the kitchen ticket."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well it does it",
+                  "sub": "The quality you get, and what it costs.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"fast, loose, later\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">fast</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">loose</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">later</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Survives outages",
+                      "tip": "Messages wait safely in the queue while the worker is down."
+                    },
+                    {
+                      "label": "Absorbs spikes",
+                      "tip": "A dinner rush fills the queue instead of overwhelming your API (Application Programming Interface)."
+                    },
+                    {
+                      "label": "Delay",
+                      "tip": "For a few seconds, the confirmation email is not sent yet."
+                    },
+                    {
+                      "label": "Repeats",
+                      "tip": "A message can arrive twice, so the worker must be idempotent (safe to repeat)."
+                    },
+                    {
+                      "label": "More to run",
+                      "tip": "You operate a queue, retries, a DLQ (Dead-Letter Queue), and alerts."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "when",
+              "tint": "pink",
+              "kicker": "WHEN TO USE, WHEN NOT",
+              "title": "Which one, where?",
+              "columns": [
+                {
+                  "title": "Use it",
+                  "tint": "blue",
+                  "items": [
+                    {
+                      "place": "Paying for the order",
+                      "pick": "Sync (Synchronous)",
+                      "why": "You need yes or no before the food is made."
+                    },
+                    {
+                      "place": "Login or search",
+                      "pick": "Sync (Synchronous)",
+                      "why": "The screen is waiting for the answer."
+                    },
+                    {
+                      "place": "Email and kitchen ticket",
+                      "pick": "Async (Asynchronous)",
+                      "why": "They can follow a few seconds later."
+                    },
+                    {
+                      "place": "Video processing, reports",
+                      "pick": "Async (Asynchronous)",
+                      "why": "Too slow to keep an HTTP (Hypertext Transfer Protocol) request open."
+                    }
+                  ]
+                },
+                {
+                  "title": "Do not, or not enough",
+                  "tint": "pink",
+                  "items": [
+                    {
+                      "place": "A long chain of calls",
+                      "pick": "Not all Sync (Synchronous)",
+                      "why": "One slow service stalls every caller and spikes p99 (99th percentile latency)."
+                    },
+                    {
+                      "place": "A result needed now",
+                      "pick": "Not a queue alone",
+                      "why": "The caller still needs a way to get the answer."
+                    },
+                    {
+                      "place": "A call that may hang",
+                      "pick": "Sync (Synchronous) needs a timeout",
+                      "why": "A timeout stops waiting, but does not say if the work happened."
+                    },
+                    {
+                      "place": "A charge sent twice",
+                      "pick": "Retry is not enough",
+                      "why": "Use one idempotency order identifier so the charge happens only once."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Compare",
+      "tag": "TECHNIQUE",
+      "title": "Sync (Synchronous) vs Async (Asynchronous), side by side",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">TRADE-OFF MATRIX · 6 AXES</span>",
+        "<div class=\"rp-flow\"><code>Sync (Synchronous)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Simple code · tighter coupling</code></div>",
+        "<div class=\"rp-flow\"><code>Async (Asynchronous)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fast ACK (Acknowledge) · higher ops cost</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Waiting at the <b>coffee counter</b> vs taking a <b>table buzzer</b>. Waiting at the counter is simple — you know right away if the espresso machine broke. A table buzzer frees you immediately, but now the cafe needs a ticket rack, buzzers, and a way to handle lost orders.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>What Async (Asynchronous) buys you</small>Lower caller wait time, smoother p99 (99th percentile latency), and loose coupling so a slow worker does not break your user-facing SLA (Service Level Agreement).</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>What Async (Asynchronous) costs you</small>Eventual consistency, duplicate deliveries, harder tracing across services, and extra moving parts: a broker, retries, and a DLQ (Dead-Letter Queue).</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>How to use this table</small>Press <b>Next point</b> above the stage to reveal one comparison row at a time and read the interviewer note beneath it.</div>"
+      ],
+      "flowOverview": {
+        "buttonLabel": "Decision checklist",
+        "title": "How to choose Sync (Synchronous) vs Async (Asynchronous)",
+        "subtitle": "Ask these four questions in a system design interview.",
+        "chain": [
+          "Need answer now?",
+          "Timeout budget",
+          "Spike risk",
+          "Idempotency"
+        ],
+        "items": [
+          {
+            "badge": "1",
+            "label": "Does the screen need the result right now?",
+            "detail": "Login, search, and payment confirmation need an immediate answer — pick Sync (Synchronous) HTTP (Hypertext Transfer Protocol) or RPC (Remote Procedure Call).",
+            "tone": "warn"
+          },
+          {
+            "badge": "2",
+            "label": "Can the job finish a few seconds later?",
+            "detail": "Emails, kitchen tickets, thumbnails, and reports can run in the background — pick Async (Asynchronous) with a fast ACK (Acknowledge).",
+            "tone": "ok"
+          },
+          {
+            "badge": "3",
+            "label": "Could traffic spikes overwhelm a downstream service?",
+            "detail": "A FIFO (First In, First Out) queue absorbs bursts so downstream workers process at a steady pace without breaking your SLA (Service Level Agreement).",
+            "tone": "info"
+          },
+          {
+            "badge": "4",
+            "label": "What happens when a request times out or retries?",
+            "detail": "Always pair Sync (Synchronous) retries with an idempotency key, and pair Async (Asynchronous) consumers with a DLQ (Dead-Letter Queue).",
+            "tone": "bad"
+          }
+        ]
+      },
+      "board": {
+        "mode": "columns",
+        "prompt": "Synchronous vs asynchronous",
+        "compare": {
+          "rows": [
+            "Caller's wait",
+            "Coupling",
+            "When a part fails",
+            "Consistency",
+            "Debugging",
+            "Complexity"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "Sync (Synchronous): the caller waits for the whole chain, so slow dependencies hurt p99 (99th percentile latency). Async (Asynchronous): the caller waits only for the broker ACK (Acknowledge).",
+            "Sync (Synchronous): both sides must be up right now. Async (Asynchronous): the producer only needs the broker; the worker can be down or restarting.",
+            "Sync (Synchronous): the error comes straight back to the caller. Async (Asynchronous): failures happen later away from the user, so you need retries, a DLQ (Dead-Letter Queue), and alerts.",
+            "Sync (Synchronous): when the API (Application Programming Interface) returns, the work is done. Async (Asynchronous): for a brief window the system is behind; data becomes right eventually.",
+            "Sync (Synchronous): one request, one stack trace. Async (Asynchronous): work spreads across time and services, so you pass correlation identifiers and use distributed tracing.",
+            "Sync (Synchronous): simple to build and reason about. Async (Asynchronous): needs a broker, retries, duplicate handling, a DLQ (Dead-Letter Queue), and a way to show progress."
+          ],
+          "summary": {
+            "title": "In short: what to say in an interview",
+            "points": [
+              "<b>Sync (Synchronous)</b>: simple and immediate; the caller waits and failures spread up the chain.",
+              "<b>Async (Asynchronous)</b>: fast ACK (Acknowledge) and loose coupling; costs eventual consistency, harder debugging, and duplicate handling.",
+              "<b>Choose</b> by what the caller needs: the answer right now to meet your SLA (Service Level Agreement), or just confirmation that the work was accepted."
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "sync",
+            "label": "Synchronous"
+          },
+          {
+            "id": "async",
+            "label": "Asynchronous"
+          }
+        ],
+        "cards": [
+          {
+            "id": "s1",
+            "text": "Waits for the whole chain",
+            "col": "sync",
+            "tone": "warn"
+          },
+          {
+            "id": "s2",
+            "text": "Tight: both up at once",
+            "col": "sync",
+            "tone": "warn"
+          },
+          {
+            "id": "s3",
+            "text": "Error returns at once, but spreads",
+            "col": "sync"
+          },
+          {
+            "id": "s4",
+            "text": "Immediate: done on return",
+            "col": "sync",
+            "tone": "good"
+          },
+          {
+            "id": "s5",
+            "text": "Easy: one request, one trace",
+            "col": "sync",
+            "tone": "good"
+          },
+          {
+            "id": "s6",
+            "text": "Simple to build and run",
+            "col": "sync",
+            "tone": "good"
+          },
+          {
+            "id": "a1",
+            "text": "Waits for ACK (Acknowledge) only",
+            "col": "async",
+            "tone": "good"
+          },
+          {
+            "id": "a2",
+            "text": "Loose: the broker sits between",
+            "col": "async",
+            "tone": "good"
+          },
+          {
+            "id": "a3",
+            "text": "Hidden: retries, DLQ (Dead-Letter Queue), alerts",
+            "col": "async",
+            "tone": "warn"
+          },
+          {
+            "id": "a4",
+            "text": "Eventual: briefly behind",
+            "col": "async",
+            "tone": "warn"
+          },
+          {
+            "id": "a5",
+            "text": "Hard: trace an identifier across services",
+            "col": "async",
+            "tone": "warn"
+          },
+          {
+            "id": "a6",
+            "text": "Higher: broker, retries, duplicates",
+            "col": "async",
+            "tone": "warn"
+          }
+        ]
+      },
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Say it",
+      "tag": "RECAP",
+      "title": "Costs of Async (Asynchronous), and the interview answer",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">INTERVIEW READY · 7 CARDS</span>",
+        "<div class=\"rp-flow\"><code>At-least-once delivery</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Make every consumer idempotent</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Mailing a <b>bank cheque</b> twice by mistake. If the bank checks the cheque number first, the second copy is safely ignored. That is <b>idempotency</b> — processing the same message twice produces the exact same result.</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>Top trap freshers fall into</small>Saying <b>“Async (Asynchronous) is always faster.”</b> It is not! Total work takes the same time — only the caller’s wait shrinks because the API (Application Programming Interface) replies right after the queue ACK (Acknowledge).</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>60-second interview script</small><b>1.</b> Pick Sync (Synchronous) with a strict timeout when the user needs the answer now. <b>2.</b> Pick Async (Asynchronous) when work is slow or bursty: queue it, return pending, and notify later. <b>3.</b> Call out trade-offs proactively: duplicates (idempotency), ordering, eventual consistency, correlation identifiers, and a DLQ (Dead-Letter Queue).</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Practice before flipping</small>Tap each card on the left and say your answer out loud before turning it over.</div>"
+      ],
+      "flowOverview": {
+        "buttonLabel": "60-sec answer guide",
+        "title": "Interview answer blueprint: Sync (Synchronous) vs Async (Asynchronous)",
+        "subtitle": "Four beats that cover both the happy path and production failures.",
+        "chain": [
+          "Define",
+          "Pick rule",
+          "Name costs",
+          "Safeguards"
+        ],
+        "items": [
+          {
+            "badge": "1",
+            "label": "Define by who waits",
+            "detail": "Sync (Synchronous) blocks the caller until the work finishes; Async (Asynchronous) hands the job to a queue, gets an ACK (Acknowledge), and moves on.",
+            "tone": "info"
+          },
+          {
+            "badge": "2",
+            "label": "Give the concrete split",
+            "detail": "Keep payment, login, and search Sync (Synchronous) over HTTP (Hypertext Transfer Protocol) or RPC (Remote Procedure Call); move emails, analytics, and video jobs Async (Asynchronous).",
+            "tone": "ok"
+          },
+          {
+            "badge": "3",
+            "label": "Call out the real costs",
+            "detail": "Sync (Synchronous) risks cascading failures and worse p99 (99th percentile latency); Async (Asynchronous) adds eventual consistency, out-of-order messages, and harder debugging.",
+            "tone": "warn"
+          },
+          {
+            "badge": "4",
+            "label": "Close with production safeguards",
+            "detail": "Use strict timeouts + idempotency keys on Sync (Synchronous) retries, and idempotent consumers + retries + a DLQ (Dead-Letter Queue) on Async (Asynchronous) workers.",
+            "tone": "bad"
+          }
+        ]
+      },
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each card to turn it over",
+        "cards": [
+          {
+            "id": "dup",
+            "text": "A message is delivered twice",
+            "sub": "duplicates",
+            "back": "Queue delivery is usually at-least-once, so duplicates happen. Consumers must be idempotent: handling the same message twice gives the same result, for example by checking an order identifier before charging."
+          },
+          {
+            "id": "order",
+            "text": "Messages arrive out of order",
+            "sub": "ordering",
+            "back": "Retries and parallel workers can reorder jobs even with a FIFO (First In, First Out) queue. Design so order does not matter, or carry a sequence number per entity."
+          },
+          {
+            "id": "eventual",
+            "text": "The data is briefly behind",
+            "sub": "eventual consistency",
+            "back": "Right after the broker ACK (Acknowledge), the background work is not finished yet. Other readers may see older data for a short window."
+          },
+          {
+            "id": "debug",
+            "text": "A job fails far from the user",
+            "sub": "debugging",
+            "back": "There is no single stack trace. Pass a correlation identifier through every message, log it across workers, and route repeated failures to a DLQ (Dead-Letter Queue)."
+          },
+          {
+            "id": "user",
+            "text": "What does the user see?",
+            "sub": "feedback",
+            "back": "Tell the user the work is in progress: show “processing”, return a job identifier, and use polling, a webhook callback, or a push notification when it finishes."
+          },
+          {
+            "id": "myth",
+            "text": "Is Async (Asynchronous) always faster?",
+            "sub": "misconception",
+            "back": "No. The caller waits less and p99 (99th percentile latency) drops, but total work is the same. Use it when the caller does not need the final result right now."
+          },
+          {
+            "id": "say",
+            "text": "The 60-second answer",
+            "sub": "say it",
+            "back": "Use Sync (Synchronous) over HTTP (Hypertext Transfer Protocol) or RPC (Remote Procedure Call) when the user needs the result now, always with a timeout. Use Async (Asynchronous) when work is slow or bursty: queue it, return pending after ACK (Acknowledge), and notify later. Name the costs: duplicates, ordering, eventual consistency, harder debugging, and a DLQ (Dead-Letter Queue) — and make consumers idempotent."
+          }
+        ]
+      },
+      "learned": 4
+    }
+  ]
+}

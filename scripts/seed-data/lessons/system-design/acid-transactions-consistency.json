@@ -1,0 +1,2017 @@
+{
+  "slug": "acid-transactions-consistency",
+  "title": "ACID & Transactions",
+  "subtitle": "How databases promise safe money transfers, catch overlapping bugs, and keep readers fast with MVCC.",
+  "level": "Intermediate",
+  "minutes": 12,
+  "nodes": [
+    {
+      "id": "writer",
+      "label": "Writer",
+      "sub": "commits v2",
+      "shape": "laptop",
+      "color": "client",
+      "u": 0,
+      "v": 8
+    },
+    {
+      "id": "v1",
+      "label": "Row v1",
+      "sub": "price = 10",
+      "shape": "hex",
+      "color": "db",
+      "u": 8,
+      "v": 0
+    },
+    {
+      "id": "v2",
+      "label": "Row v2",
+      "sub": "price = 20",
+      "shape": "hex",
+      "color": "cdn",
+      "u": 8,
+      "v": 8
+    },
+    {
+      "id": "reader",
+      "label": "Reader",
+      "sub": "sees snapshot",
+      "shape": "laptop",
+      "color": "dns",
+      "u": 16,
+      "v": 0
+    }
+  ],
+  "links": [
+    {
+      "a": "writer",
+      "b": "v2"
+    },
+    {
+      "a": "reader",
+      "b": "v1"
+    }
+  ],
+  "metricsSpec": [
+    {
+      "id": "block",
+      "label": "Blocking",
+      "icon": "gauge"
+    },
+    {
+      "id": "bug",
+      "label": "Watch for",
+      "icon": "alert"
+    },
+    {
+      "id": "cost",
+      "label": "Trade-off",
+      "icon": "activity"
+    }
+  ],
+  "learn": [
+    "Explain all 4 ACID promises (Atomicity, Consistency, Isolation, Durability) in plain words",
+    "Trace a bank transfer step-by-step including crash rollback and WAL durability",
+    "Spot Dirty Read, Non-repeatable Read, Phantom, Lost Update, and Write Skew",
+    "Explain how MVCC keeps readers from waiting on writers — and Postgres Read Committed default",
+    "Pick the cheapest safe fix: atomic UPDATE, row lock, SERIALIZABLE, or Saga + Outbox"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "ACID",
+      "tag": "PROBLEM",
+      "title": "Four promises behind every database transaction",
+      "scene": {
+        "kind": "acid-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Four ACID promises",
+        "moments": [
+          {
+            "label": "A · Atomicity (All or Nothing)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">All succeed, or NONE do</span><div class=\"rp-flow\"><code>Debit Alice + Credit Bob</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 unbreakable unit</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing cash across a counter: either <b>both</b> hands finish the swap, or nobody loses a rupee if the lights go out halfway!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it means</small>A transaction bundles multiple SQL writes. If step 2 crashes after step 1 ran, the database reads its <b>Undo log</b> (a safety reverse-list) and automatically <b>rolls back</b> (undoes) step 1.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Atomicity only covers <b>one</b> database. Across two separate microservices, you need a <b>Saga</b> (a chain of local undo steps across services) instead!</div>"
+          },
+          {
+            "label": "C · Consistency (Valid Rules)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">No illegal data states</span><div class=\"rp-flow\"><code>Valid DB → TX</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Still valid DB ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A bouncer checking rules at the door. If a transfer tries to make Alice's balance <b>−₹500</b>, the rule blocks it immediately!</div><div class=\"rp-card\" data-kind=\"what\"><small>What enforces it?</small>Database rules like <code>UNIQUE</code> (no duplicate emails), <code>CHECK balance &gt;= 0</code>, and <b>foreign keys</b> (row links ensuring child rows point to real parents) — plus your app's own logic.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>Bad writes get stopped at the door before they silently corrupt reports, wallets, or inventory counts.</div>"
+          },
+          {
+            "label": "I · Isolation (No Collisions)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Users don't step on each other</span><div class=\"rp-flow\"><code>T1 & T2 at once</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Behave cleanly</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two shoppers trying to buy the <b>last concert seat</b> at the exact same second—private checkout booths stop both from paying for seat A1!</div><div class=\"rp-card\" data-kind=\"what\"><small>What it controls</small>How much of Transaction 1's unfinished edits Transaction 2 is allowed to see. You pick from 4 <b>isolation levels</b> depending on safety vs speed.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Big surprise</small>Postgres's default (<b>Read Committed</b>) still allows <i>Lost Updates</i> (second write erases first) and <i>Write Skew</i> (different rows break one shared rule)!</div>"
+          },
+          {
+            "label": "D · Durability (Saved Forever)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Survives power cuts</span><div class=\"rp-flow\"><code>COMMIT OK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Saved on disk (WAL) ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing your receipt in <b>permanent ink in a notebook</b> before handing over the coffee—even if the power flickers, the record stays safe!</div><div class=\"rp-card\" data-kind=\"what\"><small>How DB does it</small>It appends changes to a <b>WAL (Write-Ahead Log)</b> on real disk and runs <code>fsync</code> (forces disk save) <i>before</i> replying <code>COMMIT OK</code>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it matters</small>You can safely send confirmation emails or show <i>“Payment received!”</i> right after commit—even a crash 1 ms later won't erase it.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each letter of ACID to see what it promises with an everyday analogy."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "How TX works",
+      "tag": "TECHNIQUE",
+      "title": "One bank transfer: rollback vs durable commit",
+      "scene": {
+        "kind": "acid-transfer",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Transfer walkthrough",
+        "moments": [
+          {
+            "label": "Why This Step Matters: One Safe Money Transfer",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Start here · The goal</span><div class=\"rp-flow\"><code>Alice sends ₹500</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Both change, or neither does</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Putting <b>two sticky notes inside one sealed envelope</b>: <i>“take ₹500 from Alice”</i> and <i>“give ₹500 to Bob”</i>. Until you seal it, nothing is final!</div><div class=\"rp-card\" data-kind=\"what\"><small>What you'll learn here</small>In 5 quick clicks, you'll see how a bank app survives a sudden power cut without losing anyone's money. <i>(In tech words, opening the envelope is called <code>BEGIN</code>.)</i></div>"
+          },
+          {
+            "label": "Step 2: Take ₹500 From Alice (Still Private!)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Temporary draft only</span><div class=\"rp-flow\"><code>Alice: ₹1,000</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">₹500 (hidden from others)</code></div><div class=\"rp-card\" data-kind=\"what\"><small>What happens right now?</small>The database subtracts ₹500 from Alice — <b>but keeps it hidden!</b> If anyone else checks Alice's wallet right now, they still see ₹1,000.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why write a backup note?</small>Before touching anything, the database quietly jots down Alice's old ₹1,000 in its <b>safety diary</b> (called the <code>WAL</code> — Write-Ahead Log). If power dies, it knows how to undo!</div>"
+          },
+          {
+            "label": "Step 3: Give ₹500 To Bob (Math Balances!)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Total still ₹1,000 ✓</span><div class=\"rp-flow\"><code>Bob: ₹0</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">₹500 (draft) · Sum ₹1,000</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Check the simple math</small>Alice (₹500) + Bob (₹500) = <b>₹1,000</b>. No money appeared out of thin air, and none vanished! Both changes sit in the safety diary waiting for our next choice.</div><div class=\"rp-card\" data-kind=\"tip\"><small>Try both endings next!</small>Click <b>4 · What if power cuts?</b> to see how the database cancels safely — then click <b>5 · Save forever ✓</b> to see the happy ending.</div>"
+          },
+          {
+            "label": "Step 4: Power Cuts Mid-Way → Zero Money Lost!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Saved from disaster!</span><div class=\"rp-flow\"><code>No 'Done' stamp</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Alice put back to ₹1,000 ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Closing a form <b>without clicking Save</b>. When you reopen the app tomorrow, nothing is half-broken — it's cleanly back to how it started!</div><div class=\"rp-card\" data-kind=\"good\"><small>What interviewers love hearing</small>When the server restarts, it reads the safety diary (<code>WAL</code>), notices there's no <i>Done</i> stamp, and puts Alice's ₹1,000 right back. <i>(Tech word: <code>ROLLBACK</code> = Atomicity!)</i></div>"
+          },
+          {
+            "label": "Step 5: Safe Save → Locked On Disk Forever ✓",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Saved forever ✓</span><div class=\"rp-flow\"><code>Save diary on disk first</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Then reply 'Done!'</code></div><div class=\"rp-card\" data-kind=\"good\"><small>The golden order (remember this!)</small>The database saves its safety diary onto the real hard drive <b>FIRST</b> (tech word: <code>fsync</code>). <b>Only after that</b> does it tell your app <i>“Transfer complete!”</i> — so even a crash 1 second later keeps Bob's ₹500!</div><div class=\"rp-card\" data-kind=\"why\"><small>Real-life habit</small>Only send payment SMS or email receipts <b>after</b> you get that final <i>Done</i> reply (<code>COMMIT</code>).</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Bank Transfer Flow: BEGIN → WAL → COMMIT (or Rollback)",
+        "subtitle": "Watch how a single ₹500 transfer stays safe even if the server loses power mid-way.",
+        "chain": [
+          "Client BEGIN",
+          "Debit Alice",
+          "Credit Bob",
+          "WAL fsync()",
+          "COMMIT OK"
+        ],
+        "items": [
+          {
+            "badge": "Open",
+            "label": "BEGIN starts one atomic unit",
+            "detail": "Changes stay hidden from other users until COMMIT.",
+            "tone": "info"
+          },
+          {
+            "badge": "Edit 1",
+            "label": "Alice −₹500 (logged PENDING)",
+            "detail": "Old value saved in WAL undo log in case of crash.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Edit 2",
+            "label": "Bob +₹500 (sum still ₹1,000)",
+            "detail": "Consistency invariant holds before locking in.",
+            "tone": "info"
+          },
+          {
+            "badge": "Crash?",
+            "label": "Power cut before COMMIT → ROLLBACK",
+            "detail": "DB undoes Alice's edit so zero money vanishes.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Commit",
+            "label": "WAL flushed to disk → reply OK",
+            "detail": "Durable forever — safe to send receipts now!",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→5 and hover or click any 3D block to inspect live SQL and WAL records."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Anomalies",
+      "tag": "TECHNIQUE",
+      "title": "Live bug lab: 5 ways overlapping users break data",
+      "scene": {
+        "kind": "acid-anomalies",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Live bug lab",
+        "chapters": [
+          {
+            "kind": "database",
+            "title": "Read anomalies: two sessions, one table",
+            "scenarios": [
+              {
+                "title": "Dirty read",
+                "frames": [
+                  {
+                    "label": "T1 updates",
+                    "sql": "-- T1\nBEGIN;\nUPDATE accounts SET balance = 50 WHERE id = 1;",
+                    "note": "T1 changes the balance but has not committed. The committed value is still 100.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "w",
+                            "cells": [
+                              "update",
+                              50
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": []
+                      }
+                    ],
+                    "callouts": [
+                      {
+                        "at": "T1",
+                        "text": "not committed"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T2 reads 50",
+                    "sql": "-- T2, at Read Uncommitted\nSELECT balance FROM accounts WHERE id = 1;",
+                    "note": "T2 sees 50, a value nobody committed.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "w",
+                            "cells": [
+                              "update",
+                              50
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              50
+                            ]
+                          }
+                        ],
+                        "wrong": [
+                          "r"
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "T1/w",
+                        "to": "T2/r"
+                      }
+                    ],
+                    "callouts": [
+                      {
+                        "at": "T2",
+                        "text": "wrong value seen",
+                        "tone": "warn"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T1 rolls back",
+                    "sql": "-- T1\nROLLBACK;",
+                    "note": "The 50 never existed, yet T2 used it. Read Committed and above stop this.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": []
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              50
+                            ]
+                          }
+                        ],
+                        "wrong": [
+                          "r"
+                        ]
+                      }
+                    ],
+                    "callouts": [
+                      {
+                        "at": "T2",
+                        "text": "acted on 50",
+                        "tone": "warn"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "Non-repeatable read",
+                "frames": [
+                  {
+                    "label": "T1 reads 10",
+                    "sql": "-- T1\nBEGIN;\nSELECT price FROM products WHERE id = 7;",
+                    "note": "T1 reads the price once and gets 10. Its transaction stays open.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r1",
+                            "cells": [
+                              "1st read",
+                              10
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "products",
+                        "columns": [
+                          "id",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "p",
+                            "cells": [
+                              7,
+                              10
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "price"
+                        ],
+                        "rows": []
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "products/p",
+                        "to": "T1/r1"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T2 commits 20",
+                    "sql": "-- T2\nUPDATE products SET price = 20 WHERE id = 7;\nCOMMIT;",
+                    "note": "T2 commits a change in the middle of T1.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r1",
+                            "cells": [
+                              "1st read",
+                              10
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "products",
+                        "columns": [
+                          "id",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "p",
+                            "cells": [
+                              7,
+                              20
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "w",
+                            "cells": [
+                              "update",
+                              20
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "T2/w",
+                        "to": "products/p"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T1 reads 20",
+                    "sql": "-- T1, at Read Committed\nSELECT price FROM products WHERE id = 7;",
+                    "note": "Same query, same transaction: 10, then 20.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r1",
+                            "cells": [
+                              "1st read",
+                              10
+                            ]
+                          },
+                          {
+                            "id": "r2",
+                            "cells": [
+                              "2nd read",
+                              20
+                            ]
+                          }
+                        ],
+                        "wrong": [
+                          "r2"
+                        ]
+                      },
+                      {
+                        "name": "products",
+                        "columns": [
+                          "id",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "p",
+                            "cells": [
+                              7,
+                              20
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "price"
+                        ],
+                        "rows": [
+                          {
+                            "id": "w",
+                            "cells": [
+                              "update",
+                              20
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "products/p",
+                        "to": "T1/r2"
+                      }
+                    ],
+                    "callouts": [
+                      {
+                        "at": "T1",
+                        "text": "10, then 20",
+                        "tone": "warn"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "Phantom",
+                "frames": [
+                  {
+                    "label": "T1 counts 3",
+                    "sql": "-- T1\nBEGIN;\nSELECT COUNT(*) FROM orders WHERE status = 'open';",
+                    "note": "T1 counts the rows that match a condition. There are 3.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "orders"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c1",
+                            "cells": [
+                              "1st count",
+                              3
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "orders",
+                        "columns": [
+                          "id",
+                          "status"
+                        ],
+                        "rows": [
+                          {
+                            "id": "71",
+                            "cells": [
+                              71,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "72",
+                            "cells": [
+                              72,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "73",
+                            "cells": [
+                              73,
+                              "open"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "orders"
+                        ],
+                        "rows": []
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "orders/72",
+                        "to": "T1/c1"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T2 inserts",
+                    "sql": "-- T2\nINSERT INTO orders (id, status) VALUES (74, 'open');\nCOMMIT;",
+                    "note": "T2 adds a new row that matches T1's condition.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "orders"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c1",
+                            "cells": [
+                              "1st count",
+                              3
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "orders",
+                        "columns": [
+                          "id",
+                          "status"
+                        ],
+                        "rows": [
+                          {
+                            "id": "71",
+                            "cells": [
+                              71,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "72",
+                            "cells": [
+                              72,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "73",
+                            "cells": [
+                              73,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "74",
+                            "cells": [
+                              74,
+                              "open"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "orders"
+                        ],
+                        "rows": [
+                          {
+                            "id": "i",
+                            "cells": [
+                              "insert",
+                              1
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "T2/i",
+                        "to": "orders/74"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T1 counts 4",
+                    "sql": "-- T1, at Read Committed\nSELECT COUNT(*) FROM orders WHERE status = 'open';",
+                    "note": "A row appeared in the middle of the transaction: 3, then 4.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "orders"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c1",
+                            "cells": [
+                              "1st count",
+                              3
+                            ]
+                          },
+                          {
+                            "id": "c2",
+                            "cells": [
+                              "2nd count",
+                              4
+                            ]
+                          }
+                        ],
+                        "wrong": [
+                          "c2"
+                        ]
+                      },
+                      {
+                        "name": "orders",
+                        "columns": [
+                          "id",
+                          "status"
+                        ],
+                        "rows": [
+                          {
+                            "id": "71",
+                            "cells": [
+                              71,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "72",
+                            "cells": [
+                              72,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "73",
+                            "cells": [
+                              73,
+                              "open"
+                            ]
+                          },
+                          {
+                            "id": "74",
+                            "cells": [
+                              74,
+                              "open"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "orders"
+                        ],
+                        "rows": [
+                          {
+                            "id": "i",
+                            "cells": [
+                              "insert",
+                              1
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "orders/74",
+                        "to": "T1/c2"
+                      }
+                    ],
+                    "callouts": [
+                      {
+                        "at": "T1",
+                        "text": "3, then 4",
+                        "tone": "warn"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "database",
+            "title": "Write anomalies: both sessions commit, the result is wrong",
+            "scenarios": [
+              {
+                "title": "Lost update",
+                "frames": [
+                  {
+                    "label": "Two deposits",
+                    "sql": "-- T1 will add 10, T2 will add 20",
+                    "note": "Two sessions each add money to one balance. Each one reads, computes, then writes.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": []
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": []
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T1 reads",
+                    "sql": "-- T1\nSELECT balance FROM accounts WHERE id = 1;",
+                    "note": "T1 reads 100.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": []
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "accounts/a",
+                        "to": "T1/r"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T2 reads",
+                    "sql": "-- T2\nSELECT balance FROM accounts WHERE id = 1;",
+                    "note": "T2 also reads 100, before T1 writes.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              100
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "accounts/a",
+                        "to": "T2/r"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T1 commits",
+                    "sql": "-- T1: 100 + 10\nUPDATE accounts SET balance = 110 WHERE id = 1;\nCOMMIT;",
+                    "note": "T1 adds 10 to the 100 it read and commits 110.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "write",
+                              110
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              110
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "T1/w",
+                        "to": "accounts/a"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T2 commits",
+                    "sql": "-- T2: 100 + 20\nUPDATE accounts SET balance = 120 WHERE id = 1;\nCOMMIT;",
+                    "note": "T2 adds 20 to its stale 100 and overwrites T1. Both commits succeeded.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "write",
+                              110
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              120
+                            ]
+                          }
+                        ],
+                        "wrong": [
+                          "a"
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "write",
+                              120
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "T2/w",
+                        "to": "accounts/a"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "10 is missing",
+                    "sql": "-- 100 + 10 + 20 = 130\nSELECT balance FROM accounts WHERE id = 1;",
+                    "note": "T1's 10 is gone. The fixes are in step 6.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "write",
+                              110
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "accounts",
+                        "columns": [
+                          "id",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "a",
+                            "cells": [
+                              1,
+                              120
+                            ]
+                          }
+                        ],
+                        "wrong": [
+                          "a"
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "balance"
+                        ],
+                        "rows": [
+                          {
+                            "id": "r",
+                            "cells": [
+                              "read",
+                              100
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "write",
+                              120
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "callouts": [
+                      {
+                        "at": "accounts",
+                        "text": "should be 130",
+                        "tone": "warn"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "title": "Write skew",
+                "frames": [
+                  {
+                    "label": "The rule",
+                    "sql": "-- Rule: at least one doctor stays on call",
+                    "note": "Two doctors are on call, and both want to leave.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": []
+                      },
+                      {
+                        "name": "doctors",
+                        "columns": [
+                          "name",
+                          "on_call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "alice",
+                            "cells": [
+                              "Alice",
+                              "yes"
+                            ]
+                          },
+                          {
+                            "id": "bob",
+                            "cells": [
+                              "Bob",
+                              "yes"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": []
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T1 checks",
+                    "sql": "-- T1, for Alice\nSELECT COUNT(*) FROM doctors WHERE on_call = 'yes';",
+                    "note": "T1 checks the rule. Two are on call, so Alice may leave.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "doctors",
+                        "columns": [
+                          "name",
+                          "on_call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "alice",
+                            "cells": [
+                              "Alice",
+                              "yes"
+                            ]
+                          },
+                          {
+                            "id": "bob",
+                            "cells": [
+                              "Bob",
+                              "yes"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": []
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "doctors/alice",
+                        "to": "T1/c"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "T2 checks",
+                    "sql": "-- T2, for Bob\nSELECT COUNT(*) FROM doctors WHERE on_call = 'yes';",
+                    "note": "T2 checks the same rule and also sees 2, so Bob may leave.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "doctors",
+                        "columns": [
+                          "name",
+                          "on_call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "alice",
+                            "cells": [
+                              "Alice",
+                              "yes"
+                            ]
+                          },
+                          {
+                            "id": "bob",
+                            "cells": [
+                              "Bob",
+                              "yes"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "doctors/bob",
+                        "to": "T2/c"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Alice leaves",
+                    "sql": "-- T1\nUPDATE doctors SET on_call = 'no' WHERE name = 'Alice';\nCOMMIT;",
+                    "note": "T1 writes Alice's row only.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "Alice",
+                              "no"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "doctors",
+                        "columns": [
+                          "name",
+                          "on_call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "alice",
+                            "cells": [
+                              "Alice",
+                              "no"
+                            ]
+                          },
+                          {
+                            "id": "bob",
+                            "cells": [
+                              "Bob",
+                              "yes"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "T1/w",
+                        "to": "doctors/alice"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Bob leaves",
+                    "sql": "-- T2\nUPDATE doctors SET on_call = 'no' WHERE name = 'Bob';\nCOMMIT;",
+                    "note": "T2 writes Bob's row. The rows are different, so the database sees no write conflict.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "Alice",
+                              "no"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "doctors",
+                        "columns": [
+                          "name",
+                          "on_call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "alice",
+                            "cells": [
+                              "Alice",
+                              "no"
+                            ]
+                          },
+                          {
+                            "id": "bob",
+                            "cells": [
+                              "Bob",
+                              "no"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "Bob",
+                              "no"
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "flights": [
+                      {
+                        "from": "T2/w",
+                        "to": "doctors/bob"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Nobody on call",
+                    "sql": "-- The rule, checked again\nSELECT COUNT(*) FROM doctors WHERE on_call = 'yes';",
+                    "note": "Each check passed, yet the rule is broken. This is not a lost update: no row was overwritten.",
+                    "tables": [
+                      {
+                        "name": "T1",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "Alice",
+                              "no"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "name": "doctors",
+                        "columns": [
+                          "name",
+                          "on_call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "alice",
+                            "cells": [
+                              "Alice",
+                              "no"
+                            ]
+                          },
+                          {
+                            "id": "bob",
+                            "cells": [
+                              "Bob",
+                              "no"
+                            ]
+                          }
+                        ],
+                        "wrong": [
+                          "alice",
+                          "bob"
+                        ]
+                      },
+                      {
+                        "name": "T2",
+                        "role": "session",
+                        "columns": [
+                          "step",
+                          "on call"
+                        ],
+                        "rows": [
+                          {
+                            "id": "c",
+                            "cells": [
+                              "count",
+                              2
+                            ]
+                          },
+                          {
+                            "id": "w",
+                            "cells": [
+                              "Bob",
+                              "no"
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    "callouts": [
+                      {
+                        "at": "doctors",
+                        "text": "0 on call",
+                        "tone": "warn"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "moments": [
+          {
+            "label": "Dirty Read (1/3): T1 Edits Without Saving",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Read Bug 1 · Uncommitted</span><div class=\"rp-flow\"><code>T1: 100 → 50</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">NOT saved yet!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Look here first</small>Compare <b>T1</b> (shows <b>50</b>) against the middle <b>accounts</b> table (still <b>100</b>).</div><div class=\"rp-card\" data-kind=\"what\"><small>Think of it like…</small>Typing a new price in a spreadsheet <b>without clicking Save</b>. Nobody else should trust your unfinished draft yet!</div>"
+          },
+          {
+            "label": "Dirty Read (2/3): T2 Reads Fake 50!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Dirty Read Bug!</span><div class=\"rp-flow\"><code>T1 draft 50</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Flies straight to T2 ✕</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Look here first</small>Watch the <b>red row 50</b> land inside <b>T2</b>! Because T2 runs at <b>Read Uncommitted</b>, it peeked at T1's unsaved draft.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why it hurts</small>T2 might approve or reject a real payment based on a number that was never committed!</div>"
+          },
+          {
+            "label": "Dirty Read (3/3): T1 Rolls Back!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">50 never existed!</span><div class=\"rp-flow\"><code>T1 ROLLBACK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">T2 stuck with ghost 50 ✕</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Look here first</small><b>T1</b> is empty and <b>accounts</b> is still <b>100</b> — yet <b>T2</b> stays red with <b>50</b>!</div><div class=\"rp-card\" data-kind=\"good\"><small>How to fix it</small>Use <b>Read Committed</b> or higher (default in Postgres & MySQL). It blocks reading unsaved drafts completely.</div>"
+          },
+          {
+            "label": "Non-Repeatable (1/3): T1 Reads 10",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Read Bug 2 · Shifting row</span><div class=\"rp-flow\"><code>T1 1st read</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Gets price = 10</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Look here first</small>Watch <b>10</b> fly from <b>products</b> into <b>T1</b>. Remember: T1 stays open because it has more queries to run.</div><div class=\"rp-card\" data-kind=\"what\"><small>Think of it like…</small>Checking a food bill at the top of the screen (10), then scrolling down to pay while someone edits the menu price!</div>"
+          },
+          {
+            "label": "Non-Repeatable (2/3): T2 Commits 20",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Committed mid-way</span><div class=\"rp-flow\"><code>T2 UPDATE → COMMIT</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">products becomes 20</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Look here first</small>Watch <b>20</b> fly from <b>T2</b> into the middle <b>products</b> table. T2 didn't break any rule — it committed cleanly!</div>"
+          },
+          {
+            "label": "Non-Repeatable (3/3): Same Query, New Answer!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">10, then 20!</span><div class=\"rp-flow\"><code>T1 2nd read</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Gets 20 (changed!) ✕</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Look here first</small>Check <b>T1</b>: the red 2nd read returned <b>20</b> even though the 1st read inside the <i>exact same transaction</i> returned <b>10</b>!</div><div class=\"rp-card\" data-kind=\"good\"><small>How to fix it</small>Run reports at <b>Repeatable Read</b>. T1 keeps reading one steady photo (snapshot) of 10 from start to finish.</div>"
+          },
+          {
+            "label": "Phantom (1/3): T1 Counts 3 Orders",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Read Bug 3 · New row</span><div class=\"rp-flow\"><code>T1 COUNT(*)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sees 3 open orders</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Look here first</small>Check <b>orders</b> (#71, #72, #73) and watch <b>count = 3</b> fly into <b>T1</b>.</div><div class=\"rp-card\" data-kind=\"what\"><small>Think of it like…</small>Counting <b>3 people in line</b>, turning around for 3 cups, and suddenly spotting a 4th person who just walked in!</div>"
+          },
+          {
+            "label": "Phantom (2/3): T2 Inserts Order #74",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">New row committed</span><div class=\"rp-flow\"><code>T2 INSERT #74</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">orders now has 4 rows</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Look here first</small>Watch brand-new row <b>#74</b> fly from <b>T2</b> into <b>orders</b>. Notice #71–#73 did NOT change — a new matching row joined!</div>"
+          },
+          {
+            "label": "Phantom (3/3): T1 Counts 4!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Ghost row appeared!</span><div class=\"rp-flow\"><code>T1 2nd COUNT(*)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">3 → 4 open orders ✕</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Look here first</small><b>T1</b>'s red 2nd count jumped from <b>3 → 4</b> mid-transaction — row #74 appeared like a phantom!</div><div class=\"rp-card\" data-kind=\"good\"><small>How to fix it</small>Use <b>Repeatable Read</b> (Postgres snapshot stops it) or <b>Serializable</b> in strict SQL standards.</div>"
+          },
+          {
+            "label": "Lost Update (1/6): Two Deposits Start",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Write Bug 1 · Setup</span><div class=\"rp-flow\"><code>Start: 100</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Goal: 100 + 10 + 20 = 130</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Look here first</small><b>accounts</b> holds <b>100</b>. T1 will deposit <b>+10</b>, and T2 will deposit <b>+20</b>. Keep <b>130</b> in mind!</div><div class=\"rp-card\" data-kind=\"what\"><small>Think of it like…</small>Two teammates downloading the same Excel file (<b>100</b>), editing separately, and both hitting Upload!</div>"
+          },
+          {
+            "label": "Lost Update (2/6): T1 Reads 100",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">T1 takes copy</span><div class=\"rp-flow\"><code>accounts → T1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">T1 reads 100</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Look here first</small>Watch <b>100</b> fly into <b>T1</b>. T1 will compute <code>100 + 10 = 110</code> on its side.</div>"
+          },
+          {
+            "label": "Lost Update (3/6): T2 Also Reads 100!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Both hold stale 100!</span><div class=\"rp-flow\"><code>accounts → T2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">T2 reads 100 too!</code></div><div class=\"rp-card\" data-kind=\"why\"><small>Look here first</small>Watch the <b>same 100</b> fly into <b>T2</b> before T1 saves! Even Postgres's default <b>Read Committed</b> allows this.</div>"
+          },
+          {
+            "label": "Lost Update (4/6): T1 Commits 110",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">T1 saved cleanly</span><div class=\"rp-flow\"><code>T1: 100 + 10</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">accounts becomes 110 ✓</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Look here first</small>Watch <b>110</b> fly into <b>accounts</b>. Looks right — but glance at <b>T2</b> on the right: it still holds old <b>100</b>!</div>"
+          },
+          {
+            "label": "Lost Update (5/6): T2 Overwrites With 120!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Silent overwrite!</span><div class=\"rp-flow\"><code>T2: 100 + 20</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Wipes out T1's +10 ✕</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Look here first</small>Watch <b>120</b> fly from <b>T2</b> and turn <b>accounts</b> RED! <b>Zero errors</b> — both commits said OK, yet +10 vanished!</div>"
+          },
+          {
+            "label": "Lost Update (6/6): 10 Is Missing Forever!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">120 ≠ 130!</span><div class=\"rp-flow\"><code>Fix: Atomic SQL</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">balance = balance + 20</code></div><div class=\"rp-card\" data-kind=\"good\"><small>Cheapest fix (interview favorite!)</small>Let the database do the math in one atomic line: <code>UPDATE accounts SET balance = balance + 20 WHERE id = 1</code>. Zero stale copy, zero lost money!</div><div class=\"rp-card\" data-kind=\"tip\"><small>Other fixes</small>Use <code>SELECT … FOR UPDATE</code> (locks the row) or an optimistic <code>version</code> column check.</div>"
+          },
+          {
+            "label": "Write Skew (1/6): Rule ≥1 Doctor On Call",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Write Bug 2 · Setup</span><div class=\"rp-flow\"><code>Alice = yes · Bob = yes</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Rule: ≥1 stays on call</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Look here first</small>Check the middle <b>doctors</b> table: both Alice and Bob are on call (<b>yes</b>). Watch closely — they will edit <b>two different rows</b>!</div><div class=\"rp-card\" data-kind=\"what\"><small>Think of it like…</small>Two roommates checking the fridge, seeing milk left, and <b>both deciding</b> the other will buy more — next morning, zero milk!</div>"
+          },
+          {
+            "label": "Write Skew (2/6): T1 Checks Count = 2",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Alice checks rule</span><div class=\"rp-flow\"><code>doctors → T1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sees 2 on call ✓</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Look here first</small>Watch <b>count = 2</b> fly into <b>T1</b>. Since 2 ≥ 1, Alice's app thinks it is safe for her to leave.</div>"
+          },
+          {
+            "label": "Write Skew (3/6): T2 Checks Count = 2!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Bob also sees 2!</span><div class=\"rp-flow\"><code>doctors → T2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Sees 2 on call too!</code></div><div class=\"rp-card\" data-kind=\"why\"><small>Look here first</small>Watch <b>count = 2</b> ALSO fly into <b>T2</b>! Because Alice hasn't saved yet, Bob's check also says 'safe to leave'.</div>"
+          },
+          {
+            "label": "Write Skew (4/6): Alice Leaves",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">T1 edits Alice's row</span><div class=\"rp-flow\"><code>T1 → doctors/Alice</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Alice becomes no</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Look here first</small>Watch <b>Alice → no</b> fly into Alice's row <i>only</i>. Notice Bob's row wasn't touched at all.</div>"
+          },
+          {
+            "label": "Write Skew (5/6): Bob Leaves Too!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Different rows edited!</span><div class=\"rp-flow\"><code>T2 → doctors/Bob</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">0 row conflict ✕</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Look here first</small>Watch <b>Bob → no</b> fly into Bob's <b>different</b> row! Because Alice's row ≠ Bob's row, even <b>Repeatable Read</b> sees zero clash and lets both commit!</div>"
+          },
+          {
+            "label": "Write Skew (6/6): 0 Doctors Left On Call!",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Rule broken: 0 left!</span><div class=\"rp-flow\"><code>Fix: SERIALIZABLE</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Retry error 40001 ✓</code></div><div class=\"rp-card\" data-kind=\"good\"><small>How to fix Write Skew</small>Run at <b>SERIALIZABLE</b> isolation (and retry error <code>40001</code> in your app), OR lock one shared parent row (the shift itself) with <code>FOR UPDATE</code>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Interview takeaway</small>Lost Update = <b>same row</b> overwritten. Write Skew = <b>different rows</b> breaking one shared rule!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "All 5 Concurrency Bugs in Plain English",
+        "subtitle": "Keep this 1-line cheat sheet handy while watching rows fly between T1, the DB table, and T2.",
+        "chain": [
+          "Dirty Read",
+          "Non-repeatable",
+          "Phantom",
+          "Lost Update",
+          "Write Skew"
+        ],
+        "items": [
+          {
+            "badge": "Read 1",
+            "label": "Dirty Read: reading uncommitted data",
+            "detail": "T1 edits 100→50 without committing; T2 reads 50; T1 rolls back!",
+            "tone": "bad"
+          },
+          {
+            "badge": "Read 2",
+            "label": "Non-repeatable: same row changes mid-TX",
+            "detail": "T1 reads price=10, T2 commits 20, T1 reads again and sees 20.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Read 3",
+            "label": "Phantom: new matching row appears",
+            "detail": "T1 counts 3 open orders, T2 inserts #74, T1 counts 4!",
+            "tone": "warn"
+          },
+          {
+            "badge": "Write 1",
+            "label": "Lost Update: second write erases first",
+            "detail": "Both read 100; T1 writes 110; T2 writes 120 — T1's +10 vanished!",
+            "tone": "bad"
+          },
+          {
+            "badge": "Write 2",
+            "label": "Write Skew: different rows break one rule",
+            "detail": "Alice & Bob each see 2 doctors on call and both leave → 0 left!",
+            "tone": "bad"
+          }
+        ]
+      },
+      "text": [
+        "Watch database rows fly live between <b>T1</b>, the stored table, and <b>T2</b> — check the <b>Look here first</b> bar and highlighted SQL right underneath."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "MVCC & Levels",
+      "tag": "TECHNIQUE",
+      "title": "How MVCC works & the 4 isolation levels",
+      "scene": {
+        "kind": "acid-mvcc",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "MVCC & isolation",
+        "moments": [
+          {
+            "label": "MVCC 1: Reader Saves Snapshot (v1)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Photo of the table</span><div class=\"rp-flow\"><code>Reader (T1)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Reads row v1 = ₹10</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Opening a <b>Google Doc version history</b>. You stay calmly reading Version 1 while a teammate edits Version 2!</div><div class=\"rp-card\" data-kind=\"what\"><small>What MVCC means</small><b>Multi-Version Concurrency Control</b> keeps older copies of changed rows instead of overwriting them in place.</div>"
+          },
+          {
+            "label": "MVCC 2: Writer Appends v2 (No Overwrite)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Zero overwriting</span><div class=\"rp-flow\"><code>Writer (T2)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Writes new row v2 = ₹20</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Why keep v1?</small>Because Reader T1 is still using it! T2 safely builds <code>v2</code> right beside <code>v1</code> without touching T1's view.</div>"
+          },
+          {
+            "label": "MVCC 3: Zero Blocking Between Read & Write",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Readers never wait ✓</span><div class=\"rp-flow\"><code>T1 sees v1 · T2 commits v2</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">0 waits!</code></div><div class=\"rp-card\" data-kind=\"good\"><small>Big performance win</small>Reports and dashboards keep high <b>throughput</b> (speed / tasks per second) without freezing live checkouts! Later, <b>Postgres <code>VACUUM</code></b> (background garbage collector) quietly cleans up old versions nobody needs.</div>"
+          },
+          {
+            "label": "Level 1: Read Uncommitted (Riskiest)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Allows all 5 bugs</span><div class=\"rp-flow\"><code>No snapshot</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Dirty Reads allowed!</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid in real apps</small>Users can literally read another transaction's half-finished math before it rolls back! Almost never used in production.</div>"
+          },
+          {
+            "label": "Level 2: Read Committed (Postgres Default)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Postgres default</span><div class=\"rp-flow\"><code>Blocks Dirty Reads</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">4 bugs can still slip!</code></div><div class=\"rp-card\" data-kind=\"why\"><small>Interview favorite!</small>Most freshers assume default Postgres stops Lost Updates. <b>It doesn't!</b> For wallets or last tickets, add an atomic <code>UPDATE … WHERE qty &gt; 0</code> or <code>FOR UPDATE</code> lock.</div>"
+          },
+          {
+            "label": "Level 3: Repeatable Read (MySQL Default)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">MySQL InnoDB default</span><div class=\"rp-flow\"><code>1 snapshot per TX</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Reads stay consistent ✓</code></div><div class=\"rp-card\" data-kind=\"good\"><small>Great for reports</small>Default in <b>InnoDB</b> (MySQL's default engine). Your transaction keeps seeing one steady photo (v1) from start to finish. Just watch out: <b>Write Skew</b> (two different rows breaking one rule) can still sneak past!</div>"
+          },
+          {
+            "label": "Level 4: Serializable (Strictest)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stops all 5 bugs ✓</span><div class=\"rp-flow\"><code>Pretends TXs ran 1-by-1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Safe, adds retries</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>What you pay</small>Highest safety, lowest <b>concurrency</b> (users running at once). When two transactions conflict, the DB <b>aborts</b> one (cancels &amp; asks to retry) — so your app code <b>must retry</b> it!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Step 1→7 to watch MVCC version cards and compare all 4 isolation levels against the 5 bugs."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Pick the cheapest safe fix for each bug",
+      "scene": {
+        "kind": "acid-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick the cheapest fix",
+        "moments": [
+          {
+            "label": "Case 1: Last Ticket Sold Twice",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">1 fast atomic SQL line</span><div class=\"rp-flow\"><code>UPDATE … WHERE qty > 0</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero double-sell ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>One turnstile at a stadium gate—only 1 person squeezes through at a time, and the counter checks <i>qty &gt; 0</i> in the exact same step!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why it beats SERIALIZABLE</small>Locks only that single ticket row for microseconds — fast, tiny, and zero retries needed for most traffic! When conflicts are rare, an optimistic <b>version column</b> (a row counter checked before saving) works too.</div>"
+          },
+          {
+            "label": "Case 2: Report While Writes Run",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Snapshot reads (MVCC)</span><div class=\"rp-flow\"><code>REPEATABLE READ</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Reads v1 while orders write v2</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Counting cash inside a locked glass room using a photograph taken at midnight while the cashiers keep ringing up morning shoppers!</div><div class=\"rp-card\" data-kind=\"why\"><small>Extra scale tip</small>For huge monthly reports, route queries to a <b>read replica</b> (a read-only DB copy) so the main DB stays snappy for checkout.</div>"
+          },
+          {
+            "label": "Case 3: At Least 1 Doctor On Call",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stops Write Skew!</span><div class=\"rp-flow\"><code>SERIALIZABLE / Lock</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">0 doctors impossible ✓</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Why ordinary locks miss it</small>Alice writes Alice's row and Bob writes Bob's row — so no single row overlaps! Only locking the shared shift row (<code>FOR UPDATE</code>) or <code>SERIALIZABLE</code> catches it.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>When <code>SERIALIZABLE</code> cancels one conflicting edit, your app must catch the error and retry cleanly.</div>"
+          },
+          {
+            "label": "Case 4: Money Across 2 Services",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Saga + Outbox</span><div class=\"rp-flow\"><code>Orders DB TX</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Outbox → Event → Undo if fail</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Booking a trip online: if your hotel cancels after your flight booked, the travel app runs an <b>automatic refund</b> (compensation) instead of freezing every airline seat worldwide!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Outbox + Saga work</small>Save the order and an <b>Outbox</b> row (a 'to-send' table saved in the same TX) together so the event never gets lost, then let a <b>Saga</b> undo earlier steps if Payment fails.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why NOT 2PC?</small><b>2PC</b> (two-phase commit — slow coordinator lock) locks two separate microservice DBs across a network — if one stalls, both stay frozen!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see the winning architecture diagram and why it is the cheapest safe fix."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview answer",
+      "tag": "RECAP",
+      "title": "How to explain ACID & Transactions simply",
+      "scene": {
+        "kind": "acid-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Fresher cheat sheet",
+        "moments": [
+          {
+            "label": "Full Flow: Explain ACID in 30 Seconds",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Start simple · 30 seconds</span><div class=\"rp-flow\"><code>BEGIN…COMMIT</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">A · C · I · D + WAL ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Swapping ₹500 between two wallets: <b>all-or-nothing</b> (A), <b>valid rules</b> like no negative balance (C), <b>no messy overlaps</b> between users (I), and <b>saved on disk</b> in a <b>WAL</b> (Write-Ahead Log — saved to disk before OK) (D)!</div><div class=\"rp-card\" data-kind=\"what\"><small>30-second spoken answer</small><i>“ACID makes a multi-step transfer act like one unbreakable move: Atomicity rolls back partial crashes, Consistency enforces DB rules, Isolation separates overlapping users with MVCC snapshots, and Durability flushes the WAL to disk before saying COMMIT OK.”</i></div>"
+          },
+          {
+            "label": "Q1 · Crash safe: Why Won't a Power Cut Lose Money?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">WAL + ROLLBACK vs fsync</span><div class=\"rp-flow\"><code>Crash before COMMIT → Undo</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">After fsync → Kept ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a bank receipt in a safety diary before handing over cash: if the lights die <b>before</b> the 'Done' stamp, you erase the draft; <b>after</b> the stamp is on disk, it survives any power cut!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Every edit is logged in the <b>WAL</b> first. If power dies mid-transfer with no commit record, restart runs <b>ROLLBACK</b> so Alice gets her ₹500 back. Once <code>fsync</code> flushes the WAL to disk before returning <code>COMMIT OK</code>, the transfer is durable forever.”</i></div>"
+          },
+          {
+            "label": "Q2 · Double-spend: Stop Two Buyers Grabbing the Last Ticket",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">3-way race fix</span><div class=\"rp-flow\"><code>PG default (RC) = unsafe</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pick cheapest fix ✓</code></div><div class=\"rp-card\" data-kind=\"what\"><small>The 3-way fix (interview gold!)</small>For a flash-sale last ticket or double withdrawal at Postgres's default Read Committed:<br/><b>1) 1-step math:</b> <code>UPDATE items SET qty = qty - 1 WHERE id = 42 AND qty &gt; 0</code> (cheapest!).<br/><b>2) Multi-step checks:</b> <code>SELECT … FOR UPDATE</code> (locks the row until commit).<br/><b>3) Rare conflicts:</b> optimistic <code>version</code> column check (retry if 0 rows updated).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Assuming <code>BEGIN…COMMIT</code> alone stops double-spend — plain read-then-write still suffers a <b>Lost Update</b>!</div>"
+          },
+          {
+            "label": "Q3 · Write skew: Why Isn't REPEATABLE READ Enough?",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Different rows, 1 rule</span><div class=\"rp-flow\"><code>Alice row ≠ Bob row</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">SERIALIZABLE + 40001 ✓</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Why REPEATABLE READ misses it</small>For <i>“≥1 doctor stays on call”</i>, Alice updates Alice's row and Bob updates Bob's row. Because they touch <b>different rows</b>, no row lock collides — both commit and leave 0 doctors on call!</div><div class=\"rp-card\" data-kind=\"good\"><small>Say this in simple words</small><i>“To stop Write Skew, I either run at <b>SERIALIZABLE</b> isolation and retry Postgres error <code>40001</code>, or lock one shared <code>shift</code> row with <code>SELECT … FOR UPDATE</code> so both doctors queue on the same lock.”</i></div>"
+          },
+          {
+            "label": "Q4 · Cross-service: Keep Order DB & Payment Event in Sync",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Outbox + Saga (not 2PC)</span><div class=\"rp-flow\"><code>Order + Outbox in 1 TX</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Relay → Payment / Undo ✓</code></div><div class=\"rp-card\" data-kind=\"bad\"><small>The dual-write crash trap</small>If your app saves the order to DB and then crashes before publishing to Kafka/Payment, you get an order with no payment (or a charge with no order)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“I use the <b>Outbox</b> pattern — save the order and a 'to-send' row in the <b>same DB TX</b>, then a relay publishes the event reliably. Across services, I use a <b>Saga</b> (compensating undo steps if Payment fails) instead of slow <b>2PC</b> coordinator locks.”</i></div>"
+          }
+        ]
+      },
+      "text": [
+        "Click any tab or Q&A card to spotlight that exact concept on the whiteboard and read the plain-English answer."
+      ],
+      "learned": 5
+    }
+  ]
+}

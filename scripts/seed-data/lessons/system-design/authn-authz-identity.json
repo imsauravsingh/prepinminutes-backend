@@ -1,0 +1,372 @@
+{
+  "slug": "authn-authz-identity",
+  "title": "Authentication, Authorization & Identity",
+  "subtitle": "Separate who is calling (Authentication) from what they may touch (Authorization) — using sessions, JSON Web Tokens (JWTs), Open Authorization (OAuth) + Proof Key for Code Exchange (PKCE), ownership checks, and Mutual Transport Layer Security (mTLS).",
+  "level": "Intermediate",
+  "minutes": 14,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Separate Authentication (AuthN — Who are you? → 401 Unauthorized) from Authorization (AuthZ — May you? → 403 Forbidden)",
+    "Compare session cookies and signed JSON Web Tokens (JWTs), verify via JSON Web Key Set (JWKS), and bound revocation with rotation + denylist",
+    "Walk Open Authorization (OAuth 2.0) code + Proof Key for Code Exchange (PKCE) (S256 + state) and keep OpenID Connect (OIDC) id_token separate from access_token",
+    "Verify tokens at the gateway, enforce Role-Based Access Control (RBAC), scopes, and Attribute-Based Access Control (ABAC) ownership (Insecure Direct Object Reference / IDOR fix) at the service, and use Mutual Transport Layer Security (mTLS) internally",
+    "Pick the right identity setup for web, mobile, partner API, and service-to-service callers",
+    "Deliver a clear 30-second interview answer with concrete revocation, Insecure Direct Object Reference (IDOR), and Proof Key for Code Exchange (PKCE) reasoning"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "AuthN vs AuthZ",
+      "tag": "PROBLEM",
+      "title": "Who are you, and what are you allowed to touch?",
+      "scene": {
+        "kind": "auth-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Identity pillars",
+        "moments": [
+          {
+            "label": "1 · Who? (AuthN)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Identity proof · 401 Unauthorized if missing</span><div class=\"rp-flow\"><code>Password / Passkey / Token</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Verified user 42 (or 401 Unauthorized)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Showing your <b>passport at the airport check-in desk</b> — the clerk only wants to know <i>who you really are</i>, not which lounge you can enter.</div><div class=\"rp-card\" data-kind=\"what\"><small>What Authentication (AuthN) does</small>Proves who is calling using a password (stored with slow, salted <code>Argon2id</code> or <code>bcrypt</code>, never plain SHA-256), a passkey, or a login provider. If the proof is missing or expired, return <code>401 Unauthorized</code>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Being logged in only proves <i>who</i> you are — it never automatically grants permission to read someone else's order!</div>"
+          },
+          {
+            "label": "2 · May You? (AuthZ)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Permission check · 403 Forbidden if denied</span><div class=\"rp-flow\"><code>User 42 asks for Order 9002</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Owner is 77 → 403 Forbidden</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Scanning your <b>hotel keycard at Room 9002</b> — the front desk already checked your passport (Authentication / AuthN), but your keycard only opens <i>your own</i> room 9001 (Authorization / AuthZ)!</div><div class=\"rp-card\" data-kind=\"what\"><small>What Authorization (AuthZ) does</small>Decides what a known user may do: checking their <b>role</b> (<b>RBAC</b> — Role-Based Access Control), token <b>scope</b> (a narrow Open Authorization / OAuth permission tag), or <b>who owns the item</b> (<b>ABAC</b> — Attribute-Based Access Control). If user <code>42</code> asks for customer <code>77</code>'s order <code>9002</code>, return <code>403 Forbidden</code> (or <code>404</code> so the ID isn't confirmed).</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Separating <code>401 Unauthorized</code> (unknown caller) from <code>403 Forbidden</code> (known, not allowed) stops cross-customer data leaks — known as <b>IDOR</b> (Insecure Direct Object Reference, peeking at someone else's ID).</div>"
+          },
+          {
+            "label": "3 · Identity Flows",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Match caller to proof</span><div class=\"rp-flow\"><code>Login → Issue proof</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Gateway verifies → Service authorizes</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Picking the right pass for each visitor at a stadium: a <b>ticket stub</b> for fans (web cookie), a <b>stamped wristband</b> for mobile VIPs (signed <b>JWT</b> — JSON Web Token — + <b>PKCE</b> — Proof Key for Code Exchange — code lock), and a <b>staff badge</b> for kitchen workers (<b>mTLS</b> — Mutual Transport Layer Security — where both servers show certificates)!</div><div class=\"rp-card\" data-kind=\"what\"><small>The 4 stages on every request</small>Every system follows the same four steps: <b>1) Login</b> to prove identity, <b>2) Issue</b> a session cookie or signed token, <b>3) Verify</b> it at the gateway, and <b>4) Authorize</b> the specific action inside the service.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this framing</small>Naming the caller (web, mobile, partner, or internal service) immediately tells you which credential and revocation window you need.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to separate Authentication (AuthN — Who?) from Authorization (AuthZ — May you?) and see how identity moves across your system."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Sessions & JWT",
+      "tag": "TECHNIQUE",
+      "title": "Session cookies vs signed JWTs — and how to revoke them",
+      "scene": {
+        "kind": "auth-sessions",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Sessions & JWT",
+        "moments": [
+          {
+            "label": "1 · Session Cookie",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">State on server · Instant revoke</span><div class=\"rp-flow\"><code>Cookie: sid=s-7f3a</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Lookup in Redis → User 42 · 200</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>coat-check claim ticket</b> — the ticket only has a random number (<code>sid=s-7f3a</code>). The attendant checks the rack on the server to see whose coat it is, and throwing away the rack record logs you out instantly!</div><div class=\"rp-card\" data-kind=\"what\"><small>How it works</small>The server saves session state in a store (like Redis) and sends an opaque ID in a browser cookie with <code>HttpOnly; Secure; SameSite=Lax</code>. JavaScript cannot read <code>HttpOnly</code>, blocking <b>XSS</b> (Cross-Site Scripting — a malicious script injected into the page) from stealing it, and <code>SameSite=Lax</code> limits <b>CSRF</b> (Cross-Site Request Forgery — a forged request tricked from another website).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Every API call needs a fast store lookup, and all backend servers must share that session store to scale horizontally.</div>"
+          },
+          {
+            "label": "2 · Signed JWT",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stateless · Valid until exp (expiration)</span><div class=\"rp-flow\"><code>Bearer header.payload.sig</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Verify locally (no DB) → User 42</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stamped nightclub wristband</b> — any bartender can glance at the UV stamp and expiry time right at the bar without calling the front door!</div><div class=\"rp-card\" data-kind=\"what\"><small>How it works</small>A <b>JSON Web Token (JWT)</b> carries the user's claims inside the token itself, signed by the auth server. Any service verifies it locally on CPU with zero database lookup — ideal across many microservices.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Because nobody calls the auth server per request, a stolen <b>JWT</b> (JSON Web Token) keeps working until its expiration (<code>exp</code>, e.g. <b>10 minutes</b>). Never store tokens in <code>localStorage</code> where <b>XSS</b> (Cross-Site Scripting) scripts can steal them.</div>"
+          },
+          {
+            "label": "3 · JWT Anatomy & JWKS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Signed, NOT encrypted!</span><div class=\"rp-flow\"><code>kid=k-2 + RS256 sig</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Check iss, aud, exp via cached JWKS</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>wax-sealed postcard</b> — anyone who picks it up can read the message (the payload), so never write passwords on it! The wax seal (<code>RS256</code> — RSA + SHA-256 signature) only proves nobody altered the text.</div><div class=\"rp-card\" data-kind=\"what\"><small>4 local checks per request</small>A <b>JSON Web Token (JWT)</b> has a <b>header</b> (<code>alg: RS256</code> — RSA + SHA-256, <code>kid: k-2</code> — key ID), a <b>payload</b> (<code>sub: 42</code> — subject / user ID, <code>iss</code> — issuer, <code>aud: orders-api</code> — audience, <code>exp</code> — expiration, <code>scope</code>), and a <b>signature</b>. The gateway caches public keys from the auth server's <b>JWKS</b> (JSON Web Key Set) endpoint and checks signature, <code>iss</code> (issuer), <code>aud</code> (audience), and <code>exp</code> (expiration) locally.</div><div class=\"rp-card\" data-kind=\"good\"><small>Key rotation trick</small>If a token names an unknown <code>kid</code> (key ID, like <code>k-3</code>), refetch <b>JWKS</b> (JSON Web Key Set) <b>once</b>. If it still isn't there, reject with <code>401 Unauthorized</code> so attackers cannot flood your auth server.</div>"
+          },
+          {
+            "label": "4 · Rotation & Revoke",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">10 min cap · Reuse kills family</span><div class=\"rp-flow\"><code>R1 → R2 (replay R1!)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Revoke family F1 · +1 ms denylist</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>10-minute day pass plus a tear-off voucher book</b> — each voucher (refresh token <code>R1</code>) works only once to get <code>R2</code>. If a thief tries to turn in the already-torn <code>R1</code>, security cancels the whole book (family <code>F1</code>) immediately!</div><div class=\"rp-card\" data-kind=\"what\"><small>Bounding theft & instant logout</small>Pair a short <b>10-minute</b> access token (<code>A1</code>) with a one-time rotating refresh token (<code>R1→R2</code>). Reusing <code>R1</code> revokes family <code>F1</code> on the spot. A stolen access token still works up to <b>10 minutes</b> (e.g. 7 min if stolen at 10:03) unless you add a Redis <b>denylist</b> (checking <code>jti</code> — JWT ID, ~<b>1 ms</b> lookup per call) for instant “Log out everywhere”.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Knowing the exact trade-off — short 10-minute expiry + <code>R1→R2</code> family revocation vs a ~1 ms denylist lookup — proves you understand stateless auth.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Session & JWT Lifecycle Flow",
+        "subtitle": "How a user signs in, receives a cookie or signed JSON Web Token (JWT), gets verified on every API call, and is rotated or revoked safely.",
+        "chain": [
+          "Sign in",
+          "Issue cookie or JWT",
+          "Verify per call",
+          "Rotate / revoke"
+        ],
+        "items": [
+          {
+            "badge": "Sign in",
+            "label": "Verify password (Argon2id) or passkey",
+            "detail": "Auth server checks credentials and confirms user identity.",
+            "tone": "info"
+          },
+          {
+            "badge": "Issue",
+            "label": "Mint HttpOnly cookie or 10-min JWT + R1",
+            "detail": "Web apps get a SameSite cookie; APIs get RS256 (RSA + SHA-256) access + refresh tokens.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Verify",
+            "label": "Lookup session or verify JWKS locally",
+            "detail": "Check signature, iss (issuer), aud (audience), and exp (expiration) via JSON Web Key Set (JWKS), plus optional 1 ms denylist.",
+            "tone": "info"
+          },
+          {
+            "badge": "Revoke",
+            "label": "Delete session or rotate R1→R2",
+            "detail": "Deleting a session logs out instantly; refresh replay revokes family F1.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to compare session cookies and signed JSON Web Tokens (JWTs), inspect JSON Web Key Set (JWKS) verification, and see how refresh rotation and denylists limit stolen tokens."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "OAuth + PKCE",
+      "tag": "TECHNIQUE",
+      "title": "OAuth 2.0 (Open Authorization) + PKCE (Proof Key for Code Exchange): letting apps act for users without passwords",
+      "scene": {
+        "kind": "auth-oauth",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "OAuth 2.0 + PKCE",
+        "moments": [
+          {
+            "label": "1 · Redirect + State",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">No shared password · Blocks CSRF</span><div class=\"rp-flow\"><code>App → /authorize</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">client_id, scope, state, hashed secret</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing a <b>valet key</b> to a parking attendant instead of your house keys — you log in directly at the auth server, approve only <code>orders:read</code>, and the partner app never sees your password!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why the random state matters</small>The app redirects your browser to <code>/authorize</code> with its <code>client_id</code>, <code>redirect_uri</code>, requested <code>scope</code>, a one-way hashed secret (<code>S256(V)</code>), and a random <code>state</code> value. When the browser returns, matching <code>state</code> blocks forged login redirects (<b>login CSRF</b> — Cross-Site Request Forgery).</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Passwords stay strictly inside the auth server, and the user sees a clear consent screen before approving any scope.</div>"
+          },
+          {
+            "label": "2 · PKCE Challenge",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Protects stolen codes</span><div class=\"rp-flow\"><code>Secret V stays in app</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Send only hash S256(V)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dropping off a <b>padlocked box</b> (the hash <code>S256(V)</code>) while keeping the <b>only key</b> (secret <code>V</code>) in your pocket — even if someone grabs the pickup receipt in the hallway, they can't unlock the box!</div><div class=\"rp-card\" data-kind=\"what\"><small>How PKCE works for mobile & SPA apps</small>Before redirecting, the app creates a random secret <code>V</code> (<i>code_verifier</i>) and sends only its SHA-256 hash <code>S256(V)</code> (<i>code_challenge</i>). Mobile apps and <b>SPAs</b> (Single-Page Applications running in a browser) cannot hide a static client secret, so <b>PKCE</b> (Proof Key for Code Exchange) protects the flow instead.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small><b>PKCE</b> (Proof Key for Code Exchange) is mandatory in modern <b>OAuth 2.0</b> (Open Authorization) for public clients because malicious apps on the same phone can intercept redirect URLs.</div>"
+          },
+          {
+            "label": "3 · Code Exchange",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">One-time code + verifier</span><div class=\"rp-flow\"><code>POST /token (code + V)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">S256(V) == challenge → Tokens</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Walking up to the backstage window with both your <b>one-time claim slip</b> (<code>code=abc</code>) AND the <b>secret key from your pocket</b> (<code>V</code>) to collect your passes!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens at /token</small>After the user taps Allow, the browser returns a short-lived one-time <code>code=abc</code>. The app POSTs <code>code=abc</code> plus its secret <code>code_verifier V</code> to <code>/token</code>. The server hashes <code>V</code> and checks that <code>S256(V)</code> matches the stored challenge — a thief with only the code fails right here.</div><div class=\"rp-card\" data-kind=\"good\"><small>Tokens issued</small>Once <b>PKCE</b> (Proof Key for Code Exchange) passes, the auth server returns a <b>10-minute</b> <code>access_token</code>, a rotating <code>refresh_token</code>, and (if scope included <code>openid</code>) an <b>OIDC</b> (OpenID Connect) <code>id_token</code>.</div>"
+          },
+          {
+            "label": "4 · ID vs Access Token",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Never send id_token to APIs!</span><div class=\"rp-flow\"><code>id_token → App (OIDC)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">access_token → Order API (OAuth)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping your <b>name badge</b> (<code>id_token</code>) for the reception desk to greet you, while showing your <b>security keycard</b> (<code>access_token</code>) to unlock the warehouse door!</div><div class=\"rp-card\" data-kind=\"what\"><small>OAuth vs OpenID Connect (OIDC)</small><b>OAuth 2.0</b> (Open Authorization) delegates access: the <code>access_token</code> tells the Order API <i>what</i> the app may call (<code>aud: orders-api</code> — audience, <code>scope: orders:read</code>). <b>OIDC</b> (OpenID Connect) adds login on top: the <code>id_token</code> tells the app <i>who</i> logged in.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Never send the <code>id_token</code> as a Bearer token to your backend API — its audience (<code>aud</code>) is the client app, not the API!</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Open Authorization (OAuth 2.0) Code + Proof Key for Code Exchange (PKCE) Flow",
+        "subtitle": "How a mobile or partner app gets scoped tokens safely without ever touching the user's password.",
+        "chain": [
+          "Redirect + S256",
+          "User approves",
+          "Exchange code + verifier",
+          "Use tokens"
+        ],
+        "items": [
+          {
+            "badge": "Redirect",
+            "label": "Send S256(V) challenge + state",
+            "detail": "App keeps secret verifier V local and opens /authorize in the browser.",
+            "tone": "info"
+          },
+          {
+            "badge": "Consent",
+            "label": "User logs in & approves scope",
+            "detail": "Authentication happens directly at the auth server; app never sees the password.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Exchange",
+            "label": "POST code=abc + verifier V to /token",
+            "detail": "Server checks S256(V) against the stored challenge; a stolen code alone fails.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Use",
+            "label": "Keep id_token in app, send access_token to API",
+            "detail": "Order API verifies access_token aud (audience) and scope on every request.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to trace Open Authorization (OAuth 2.0) with Proof Key for Code Exchange (PKCE) from redirect and state through code exchange to separating OpenID Connect (OIDC) ID tokens from access tokens."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Roles & Access",
+      "tag": "TECHNIQUE",
+      "title": "Gateway verifies, service authorizes — stopping IDOR & spoofed calls",
+      "scene": {
+        "kind": "auth-rbac",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Roles, ownership & mTLS",
+        "moments": [
+          {
+            "label": "1 · 401 vs 403",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Example: 8/100 rejected at edge</span><div class=\"rp-flow\"><code>No/expired token → 401</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Valid token, wrong owner → 403</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>building lobby guard vs a floor keycard</b> — if you forgot your badge, the lobby stops you (<code>401 Unauthorized</code>: who are you?). If your badge is real but you try to enter the CEO's office, the floor lock says no (<code>403 Forbidden</code>: not allowed)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where each check sits (example 100 req/s stream)</small>In an example <b>100 req/s</b> stream, <b>8</b> have a missing or expired token and get <code>401 Unauthorized</code> right at the API Gateway. The remaining 92 carry valid tokens into the Order API: <b>80</b> read their own orders (<code>200</code>) and <b>12</b> try another customer's order (<code>403 Forbidden</code>).</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Rejecting bad tokens at the edge saves backend CPU, while returning the exact status code tells clients whether to refresh login (<code>401 Unauthorized</code>) or stop retrying (<code>403 Forbidden</code>).</div>"
+          },
+          {
+            "label": "2 · RBAC & Scopes",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Coarse roles & token limits</span><div class=\"rp-flow\"><code>role=support-agent → 200</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">scope=orders:read + POST → 403</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>job title plus a visitor pass limit</b> — a hotel manager's role (<b>RBAC</b> — Role-Based Access Control) lets them inspect any room, while a delivery partner's <code>orders:read</code> scope only lets them look, never edit or delete!</div><div class=\"rp-card\" data-kind=\"what\"><small>How RBAC and OAuth scopes work together</small><b>RBAC (Role-Based Access Control)</b> grants broad classes of permissions by role (e.g., <code>support-agent</code> reads any order). <b>OAuth</b> (Open Authorization) <b>scopes</b> narrow what a specific token can do (a partner with <code>orders:read</code> gets <code>403 Forbidden</code> on <code>POST</code>).</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Roles are coarse — a normal <code>customer</code> role should never let customer <code>42</code> read customer <code>77</code>'s orders!</div>"
+          },
+          {
+            "label": "3 · ABAC & IDOR Fix",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Example: 12% leak if OFF!</span><div class=\"rp-flow\"><code>GET /orders/9002 (sub=42)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">order.customerId (77) != 42 → 403</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking the <b>name printed on the package before handing it over</b> — just having a valid neighborhood ID doesn't mean you can grab your neighbor's box off the porch!</div><div class=\"rp-card\" data-kind=\"what\"><small>Object-level authorization stops IDOR</small>A gateway only verifies the token — it doesn't know who owns order <code>9002</code>. The Order API must enforce an <b>ABAC</b> (Attribute-Based Access Control) ownership rule: <code>order.customerId == token.sub</code> (where <code>sub</code> is the caller's subject / user ID — customer <code>42</code> owns <code>9001</code>, customer <code>77</code> owns <code>9002</code>). In our example 100 req/s stream, skipping it leaks <b>12%</b> as an <b>IDOR</b> (Insecure Direct Object Reference) bug.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Switching to random UUIDs does <i>not</i> fix IDOR — the service must still verify the owner on every single object read or write!</div>"
+          },
+          {
+            "label": "4 · Service mTLS",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Example: +10 spoofed calls</span><div class=\"rp-flow\"><code>Order svc ⇄ Payments</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Mutual TLS certs (both sides prove ID)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Two secret agents showing badges to each other</b> before trading briefcases — just being inside the same private office network (your cloud <b>VPC</b> — Virtual Private Cloud) doesn't prove a caller is really the Order service!</div><div class=\"rp-card\" data-kind=\"what\"><small>Regular TLS vs Mutual TLS (mTLS)</small>In regular HTTPS / <b>TLS</b> (Transport Layer Security), only the <b>server</b> proves who it is; in <b>mTLS</b> (Mutual Transport Layer Security), <b>both sides</b> present certificates so Payments verifies the caller is truly the Order service. Without it, in our example 100 req/s stream, <b>+10 spoofed internal calls/s</b> (<b>9%</b> of 110 req/s) slip straight into Payments.</div><div class=\"rp-card\" data-kind=\"good\"><small>Zero-trust rule</small>Network location is never identity: authenticate every internal hop — often handled automatically by a <b>service mesh</b> (a networking layer that rotates certificates between services for you).</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Layered Verification & Authorization Flow",
+        "subtitle": "How edge verification, service-level ownership checks, and internal Mutual Transport Layer Security (mTLS) defend every hop of a request.",
+        "chain": [
+          "Gateway 401",
+          "Check role/scope",
+          "Check owner (IDOR)",
+          "Internal mTLS"
+        ],
+        "items": [
+          {
+            "badge": "Edge",
+            "label": "Gateway verifies token (or 401)",
+            "detail": "Checks RS256 (RSA + SHA-256) signature, iss (issuer), aud (audience), and exp (expiration) locally; blocks 8/100 bad requests with 401 Unauthorized.",
+            "tone": "info"
+          },
+          {
+            "badge": "RBAC",
+            "label": "Service checks role & token scope",
+            "detail": "Role-Based Access Control (RBAC) and Open Authorization (OAuth) scopes (orders:read) ensure staff roles and partner scopes match the action.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Owner",
+            "label": "Enforce order.customerId == token.sub",
+            "detail": "Attribute-Based Access Control (ABAC) blocks 12/100 cross-customer Insecure Direct Object Reference (IDOR) reads (42 asking for 77's order 9002) with 403 Forbidden.",
+            "tone": "warn"
+          },
+          {
+            "badge": "mTLS",
+            "label": "Order API calls Payments over mTLS",
+            "detail": "Mutual Transport Layer Security (mTLS) verifies both services' certificates so +10 spoofed internal calls cannot reach Payments.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see where 401 Unauthorized vs 403 Forbidden checks live, how Role-Based Access Control (RBAC) and Attribute-Based Access Control (ABAC) stop Insecure Direct Object Reference (IDOR) leaks, and why internal calls need Mutual Transport Layer Security (mTLS)."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Pick the right identity mechanism for each caller",
+      "scene": {
+        "kind": "auth-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick per caller",
+        "moments": [
+          {
+            "label": "1 · Web login",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Session cookie · Instant logout</span><div class=\"rp-flow\"><code>Browser on shop.com</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">HttpOnly; Secure; SameSite=Lax</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>coat-check ticket on your own website</b> — easy to cancel on the spot, and locked inside a safe browser pocket that page scripts can't touch!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Hash passwords with slow, salted <code>Argon2id</code> or <code>bcrypt</code> (never plain SHA-256), add <b>MFA</b> (Multi-Factor Authentication) or passkeys, and store the session ID in an <code>HttpOnly; Secure; SameSite=Lax</code> cookie — never <code>localStorage</code> where <b>XSS</b> (Cross-Site Scripting) can steal it.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If many separate microservices need stateless verification, keep the browser cookie at a Backend-for-Frontend (BFF) that mints short 10-minute <b>JWTs</b> (JSON Web Tokens) internally.</div>"
+          },
+          {
+            "label": "2 · Mobile app",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Code + PKCE · OS Keychain</span><div class=\"rp-flow\"><code>iOS / Android app</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">PKCE S256 + 10 min JWT + rotating R1→R2</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Locking your <b>spare house key in a biometric safe</b> (Keychain / Keystore) while carrying a 10-minute pass for daily errands!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>A phone app cannot keep a client secret, so <b>OAuth</b> (Open Authorization) code + <b>PKCE</b> (Proof Key for Code Exchange, <code>S256(V)</code>) protects the login code. Short <b>10-minute</b> <b>JWT</b> (JSON Web Token) access tokens plus a rotating refresh token (<code>R1→R2</code>) in iOS Keychain / Android Keystore limit theft.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If the mobile app is just a simple web view of your site, stick with the web session cookie.</div>"
+          },
+          {
+            "label": "3 · Partner API",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">OAuth scopes · 1 client each</span><div class=\"rp-flow\"><code>Delivery partner app</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Consent → scope orders:read</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving each delivery company its <b>own separate valet key</b> that only opens the trunk — if one partner misbehaves, you cancel their key without locking out everyone else!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Users approve exact scopes like <code>orders:read</code> via <b>OAuth</b> (Open Authorization) code + <b>PKCE</b> (Proof Key for Code Exchange) without sharing passwords. Giving every partner its own <code>client_id</code> lets you audit and revoke one partner cleanly.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If a partner backend syncs data with no human user involved, switch to OAuth <b>client credentials</b> (a direct machine-to-machine token request with no human login screen).</div>"
+          },
+          {
+            "label": "4 · Service-to-service",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">mTLS or Client Credentials</span><div class=\"rp-flow\"><code>Order API → Payments</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Mutual TLS certs (no human)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Two <b>armored trucks exchanging cryptographic badges</b> before transferring cash — no human login screen, just automatic machine proof!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>With <b>mTLS</b> (Mutual Transport Layer Security), both Order API and Payments present short-lived certificates, blocking spoofed internal callers (+10 req/s in our example). Alternatively, use <b>OAuth</b> (Open Authorization) <b>client credentials</b> (a machine-to-machine token request with no human login screen).</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If your cluster already runs a service mesh (like Istio or Linkerd), use its built-in rotating <b>mTLS</b> (Mutual Transport Layer Security) identities instead of rolling custom tokens.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each caller type to match the right credential, storage, and trade-off for web, mobile, partner, and internal traffic."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Authentication (AuthN), Authorization (AuthZ) & Identity in an interview",
+      "scene": {
+        "kind": "auth-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>Edge 401 · Service 403</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">10 min JWT + R1→R2 + PKCE + mTLS</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>passport check at the lobby</b> (Gateway <b>AuthN</b> — Authentication → <code>401 Unauthorized</code>), a <b>room keycard check at the door</b> (Service <b>AuthZ</b> — Authorization / <b>IDOR</b> — Insecure Direct Object Reference → <code>403 Forbidden</code>), and <b>staff badges backstage</b> (internal <b>mTLS</b> — Mutual Transport Layer Security)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Authentication (AuthN) asks who you are (<code>401 Unauthorized</code>); Authorization (AuthZ) asks what you may touch (<code>403 Forbidden</code>). For web login I use <code>HttpOnly; Secure; SameSite=Lax</code> session cookies and <code>Argon2id</code> passwords. For APIs and mobile I use Open Authorization (OAuth) code + Proof Key for Code Exchange (PKCE) with 10-minute RS256 (RSA + SHA-256) JSON Web Tokens (JWTs) and rotating refresh tokens (<code>R1→R2</code>, where reuse revokes family <code>F1</code>). The gateway verifies tokens via cached JSON Web Key Set (JWKS) keys, the service enforces owner checks to stop Insecure Direct Object Reference (IDOR), and internal services prove their identity to each other with <b>mTLS</b> (Mutual Transport Layer Security).”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Covers every layer — cookies vs JWT, revocation window, PKCE, 401 vs 403, IDOR, and mTLS — in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · Session vs JWT",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stateful vs Stateless</span><div class=\"rp-flow\"><code>Cookie → Instant revoke</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">JWT → Local RS256 verify</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>coat-check ticket</b> (session cookie — easy to cancel, needs a rack lookup) versus a <b>UV-stamped wristband</b> (<b>JWT</b> — JSON Web Token — checked on sight with zero lookup, valid until expiry)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Server sessions keep state in Redis, so deleting the session logs a user out instantly at the cost of one lookup per call. Signed <b>JSON Web Tokens (JWTs)</b> verify locally with cached <b>JWKS</b> (JSON Web Key Set) public keys and scale cleanly across services, but stay valid until <code>exp</code> (expiration). In browsers, I store either in an <code>HttpOnly; Secure; SameSite=Lax</code> cookie — never <code>localStorage</code> (which is exposed to Cross-Site Scripting / XSS).”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you choose based on revocation speed and multi-service scaling instead of blindly saying “always JWT”.</div>"
+          },
+          {
+            "label": "Q2 · Revoke JWT",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">10 min cap + 1 ms denylist</span><div class=\"rp-flow\"><code>R1 replay → Kill F1</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Emergency logout → 1 ms denylist</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Issuing a <b>10-minute wristband plus one-time vouchers</b> — cancelling the voucher book (<code>F1</code>) stops future renewals, and a clipboard at the door (denylist) kicks someone out mid-song!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“A signed <b>JSON Web Token (JWT)</b> passes local checks until <code>exp</code> (expiration), so I keep access tokens short (<b>10 minutes</b>) and pair them with one-time rotating refresh tokens (<code>R1→R2</code>). If a stolen <code>R1</code> is replayed, the auth server revokes the whole family <code>F1</code> immediately. If we need instant “Log out everywhere” inside that 10-minute window, I add a Redis denylist (~<b>1 ms</b> lookup per call).”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Saying “just delete the JWT from the database” — stateless JWTs aren't looked up in a database unless you explicitly add a denylist!</div>"
+          },
+          {
+            "label": "Q3 · 401 vs 403 / IDOR",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Verify edge · Authorize service</span><div class=\"rp-flow\"><code>Bad token → 401</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">sub=42 asks for 9002 (77) → 403</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Having a <b>valid apartment building fob</b> (passes <code>401 Unauthorized</code>) still shouldn't unlock your neighbor's door (<code>403 Forbidden</code>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<code>401 Unauthorized</code> means unauthenticated — a missing or expired token caught early at the gateway. <code>403 Forbidden</code> means authenticated but not allowed — enforced inside the owning service. For example, even with a valid token for customer <code>42</code>, the Order API must check <code>order.customerId == token.sub</code> (subject / user ID) before returning order <code>9002</code> (owned by <code>77</code>), or we leak another user's data (an <b>IDOR</b> — Insecure Direct Object Reference — bug). And for internal hops like Order API to Payments, we use <b>service-to-service mTLS</b> (Mutual Transport Layer Security) so spoofed callers inside the network are blocked too.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Thinking the API Gateway or random UUIDs prevent IDOR — only the owning service knows which customer owns which record.</div>"
+          },
+          {
+            "label": "Q4 · OAuth + PKCE",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">S256(V) + ID vs Access</span><div class=\"rp-flow\"><code>code + V → /token</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">id_token (app) · access_token (API)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Using a <b>padlock hash</b> (<code>S256(V)</code>) so a stolen pickup slip is useless without the pocket key (<code>V</code>), and keeping your <b>name badge</b> (<code>id_token</code>) separate from your <b>warehouse keycard</b> (<code>access_token</code>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Mobile and <b>SPA</b> (Single-Page Application) apps can't hide a client secret, so we use <b>OAuth</b> (Open Authorization) authorization code + <b>PKCE</b> (Proof Key for Code Exchange): the app sends <code>S256(V)</code> and random <code>state</code> (stopping login <b>CSRF</b> — Cross-Site Request Forgery), then proves possession of secret <code>V</code> at <code>/token</code> so a stolen code fails. Finally, <b>OIDC</b>'s (OpenID Connect) <code>id_token</code> tells the app who logged in, while OAuth's scoped <code>access_token</code> is the only token sent to APIs.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Clearly distinguishing OAuth vs OIDC, PKCE vs state, and ID token vs access token is a classic senior-level signal.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-up questions covering Session vs JWT, JWT revocation, 401/403 & IDOR, and OAuth + PKCE."
+      ],
+      "learned": 6
+    }
+  ]
+}

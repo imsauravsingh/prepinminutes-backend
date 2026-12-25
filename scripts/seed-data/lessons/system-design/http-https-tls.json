@@ -1,0 +1,2449 @@
+{
+  "slug": "http-https-tls",
+  "title": "HTTP, HTTPS & TLS",
+  "subtitle": "What a request and response look like, how TLS keeps them private, and why HTTP/2 and 3 are faster.",
+  "level": "Beginner",
+  "minutes": 10,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "browser",
+      "label": "Browser",
+      "shape": "laptop",
+      "color": "client",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "wifi",
+      "label": "Café Wi-Fi",
+      "sub": "and the internet",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "cloud",
+      "u": 7,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "server",
+      "label": "shop.com",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 14,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "eve",
+      "label": "Snooper",
+      "sub": "same Wi-Fi",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 7,
+      "v": 11,
+      "size": 0.8
+    }
+  ],
+  "links": [
+    {
+      "a": "browser",
+      "b": "wifi"
+    },
+    {
+      "a": "wifi",
+      "b": "server"
+    },
+    {
+      "a": "wifi",
+      "b": "eve",
+      "dash": true
+    }
+  ],
+  "metricsSpec": [
+    {
+      "id": "time",
+      "label": "Page load",
+      "icon": "timer"
+    },
+    {
+      "id": "rtts",
+      "label": "Round trips",
+      "icon": "activity"
+    },
+    {
+      "id": "conns",
+      "label": "Connections",
+      "icon": "server"
+    },
+    {
+      "id": "secure",
+      "label": "Encryption",
+      "icon": "heart"
+    }
+  ],
+  "config": {
+    "rules": "http",
+    "controls": [
+      {
+        "id": "version",
+        "kind": "choice",
+        "label": "HTTP version",
+        "options": [
+          {
+            "value": "h1",
+            "label": "HTTP/1.1"
+          },
+          {
+            "value": "h2",
+            "label": "HTTP/2"
+          },
+          {
+            "value": "h3",
+            "label": "HTTP/3"
+          }
+        ]
+      },
+      {
+        "id": "tls13",
+        "kind": "toggle",
+        "label": "TLS 1.3",
+        "help": "Off = TLS 1.2 (one more round trip)."
+      }
+    ]
+  },
+  "learn": [
+    "Read an HTTP request and response",
+    "Say what HTTPS protects against",
+    "Walk the TLS handshake",
+    "Compare HTTP/1.1, HTTP/2 and HTTP/3",
+    "Choose where to end TLS",
+    "Answer “what does HTTPS do?” in 30 seconds"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Watch all",
+      "tag": "PROBLEM",
+      "title": "Watch HTTP, HTTPS and TLS work",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">3 layers · 1 big idea</span>",
+        "<div class=\"rp-flow\"><code>HTTP (message) + TLS (lock)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">HTTPS (locked message)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing a letter (<b>HTTP — Hypertext Transfer Protocol</b>) and sealing it inside a tamper-proof lockbox (<b>TLS — Transport Layer Security</b>). Put them together and you get <b>HTTPS (HTTP Secure)</b>.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>What to watch</small>Tap the tabs above to see plain HTTP leak on public Wi-Fi, HTTPS lock it down, and TLS (the modern replacement for old <b>SSL — Secure Sockets Layer</b>) protect web, email, and databases.</div>"
+      ],
+      "overview": {
+        "tone": "light",
+        "title": "HTTP, HTTPS and TLS: who can read your data?",
+        "context": "Your request crosses networks you do not own. Plain HTTP can be read and changed there. HTTPS puts TLS around it.",
+        "stages": [],
+        "workflow": [
+          {
+            "name": "Compare",
+            "what": "HTTP, TLS and HTTPS side by side.",
+            "map": {
+              "kind": "workflow-map",
+              "title": "HTTP, TLS and HTTPS side by side",
+              "begin": "One login, three lanes. Watch them together.",
+              "tallBelow": 480,
+              "manual": true,
+              "nodes": {
+                "http": {
+                  "title": "HTTP: an open postcard",
+                  "icon": "page",
+                  "body": {
+                    "type": "postcard",
+                    "ends": [
+                      "Browser",
+                      "Web Server"
+                    ],
+                    "lines": [
+                      "POST /login",
+                      "pw=abc"
+                    ],
+                    "reply": "200 OK",
+                    "reader": "Internet router"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 640,
+                    "h": 132
+                  },
+                  "tall": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 484,
+                    "h": 250
+                  }
+                },
+                "tls": {
+                  "title": "TLS: a locked tunnel",
+                  "icon": "lock",
+                  "body": {
+                    "type": "tunnel",
+                    "ends": [
+                      "Browser",
+                      "Web Server"
+                    ],
+                    "reader": "Internet router sees only junk",
+                    "steps": [
+                      "1. Hello",
+                      "2. Certificate",
+                      "3. Keys: locked",
+                      "4. Sealed data"
+                    ]
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 0,
+                    "y": 142,
+                    "w": 640,
+                    "h": 132
+                  },
+                  "tall": {
+                    "x": 0,
+                    "y": 260,
+                    "w": 484,
+                    "h": 250
+                  }
+                },
+                "https": {
+                  "title": "HTTPS: the postcard in the tunnel",
+                  "icon": "shield",
+                  "body": {
+                    "type": "tunnel",
+                    "ends": [
+                      "Browser",
+                      "Web Server"
+                    ],
+                    "reader": "Internet router sees: x9#kQ2",
+                    "lines": [
+                      "POST /login",
+                      "pw=abc"
+                    ],
+                    "reply": "200 OK"
+                  },
+                  "show": [
+                    0,
+                    3
+                  ],
+                  "wide": {
+                    "x": 0,
+                    "y": 284,
+                    "w": 640,
+                    "h": 132
+                  },
+                  "tall": {
+                    "x": 0,
+                    "y": 520,
+                    "w": 484,
+                    "h": 250
+                  }
+                }
+              },
+              "links": [],
+              "views": 1,
+              "levels": [
+                {
+                  "name": "Side by side",
+                  "short": "All",
+                  "text": "All three lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "HTTP",
+                      "lines": [
+                        "The messages of the web: a browser asks, a server answers. Plain text.",
+                        "Real example: a home router’s setup page at http://192.168.1.1."
+                      ]
+                    },
+                    {
+                      "title": "TLS",
+                      "lines": [
+                        "A lock for a connection: it checks the server’s certificate, then encrypts.",
+                        "Real example: an app connecting to PostgreSQL over TLS."
+                      ]
+                    },
+                    {
+                      "title": "HTTPS",
+                      "lines": [
+                        "HTTP carried inside TLS. The same messages, locked.",
+                        "Real example: your bank’s website."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Job: HTTP carries messages, TLS protects them, HTTPS is both.",
+                        "On the way: HTTP can be read and changed. TLS hides and detects.",
+                        "Identity: plain HTTP proves nothing. TLS checks a certificate.",
+                        "Port: HTTP 80, HTTPS 443. TLS has no single port."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -16,
+                    "y": -16,
+                    "w": 672,
+                    "h": 448
+                  },
+                  "tall": {
+                    "x": -10,
+                    "y": -10,
+                    "w": 504,
+                    "h": 790
+                  }
+                },
+                {
+                  "name": "Side by side",
+                  "short": "All",
+                  "text": "All three lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "HTTP",
+                      "lines": [
+                        "The messages of the web: a browser asks, a server answers. Plain text.",
+                        "Real example: a home router’s setup page at http://192.168.1.1."
+                      ]
+                    },
+                    {
+                      "title": "TLS",
+                      "lines": [
+                        "A lock for a connection: it checks the server’s certificate, then encrypts.",
+                        "Real example: an app connecting to PostgreSQL over TLS."
+                      ]
+                    },
+                    {
+                      "title": "HTTPS",
+                      "lines": [
+                        "HTTP carried inside TLS. The same messages, locked.",
+                        "Real example: your bank’s website."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Job: HTTP carries messages, TLS protects them, HTTPS is both.",
+                        "On the way: HTTP can be read and changed. TLS hides and detects.",
+                        "Identity: plain HTTP proves nothing. TLS checks a certificate.",
+                        "Port: HTTP 80, HTTPS 443. TLS has no single port."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -16,
+                    "y": -16,
+                    "w": 672,
+                    "h": 448
+                  },
+                  "tall": {
+                    "x": -10,
+                    "y": -10,
+                    "w": 504,
+                    "h": 790
+                  }
+                },
+                {
+                  "name": "Side by side",
+                  "short": "All",
+                  "text": "All three lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "HTTP",
+                      "lines": [
+                        "The messages of the web: a browser asks, a server answers. Plain text.",
+                        "Real example: a home router’s setup page at http://192.168.1.1."
+                      ]
+                    },
+                    {
+                      "title": "TLS",
+                      "lines": [
+                        "A lock for a connection: it checks the server’s certificate, then encrypts.",
+                        "Real example: an app connecting to PostgreSQL over TLS."
+                      ]
+                    },
+                    {
+                      "title": "HTTPS",
+                      "lines": [
+                        "HTTP carried inside TLS. The same messages, locked.",
+                        "Real example: your bank’s website."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Job: HTTP carries messages, TLS protects them, HTTPS is both.",
+                        "On the way: HTTP can be read and changed. TLS hides and detects.",
+                        "Identity: plain HTTP proves nothing. TLS checks a certificate.",
+                        "Port: HTTP 80, HTTPS 443. TLS has no single port."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -16,
+                    "y": -16,
+                    "w": 672,
+                    "h": 448
+                  },
+                  "tall": {
+                    "x": -10,
+                    "y": -10,
+                    "w": 504,
+                    "h": 790
+                  }
+                },
+                {
+                  "name": "Side by side",
+                  "short": "All",
+                  "text": "All three lanes play together.",
+                  "parts": [],
+                  "sections": [
+                    {
+                      "title": "HTTP",
+                      "lines": [
+                        "The messages of the web: a browser asks, a server answers. Plain text.",
+                        "Real example: a home router’s setup page at http://192.168.1.1."
+                      ]
+                    },
+                    {
+                      "title": "TLS",
+                      "lines": [
+                        "A lock for a connection: it checks the server’s certificate, then encrypts.",
+                        "Real example: an app connecting to PostgreSQL over TLS."
+                      ]
+                    },
+                    {
+                      "title": "HTTPS",
+                      "lines": [
+                        "HTTP carried inside TLS. The same messages, locked.",
+                        "Real example: your bank’s website."
+                      ]
+                    },
+                    {
+                      "title": "How they differ",
+                      "lines": [
+                        "Job: HTTP carries messages, TLS protects them, HTTPS is both.",
+                        "On the way: HTTP can be read and changed. TLS hides and detects.",
+                        "Identity: plain HTTP proves nothing. TLS checks a certificate.",
+                        "Port: HTTP 80, HTTPS 443. TLS has no single port."
+                      ]
+                    }
+                  ],
+                  "wide": {
+                    "x": -16,
+                    "y": -16,
+                    "w": 672,
+                    "h": 448
+                  },
+                  "tall": {
+                    "x": -10,
+                    "y": -10,
+                    "w": 504,
+                    "h": 790
+                  }
+                }
+              ],
+              "trips": [],
+              "events": [
+                {
+                  "t": 1.5,
+                  "say": {
+                    "text": "HTTP: a router on the way can read the password."
+                  }
+                },
+                {
+                  "t": 2.8,
+                  "say": {
+                    "text": "TLS: Hello first, then the server shows its certificate."
+                  }
+                },
+                {
+                  "t": 4.2,
+                  "say": {
+                    "text": "TLS: both sides now have the same keys. The tunnel is locked."
+                  }
+                },
+                {
+                  "t": 6,
+                  "say": {
+                    "text": "HTTPS: the same message, carried inside the TLS tunnel."
+                  }
+                },
+                {
+                  "t": 9.5,
+                  "say": {
+                    "text": "HTTP is the message, TLS is the lock, HTTPS is both."
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "HTTP",
+            "what": "Readable text. Anyone on the path can read or change it.",
+            "scene": {
+              "kind": "web-wait",
+              "title": "HTTP: send a login and see who can read it",
+              "heading": "HTTP",
+              "secure": false,
+              "actors": [
+                "Browser",
+                "Café Wi-Fi router",
+                "shop.com web server"
+              ],
+              "url": "http://shop.com/login",
+              "user": "asha@mail.com",
+              "request": [
+                "POST /login",
+                "user=asha@mail.com",
+                "password=chai123"
+              ],
+              "locked": [],
+              "choices": {
+                "path": {
+                  "none": "Nobody",
+                  "snoop": "Wi-Fi snooper",
+                  "change": "Someone who changes it"
+                }
+              },
+              "about": {
+                "none": {
+                  "title": "Nobody is attacking",
+                  "text": "The login works. But the text is still open to every router on the way."
+                },
+                "snoop": {
+                  "title": "A snooper only listens",
+                  "text": "Someone on the same open Wi-Fi records what passes by."
+                },
+                "change": {
+                  "title": "Someone in the middle",
+                  "text": "They sit on the path and can rewrite what passes through them."
+                }
+              },
+              "idle": {
+                "title": "Press Log in",
+                "text": "You are on café Wi-Fi. The address starts with http, not https."
+              },
+              "say": {
+                "send": {
+                  "title": "The browser writes plain text",
+                  "text": "POST /login, then headers, then your name and password."
+                },
+                "passes": {
+                  "title": "The Wi-Fi passes it on",
+                  "text": "Nobody is looking today. Still, the router could read every word."
+                },
+                "stolen": {
+                  "title": "The snooper reads it",
+                  "text": "Your name and password are copied, exactly as you typed them."
+                },
+                "readable": {
+                  "title": "The attacker reads it",
+                  "text": "They let the login pass, and wait for the answer."
+                },
+                "server": {
+                  "title": "The server reads the login",
+                  "text": "It cannot know who else has read it on the way."
+                },
+                "reply": {
+                  "title": "The answer comes back",
+                  "text": "200 OK, as plain text. Nothing checks it on the way."
+                },
+                "swap": {
+                  "title": "The page is rewritten",
+                  "text": "The attacker adds a fake box: “Enter your card to continue”."
+                }
+              },
+              "outcomes": {
+                "open": {
+                  "screen": "Welcome, Asha",
+                  "attacker": "No attacker here",
+                  "server": "Your login",
+                  "title": "It worked, but nothing was private",
+                  "why": [
+                    "No one attacked this time. You were only lucky.",
+                    "HTTP has no lock, no change check and no proof of who answered.",
+                    "The login cookie in the answer also travels as plain text."
+                  ],
+                  "next": "Put a Wi-Fi snooper on the path."
+                },
+                "stolen": {
+                  "screen": "Welcome, Asha",
+                  "attacker": "Your password: chai123",
+                  "server": "Your login",
+                  "title": "You notice nothing",
+                  "why": [
+                    "The page looks normal, but the snooper has your password.",
+                    "Listening changes nothing, so neither you nor the server can tell.",
+                    "A copied cookie would let them act as you."
+                  ],
+                  "next": "Now let someone change the page."
+                },
+                "changed": {
+                  "screen": "Fake box: “Enter your card”",
+                  "attacker": "Your password, and edits the page",
+                  "server": "Your login",
+                  "title": "You see a page shop.com never sent",
+                  "why": [
+                    "The address bar still says shop.com, but the page was rewritten.",
+                    "HTTP has no check, so the browser cannot spot the change.",
+                    "HTTPS fixes reading and changing together."
+                  ],
+                  "next": "Open the HTTPS part and try the same attacks."
+                }
+              },
+              "tools": [
+                "HTTP uses port 80.",
+                "Sites send http visitors to https, and use HSTS so browsers stop trying http.",
+                "Wireshark shows plain HTTP as readable text."
+              ]
+            }
+          },
+          {
+            "name": "HTTPS",
+            "what": "The same HTTP, locked. Changes are caught.",
+            "scene": {
+              "kind": "web-wait",
+              "title": "HTTPS: the same login, locked",
+              "heading": "HTTPS",
+              "secure": true,
+              "actors": [
+                "Browser",
+                "Café Wi-Fi router",
+                "shop.com web server"
+              ],
+              "url": "https://shop.com/login",
+              "user": "asha@mail.com",
+              "request": [
+                "POST /login",
+                "user=asha@mail.com",
+                "password=chai123"
+              ],
+              "locked": [
+                "17 03 03 00 5a",
+                "9f a2 c1 7e 04 d8",
+                "b3 51 e6 0a 2c …"
+              ],
+              "choices": {
+                "path": {
+                  "none": "Nobody",
+                  "snoop": "Wi-Fi snooper",
+                  "change": "Someone who changes it"
+                },
+                "cert": {
+                  "valid": "Valid",
+                  "expired": "Expired",
+                  "fake": "Fake"
+                }
+              },
+              "about": {
+                "none": {
+                  "title": "What TLS adds",
+                  "text": "Secrecy, a change check, and proof that the server is shop.com."
+                },
+                "snoop": {
+                  "title": "What a snooper can still see",
+                  "text": "The server address, usually the site name, sizes and timing."
+                },
+                "change": {
+                  "title": "Every piece has a check tag",
+                  "text": "Change one byte and the tag no longer matches."
+                },
+                "expired": {
+                  "title": "Certificates have an end date",
+                  "text": "After that date browsers stop trusting it. Renew automatically."
+                },
+                "fake": {
+                  "title": "Who signed it matters",
+                  "text": "Anyone can make a certificate that says shop.com. Only a trusted CA counts."
+                }
+              },
+              "idle": {
+                "title": "Press Log in",
+                "text": "Same café Wi-Fi. This time the address starts with https."
+              },
+              "say": {
+                "hello": {
+                  "title": "First, say hello",
+                  "text": "TCP is connected. The browser asks for a TLS connection to shop.com. No password yet."
+                },
+                "certificate": {
+                  "title": "The server shows its certificate",
+                  "text": "It also proves that it holds the matching private key."
+                },
+                "checked": {
+                  "title": "The browser checks the certificate",
+                  "text": "Trusted signer, right name, not expired. All good. Both sides now share secret keys."
+                },
+                "expired": {
+                  "title": "The certificate is out of date",
+                  "text": "The browser stops here and shows a warning. The password is not sent."
+                },
+                "fakeServer": {
+                  "title": "No trusted signer",
+                  "text": "The certificate says shop.com, but no authority your browser trusts signed it."
+                },
+                "fakeMiddle": {
+                  "title": "Someone pretends to be shop.com",
+                  "text": "The one on the path answered with their own certificate. No trusted authority signed it."
+                },
+                "locked": {
+                  "title": "The login is locked, then sent",
+                  "text": "It is the same HTTP request, encrypted before it leaves."
+                },
+                "junk": {
+                  "title": "The Wi-Fi sees scrambled bytes",
+                  "text": "No path, no headers, no password."
+                },
+                "unlocked": {
+                  "title": "Only shop.com can unlock it",
+                  "text": "Inside is the normal HTTP request."
+                },
+                "lockedReply": {
+                  "title": "The answer is locked too",
+                  "text": "200 OK comes back encrypted, with its own check tag."
+                },
+                "tamper": {
+                  "title": "Bytes are changed on the way",
+                  "text": "The attacker cannot read the answer, but flips some bytes."
+                }
+              },
+              "outcomes": {
+                "safe": {
+                  "screen": "Welcome, Asha",
+                  "attacker": "No attacker here",
+                  "server": "Your login",
+                  "title": "Private and checked",
+                  "why": [
+                    "You are logged in. Routers on the way saw only scrambled bytes.",
+                    "TLS 1.3 added one round trip before the request.",
+                    "Methods, headers and status codes stay the same as HTTP."
+                  ],
+                  "next": "Put a Wi-Fi snooper on the path."
+                },
+                "unread": {
+                  "screen": "Welcome, Asha",
+                  "attacker": "Only shop.com, sizes and timing",
+                  "server": "Your login",
+                  "title": "The snooper gets nothing useful",
+                  "why": [
+                    "They saw you visit shop.com, but not your password or the page.",
+                    "They watched the whole handshake and still cannot work out the keys.",
+                    "HTTPS does not hide which site you visit, unless extra tools are used."
+                  ],
+                  "next": "Now let someone change the bytes."
+                },
+                "caught": {
+                  "screen": "Connection error, try again",
+                  "attacker": "Only scrambled bytes",
+                  "server": "Your login",
+                  "title": "The change is caught",
+                  "why": [
+                    "The check tag does not match, so the browser throws the data away and closes the connection.",
+                    "The changed page is never shown to you.",
+                    "An attacker can still block or break the connection. They cannot fake it."
+                  ],
+                  "next": "Try an expired or a fake certificate."
+                },
+                "expired": {
+                  "screen": "Your connection is not private: NET::ERR_CERT_DATE_INVALID",
+                  "attacker": "Only shop.com. No password",
+                  "server": "No login",
+                  "title": "A warning, and nothing is sent",
+                  "why": [
+                    "The browser stopped before sending your login.",
+                    "Often the site simply forgot to renew. You still cannot be sure.",
+                    "If you click past the warning, you give up that protection. With HSTS there is no such button."
+                  ],
+                  "next": "Try a fake certificate."
+                },
+                "fake": {
+                  "screen": "Your connection is not private: NET::ERR_CERT_AUTHORITY_INVALID",
+                  "attacker": "No password: you stopped",
+                  "server": "No login",
+                  "title": "The fake is refused",
+                  "why": [
+                    "The browser stopped before sending your login.",
+                    "The certificate is the proof of identity. Without a trusted signer it proves nothing.",
+                    "If you click past the warning, a fake server can read everything you type."
+                  ],
+                  "next": "Set the certificate back to Valid."
+                }
+              },
+              "tools": [
+                "HTTPS uses port 443.",
+                "Let’s Encrypt gives free certificates that renew automatically.",
+                "A load balancer or CDN often ends TLS, so it can read the request."
+              ]
+            }
+          },
+          {
+            "name": "TLS",
+            "what": "The lock itself. Also used by email, databases and services.",
+            "scene": {
+              "kind": "tls-wait",
+              "title": "TLS: the handshake, step by step",
+              "heading": "TLS 1.3",
+              "choice": "Where TLS is used",
+              "steps": {
+                "hello": "Hello",
+                "keys": "Key agreement",
+                "cert": "Certificate",
+                "data": "Locked data"
+              },
+              "idle": {
+                "title": "Press Connect",
+                "text": "Before any data, the two sides agree on a secret and check who is there."
+              },
+              "say": {
+                "hello": {
+                  "title": "Hello",
+                  "text": "The client lists the ciphers it knows and sends its half of a key."
+                },
+                "keys": {
+                  "title": "Both work out the same keys",
+                  "text": "The server sent its half. Each side combines the two. The secret itself is never sent."
+                },
+                "mine": {
+                  "title": "Now the client proves itself",
+                  "text": "The server asked for it. The client sends its certificate and signs with its private key."
+                }
+              },
+              "listener": {
+                "plain": "Plain text, before TLS",
+                "hello": "The hello and the site name",
+                "data": "Only sizes and timing"
+              },
+              "uses": {
+                "web": {
+                  "name": "Website",
+                  "client": {
+                    "name": "Browser",
+                    "does": "Opens https://shop.com"
+                  },
+                  "server": {
+                    "name": "Web server",
+                    "does": "Nginx, holds the private key"
+                  },
+                  "port": "port 443",
+                  "cert": {
+                    "name": "shop.com",
+                    "signer": "a public CA"
+                  },
+                  "data": {
+                    "send": "GET /cart",
+                    "back": "Your cart"
+                  },
+                  "certSaid": {
+                    "title": "Check the certificate",
+                    "text": "It came already locked. Trusted signer, right name, in date, and the server holds its private key."
+                  },
+                  "dataSaid": {
+                    "title": "HTTP flows, locked",
+                    "text": "GET /cart goes inside TLS. That is HTTPS."
+                  },
+                  "about": {
+                    "title": "On a website",
+                    "text": "Only the server shows a certificate. You prove who you are later, with a login."
+                  },
+                  "done": [
+                    {
+                      "title": "One round trip, then private",
+                      "lines": [
+                        "TLS 1.3 needs one round trip on a new connection.",
+                        "The certificate proves the server, the keys lock the data, a tag on each piece catches changes."
+                      ]
+                    },
+                    {
+                      "title": "Say in the interview",
+                      "lines": [
+                        "TLS usually ends at the load balancer or CDN."
+                      ]
+                    }
+                  ]
+                },
+                "db": {
+                  "name": "Database",
+                  "client": {
+                    "name": "Order service",
+                    "does": "Uses sslmode=verify-full"
+                  },
+                  "server": {
+                    "name": "PostgreSQL",
+                    "does": "Database server"
+                  },
+                  "port": "port 5432",
+                  "upgrade": {
+                    "ask": "TLS?",
+                    "answer": "yes",
+                    "said": {
+                      "title": "Ask for TLS first",
+                      "text": "PostgreSQL uses one port. The client asks for TLS, the server says yes, then the handshake starts."
+                    }
+                  },
+                  "cert": {
+                    "name": "db.internal",
+                    "signer": "your company CA"
+                  },
+                  "data": {
+                    "send": "SELECT",
+                    "back": "The rows"
+                  },
+                  "certSaid": {
+                    "title": "Check the certificate",
+                    "text": "verify-full checks the signer and the server name. Without it, a fake database could sit between."
+                  },
+                  "dataSaid": {
+                    "title": "Password and query, locked",
+                    "text": "The database password and your SQL travel inside TLS."
+                  },
+                  "about": {
+                    "title": "On a database",
+                    "text": "Encryption alone is not enough. The client must also check the certificate."
+                  },
+                  "done": [
+                    {
+                      "title": "The query was private",
+                      "lines": [
+                        "Nobody on the network could read the password or the rows.",
+                        "TLS protects data while it travels. Data on disk needs its own encryption."
+                      ]
+                    },
+                    {
+                      "title": "Say in the interview",
+                      "lines": [
+                        "Turn on TLS and verify the server certificate."
+                      ]
+                    }
+                  ]
+                },
+                "mail": {
+                  "name": "Email",
+                  "client": {
+                    "name": "Mail app",
+                    "does": "Sends your email"
+                  },
+                  "server": {
+                    "name": "Mail server",
+                    "does": "SMTP, passes mail on"
+                  },
+                  "port": "port 587",
+                  "upgrade": {
+                    "ask": "STARTTLS",
+                    "answer": "220 ok",
+                    "said": {
+                      "title": "STARTTLS",
+                      "text": "The connection starts as plain text. This command upgrades it to TLS. Port 465 starts with TLS at once."
+                    }
+                  },
+                  "cert": {
+                    "name": "smtp.mail.com",
+                    "signer": "a public CA"
+                  },
+                  "data": {
+                    "send": "email",
+                    "back": "Accepted"
+                  },
+                  "certSaid": {
+                    "title": "Check the certificate",
+                    "text": "Your app checks the signer, the server name and the date."
+                  },
+                  "dataSaid": {
+                    "title": "Password and mail, locked",
+                    "text": "Your email password and message now travel inside TLS."
+                  },
+                  "about": {
+                    "title": "On email",
+                    "text": "TLS locks one hop: your app to your mail server."
+                  },
+                  "done": [
+                    {
+                      "title": "This hop was private",
+                      "lines": [
+                        "Nobody on the way to your mail server could read it.",
+                        "The mail server can read it. The next hop needs its own TLS.",
+                        "For only the reader to see it, use end-to-end encryption."
+                      ]
+                    },
+                    {
+                      "title": "Say in the interview",
+                      "lines": [
+                        "TLS is hop by hop, not end to end."
+                      ]
+                    }
+                  ]
+                },
+                "mtls": {
+                  "name": "mTLS",
+                  "client": {
+                    "name": "Order service",
+                    "does": "Has its own certificate"
+                  },
+                  "server": {
+                    "name": "Payment service",
+                    "does": "Lets in known services only"
+                  },
+                  "port": "inside your network",
+                  "cert": {
+                    "name": "payment.internal",
+                    "signer": "your company CA"
+                  },
+                  "data": {
+                    "send": "POST /charge",
+                    "back": "Payment done"
+                  },
+                  "certSaid": {
+                    "title": "Check the server",
+                    "text": "The Order service checks the signer, name and date. The server also asked for the client’s certificate."
+                  },
+                  "dataSaid": {
+                    "title": "The call flows, locked",
+                    "text": "POST /charge travels inside TLS, between two proven services."
+                  },
+                  "about": {
+                    "title": "Mutual TLS",
+                    "text": "Both sides show certificates, so each knows who is calling."
+                  },
+                  "done": [
+                    {
+                      "title": "Both sides are proven",
+                      "lines": [
+                        "A stranger inside the network has no certificate, so Payment refuses the call.",
+                        "mTLS says which service is calling. It does not say which user.",
+                        "No extra round trip: the client’s proof travels just before its data."
+                      ]
+                    },
+                    {
+                      "title": "Say in the interview",
+                      "lines": [
+                        "A service mesh such as Istio or Linkerd can do mTLS for you."
+                      ]
+                    }
+                  ]
+                }
+              },
+              "tools": [
+                "Use TLS 1.3 or 1.2. Older versions are outdated.",
+                "openssl s_client shows a handshake and the certificate.",
+                "An expired certificate stops all connections: renew automatically."
+              ]
+            }
+          }
+        ],
+        "infographic": {
+          "domain": "system-design",
+          "slug": "http-https-tls",
+          "title": "HTTP, HTTPS & TLS",
+          "panels": [
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "HTTP IN TWO LISTS",
+              "title": "HTTP: ask and answer, in the open",
+              "lead": "The rules for requests and answers. Tap any chip.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What HTTP does",
+                  "sub": "The jobs it takes on.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"request, answer\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">request</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">answer</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Sends a request",
+                      "tip": "A method, a path, headers and sometimes a body."
+                    },
+                    {
+                      "label": "Returns an answer",
+                      "tip": "A status code, headers and a body."
+                    },
+                    {
+                      "label": "Controls caching",
+                      "tip": "Headers say how long a copy may be reused."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well it does it",
+                  "sub": "The quality you get, and what it costs.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"simple, readable, open\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">simple</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">readable</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">open</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Privacy: none",
+                      "tip": "Anyone on the path can read it."
+                    },
+                    {
+                      "label": "Change check: none",
+                      "tip": "Anyone on the path can change it."
+                    },
+                    {
+                      "label": "Server proof: none",
+                      "tip": "You cannot be sure who answered."
+                    },
+                    {
+                      "label": "Port: 80",
+                      "tip": "The usual port for plain HTTP."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "pink",
+              "kicker": "HTTPS IN TWO LISTS",
+              "title": "HTTPS: the same HTTP, inside TLS",
+              "lead": "Methods, headers and status codes do not change.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What HTTPS does",
+                  "sub": "The jobs it takes on.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"HTTP, TLS, private\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">HTTP</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">TLS</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">private</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Hides the content",
+                      "tip": "Path, headers, cookies and body are encrypted."
+                    },
+                    {
+                      "label": "Catches changes",
+                      "tip": "A changed byte fails the check."
+                    },
+                    {
+                      "label": "Proves the server",
+                      "tip": "The certificate must match the site name."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well it does it",
+                  "sub": "The quality you get, and what it costs.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"private, checked, port 443\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">private</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">checked</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">port 443</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Extra setup",
+                      "tip": "TLS 1.3 adds one round trip on a new TCP connection."
+                    },
+                    {
+                      "label": "Still visible",
+                      "tip": "Server address, usually the site name, sizes and timing."
+                    },
+                    {
+                      "label": "HTTP/3",
+                      "tip": "Runs over QUIC on UDP, with TLS 1.3 built in. It is always encrypted."
+                    },
+                    {
+                      "label": "Not a trust badge",
+                      "tip": "It proves the domain, not that the site is honest."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "TLS IN TWO LISTS",
+              "title": "TLS: the lock that many protocols use",
+              "lead": "Web, email, databases and calls between services.",
+              "sides": [
+                {
+                  "label": "FUNCTIONAL",
+                  "title": "What TLS does",
+                  "sub": "The jobs it takes on.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"hello, check, keys, encrypt\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">hello</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">check</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">keys</text><path d=\"M323 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"349\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"392\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">encrypt</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Agrees on keys",
+                      "tip": "Both sides work out the same secret. The secret is never sent."
+                    },
+                    {
+                      "label": "Checks identity",
+                      "tip": "A certificate authority has signed the certificate."
+                    },
+                    {
+                      "label": "Encrypts data",
+                      "tip": "Everything after the handshake is scrambled and checked."
+                    },
+                    {
+                      "label": "mTLS",
+                      "tip": "Mutual TLS: the client shows a certificate too."
+                    }
+                  ]
+                },
+                {
+                  "label": "NON-FUNCTIONAL",
+                  "title": "How well it does it",
+                  "sub": "The quality you get, and what it costs.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"in transit, per hop\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">in transit</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">per hop</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Only in transit",
+                      "tip": "Stored data is not protected by TLS."
+                    },
+                    {
+                      "label": "Only one hop",
+                      "tip": "A load balancer or mail server that ends TLS can read the data."
+                    },
+                    {
+                      "label": "Certificates expire",
+                      "tip": "Renew them automatically, or connections start failing."
+                    },
+                    {
+                      "label": "Use 1.2 or 1.3",
+                      "tip": "TLS 1.0, 1.1 and all SSL versions are outdated."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "when",
+              "tint": "pink",
+              "kicker": "WHEN TO USE, WHEN NOT",
+              "title": "Which one, where?",
+              "columns": [
+                {
+                  "title": "Use it",
+                  "tint": "blue",
+                  "items": [
+                    {
+                      "place": "Any website or public API",
+                      "pick": "HTTPS",
+                      "why": "Logins and data cross networks you do not control."
+                    },
+                    {
+                      "place": "App to database",
+                      "pick": "TLS + certificate check",
+                      "why": "Passwords and queries cross the network."
+                    },
+                    {
+                      "place": "Sending and reading email",
+                      "pick": "TLS",
+                      "why": "Protects your password and mail on that hop."
+                    },
+                    {
+                      "place": "Service to service",
+                      "pick": "mTLS",
+                      "why": "Each side proves who it is, even inside your network."
+                    }
+                  ]
+                },
+                {
+                  "title": "Do not, or not enough",
+                  "tint": "pink",
+                  "items": [
+                    {
+                      "place": "Logins or payments",
+                      "pick": "Never plain HTTP",
+                      "why": "Anyone on the path can read and change them."
+                    },
+                    {
+                      "place": "localhost, or a redirect to HTTPS",
+                      "pick": "Plain HTTP is fine",
+                      "why": "Send no secrets over it."
+                    },
+                    {
+                      "place": "Public website visitors",
+                      "pick": "Not mTLS",
+                      "why": "Every visitor would need a certificate. Use a login."
+                    },
+                    {
+                      "place": "Only the reader may see it",
+                      "pick": "TLS is not enough",
+                      "why": "Use end-to-end encryption."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "learned": 1
+    },
+    {
+      "show": [
+        "browser",
+        "wifi",
+        "server"
+      ],
+      "metrics": {
+        "time": [
+          "?",
+          "warn"
+        ],
+        "rtts": [
+          "?",
+          "warn"
+        ],
+        "conns": [
+          "?",
+          "warn"
+        ],
+        "secure": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "HTTP",
+      "tag": "PROBLEM",
+      "title": "A request, a response",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Plain-text request &amp; reply</span>",
+        "<div class=\"rp-flow\"><code>GET /cart + headers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">200 OK + JSON body</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Ordering food at a counter on a paper slip. You write the action and item (<b>method</b> + <b>path</b> from the <b>URL — Uniform Resource Locator</b>), add notes (<b>headers</b>), and the kitchen hands back a status (<code>200 OK</code>) plus your meal (<b>JSON — JavaScript Object Notation</b> body).</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>What happens</small><b>HTTP (Hypertext Transfer Protocol)</b> is stateless: every request starts fresh, so cookies or tokens remind the server who you are. Because it is plain text, anyone along the wire can read it.</div>"
+      ],
+      "flows": [
+        {
+          "from": "browser",
+          "to": "wifi",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45,
+          "label": "GET /cart"
+        },
+        {
+          "from": "wifi",
+          "to": "server",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "server",
+          "to": "wifi",
+          "kind": "response",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "wifi",
+          "to": "browser",
+          "kind": "response",
+          "count": 2,
+          "speed": 0.45,
+          "label": "200 OK + JSON"
+        }
+      ],
+      "badges": {
+        "server": {
+          "text": "status · headers · body",
+          "icon": "server"
+        }
+      },
+      "note": {
+        "type": "insight",
+        "title": "Stateless",
+        "text": "Each request stands alone. Cookies or tokens carry who you are from one request to the next."
+      },
+      "learned": 1
+    },
+    {
+      "show": [
+        "browser",
+        "wifi",
+        "server",
+        "eve"
+      ],
+      "metrics": {
+        "time": [
+          "?",
+          "warn"
+        ],
+        "rtts": [
+          "?",
+          "warn"
+        ],
+        "conns": [
+          "?",
+          "warn"
+        ],
+        "secure": [
+          "none",
+          "bad"
+        ]
+      },
+      "short": "Why HTTPS",
+      "tag": "PROBLEM",
+      "title": "Plain HTTP on café Wi-Fi",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"bad\">Danger: readable &amp; editable</span>",
+        "<div class=\"rp-flow\"><code>Plain HTTP on café Wi-Fi</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">MITM snooper reads &amp; edits</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Sending your bank password on an open postcard through a crowded café. Anyone holding the card in the middle — a <b>MITM (Man-in-the-Middle)</b> attacker — can copy it or scribble fake text on it.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>What HTTPS (HTTP Secure) fixes</small>Wrapping <b>HTTP (Hypertext Transfer Protocol)</b> inside <b>TLS (Transport Layer Security)</b> gives you 3 guarantees: <b>private</b> (scrambled), <b>tamper-proof</b> (edits get caught), and <b>verified</b> (it really is <code>shop.com</code>).</div>"
+      ],
+      "state": {
+        "eve": "busy"
+      },
+      "flows": [
+        {
+          "from": "browser",
+          "to": "wifi",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45,
+          "label": "password=hunter2"
+        },
+        {
+          "from": "wifi",
+          "to": "server",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "wifi",
+          "to": "eve",
+          "kind": "fail",
+          "count": 2,
+          "speed": 0.4,
+          "label": "copied"
+        }
+      ],
+      "badges": {
+        "eve": {
+          "text": "reads everything",
+          "tone": "bad",
+          "icon": "warn"
+        },
+        "browser": {
+          "text": "http://",
+          "tone": "bad",
+          "icon": "warn"
+        }
+      },
+      "note": {
+        "type": "warn",
+        "title": "Not optional",
+        "text": "Browsers mark HTTP as “Not secure”. They use HTTP/2 and 3 only with encryption."
+      },
+      "learned": 2
+    },
+    {
+      "show": [
+        "browser",
+        "wifi",
+        "server",
+        "eve"
+      ],
+      "metrics": {
+        "time": [
+          "?",
+          "warn"
+        ],
+        "rtts": [
+          "+1 (TLS 1.3)",
+          "good"
+        ],
+        "conns": [
+          "?",
+          "warn"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "TLS handshake",
+      "tag": "TECHNIQUE",
+      "title": "How TLS sets up a private line",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">1 round trip · TLS 1.3</span>",
+        "<div class=\"rp-flow\"><code>ClientHello + Certificate</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Shared secret key</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Mixing two secret paint colors in public so you and the server end up with the exact same secret shade — while a snooper watching the whole time cannot recreate it.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Tap each phase below</small>Before any <b>HTTP (Hypertext Transfer Protocol)</b> data moves, <b>TLS (Transport Layer Security)</b> proves the server's identity and creates a shared encryption key in just 1 <b>RTT (Round-Trip Time)</b>.</div>"
+      ],
+      "flows": [
+        {
+          "from": "browser",
+          "to": "wifi",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45,
+          "label": "ClientHello"
+        },
+        {
+          "from": "wifi",
+          "to": "server",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.45
+        }
+      ],
+      "focus": [
+        {
+          "id": "hello",
+          "label": "1 · Hello",
+          "view": {
+            "flows": [
+              {
+                "from": "browser",
+                "to": "wifi",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45,
+                "label": "ClientHello"
+              },
+              {
+                "from": "wifi",
+                "to": "server",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              }
+            ],
+            "badges": {
+              "browser": {
+                "text": "my ciphers + key share",
+                "icon": "key"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Phase 1 · ClientHello</span><div class=\"rp-flow\"><code>Browser ciphers + key share</code><span aria-hidden=\"true\">→</span><code>Server</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Saying hello in the languages you speak and handing over your half of a secret puzzle right away.</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>The browser lists the encryption methods it supports and sends its half of the key exchange immediately so <b>TLS (Transport Layer Security)</b> 1.3 saves a full <b>RTT (Round-Trip Time)</b>.</div>"
+        },
+        {
+          "id": "cert",
+          "label": "2 · Certificate",
+          "view": {
+            "flows": [
+              {
+                "from": "server",
+                "to": "wifi",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "wifi",
+                "to": "browser",
+                "kind": "response",
+                "count": 1,
+                "speed": 0.45,
+                "label": "certificate"
+              }
+            ],
+            "badges": {
+              "server": {
+                "text": "signed by a trusted CA",
+                "tone": "good",
+                "icon": "heart"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Phase 2 · Identity check</span><div class=\"rp-flow\"><code>Server cert + key share</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Verified by trusted CA</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking a passport stamped by a government you already trust before sharing secrets.</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>The server replies with its key half and a digital certificate signed by a trusted <b>CA (Certificate Authority)</b>. The browser checks that the domain name matches the <b>URL (Uniform Resource Locator)</b> you typed.</div>"
+        },
+        {
+          "id": "keys",
+          "label": "3 · Shared key",
+          "view": {
+            "flows": [
+              {
+                "from": "browser",
+                "to": "wifi",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45,
+                "label": "Finished"
+              },
+              {
+                "from": "wifi",
+                "to": "server",
+                "kind": "request",
+                "count": 1,
+                "speed": 0.45
+              },
+              {
+                "from": "wifi",
+                "to": "eve",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.4,
+                "label": "can't derive it"
+              }
+            ],
+            "badges": {
+              "eve": {
+                "text": "saw both halves, still no key",
+                "tone": "good",
+                "icon": "key"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Phase 3 · Diffie-Hellman math</span><div class=\"rp-flow\"><code>Your half + Server half</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Same secret key (never sent)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Both sides snapping their puzzle halves together privately — the final key never travels over the café Wi-Fi.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why snoopers fail</small>Even a <b>MITM (Man-in-the-Middle)</b> attacker who copied every packet cannot compute the shared key, and past traffic stays safe even if a server key leaks later.</div>"
+        },
+        {
+          "id": "data",
+          "label": "4 · Encrypted",
+          "view": {
+            "flows": [
+              {
+                "from": "browser",
+                "to": "wifi",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45,
+                "label": "🔒 GET /cart"
+              },
+              {
+                "from": "wifi",
+                "to": "server",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.45
+              },
+              {
+                "from": "server",
+                "to": "wifi",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.45
+              },
+              {
+                "from": "wifi",
+                "to": "browser",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.45,
+                "label": "🔒 200"
+              },
+              {
+                "from": "wifi",
+                "to": "eve",
+                "kind": "fail",
+                "count": 1,
+                "speed": 0.4,
+                "label": "gibberish"
+              }
+            ],
+            "badges": {
+              "eve": {
+                "text": "sees only gibberish",
+                "tone": "good",
+                "icon": "warn"
+              }
+            }
+          },
+          "html": true,
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Phase 4 · Locked HTTP traffic</span><div class=\"rp-flow\"><code>GET /cart inside TLS 1.3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Snooper sees gibberish</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Talking through a soundproof pipe after the handshake finishes — fast, private, and tamper-checked.</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens</small>Ordinary <b>HTTP (Hypertext Transfer Protocol)</b> now flows inside <b>TLS (Transport Layer Security)</b> using fast symmetric encryption. TLS 1.3 finishes setup in 1 <b>RTT (Round-Trip Time)</b> instead of 2 in TLS 1.2.</div>"
+        }
+      ],
+      "note": {
+        "type": "tip",
+        "title": "Asymmetric, then symmetric",
+        "text": "Public-key maths is slow, so it's used only to agree a key. The data itself uses fast symmetric encryption (AES)."
+      },
+      "learned": 3
+    },
+    {
+      "show": [
+        "browser",
+        "wifi",
+        "server"
+      ],
+      "metrics": {
+        "time": [
+          "200 ms",
+          "good"
+        ],
+        "rtts": [
+          "4",
+          "good"
+        ],
+        "conns": [
+          "1",
+          "good"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "Versions",
+      "tag": "TECHNIQUE",
+      "title": "Why newer HTTP is faster",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Interactive · Compare versions</span>",
+        "<div class=\"rp-flow\"><code>HTTP/1.1 (6 conns) → HTTP/2 (1 TCP)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">HTTP/3 (QUIC over UDP)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>HTTP/1.1</b> is 6 narrow checkout lanes taking 1 item at a time. <b>HTTP/2</b> puts all 20 items on one fast conveyor belt over <b>TCP (Transmission Control Protocol)</b>. <b>HTTP/3</b> uses independent lanes on <b>QUIC (Quick UDP Internet Connections)</b> over <b>UDP (User Datagram Protocol)</b> so one dropped box never stalls the rest.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Try it below</small>Switch between versions on a 20-file page (50 ms per <b>RTT — Round-Trip Time</b>) and watch total load time drop as round trips disappear.</div>"
+      ],
+      "config": {
+        "set": {
+          "version": "h2",
+          "tls13": true
+        },
+        "try": {
+          "control": "version",
+          "text": "Switch to HTTP/1.1. Then try HTTP/3."
+        }
+      },
+      "note": {
+        "type": "insight",
+        "title": "Round trips, again",
+        "text": "Every version is about the same thing: fewer round trips before and during the page load."
+      },
+      "learned": 4,
+      "state": {
+        "server": "ok"
+      },
+      "captions": {
+        "wifi": "TCP"
+      },
+      "badges": {
+        "browser": {
+          "text": "page in 200 ms",
+          "tone": "good",
+          "icon": "clock"
+        },
+        "server": {
+          "text": "TCP + TLS 1.3: 2 round trips",
+          "tone": "warn",
+          "icon": "key"
+        },
+        "wifi": {
+          "text": "1 connection, many streams",
+          "icon": "layers"
+        }
+      },
+      "flows": [
+        {
+          "from": "browser",
+          "to": "wifi",
+          "kind": "request",
+          "count": 4,
+          "speed": 0.45,
+          "label": "20 files"
+        },
+        {
+          "from": "wifi",
+          "to": "server",
+          "kind": "request",
+          "count": 4,
+          "speed": 0.5
+        },
+        {
+          "from": "server",
+          "to": "wifi",
+          "kind": "response",
+          "count": 3,
+          "speed": 0.45
+        },
+        {
+          "from": "wifi",
+          "to": "browser",
+          "kind": "response",
+          "count": 3,
+          "speed": 0.45,
+          "label": "encrypted"
+        }
+      ]
+    },
+    {
+      "show": [],
+      "metrics": {
+        "time": [
+          "150–400 ms"
+        ],
+        "rtts": [
+          "3–8"
+        ],
+        "conns": [
+          "1–6"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "1.1 vs 2 vs 3",
+      "tag": "TECHNIQUE",
+      "title": "HTTP/1.1 vs HTTP/2 vs HTTP/3",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Row-by-row comparison</span>",
+        "<div class=\"rp-flow\"><code>TCP + head-of-line stall</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">QUIC over UDP · independent streams</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Upgrading from a single-lane road (<b>HTTP/1.1</b>) to a multi-lane tunnel where one stalled car blocks everyone (<b>HTTP/2</b> on <b>TCP — Transmission Control Protocol</b>) to separate bike lanes where one flat tire only slows that rider (<b>HTTP/3</b> on <b>QUIC — Quick UDP Internet Connections</b> over <b>UDP — User Datagram Protocol</b>).</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>How to read this table</small>Press <b>Next</b> to reveal one row at a time. Methods, status codes, and headers stay the same — only how bytes travel over the wire gets faster.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Three versions",
+        "compare": {
+          "rows": [
+            "Runs on",
+            "Requests",
+            "Headers",
+            "Lost packet",
+            "Setup"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "HTTP/1.1 and HTTP/2 run on TCP. HTTP/3 runs on QUIC, which is built on UDP.",
+            "HTTP/1.1 sends one request at a time per connection, so browsers open several. HTTP/2 and 3 send many at once on one connection.",
+            "HTTP/1.1 repeats the same plain-text headers on every request. HTTP/2 and 3 compress them.",
+            "On TCP one lost packet holds up everything behind it. HTTP/3's streams are independent, so a loss only delays its own stream.",
+            "HTTP/1.1 and 2 need a TCP handshake plus a TLS handshake. HTTP/3 does both in one round trip, or zero when resuming."
+          ],
+          "summary": {
+            "title": "In short: what to say in an interview",
+            "points": [
+              "<b>HTTP/1.1</b>: one request at a time per connection.",
+              "<b>HTTP/2</b>: many streams on one TCP connection, but a lost packet stalls all of them.",
+              "<b>HTTP/3</b>: QUIC over UDP: independent streams, faster setup. Same methods, codes and headers in all three."
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "h1",
+            "label": "HTTP/1.1"
+          },
+          {
+            "id": "h2",
+            "label": "HTTP/2"
+          },
+          {
+            "id": "h3",
+            "label": "HTTP/3",
+            "tone": "good"
+          }
+        ],
+        "cards": [
+          {
+            "id": "a1",
+            "text": "TCP",
+            "col": "h1"
+          },
+          {
+            "id": "a2",
+            "text": "One at a time per connection",
+            "col": "h1",
+            "tone": "bad"
+          },
+          {
+            "id": "a3",
+            "text": "Plain text, repeated",
+            "col": "h1",
+            "tone": "warn"
+          },
+          {
+            "id": "a4",
+            "text": "Blocks that connection",
+            "col": "h1",
+            "tone": "warn"
+          },
+          {
+            "id": "a5",
+            "text": "TCP + TLS",
+            "col": "h1",
+            "tone": "warn"
+          },
+          {
+            "id": "b1",
+            "text": "TCP",
+            "col": "h2"
+          },
+          {
+            "id": "b2",
+            "text": "Many streams on one connection",
+            "col": "h2",
+            "tone": "good"
+          },
+          {
+            "id": "b3",
+            "text": "Compressed (HPACK)",
+            "col": "h2",
+            "tone": "good"
+          },
+          {
+            "id": "b4",
+            "text": "Blocks every stream",
+            "col": "h2",
+            "tone": "bad"
+          },
+          {
+            "id": "b5",
+            "text": "TCP + TLS",
+            "col": "h2",
+            "tone": "warn"
+          },
+          {
+            "id": "c1",
+            "text": "QUIC over UDP",
+            "col": "h3"
+          },
+          {
+            "id": "c2",
+            "text": "Many independent streams",
+            "col": "h3",
+            "tone": "good"
+          },
+          {
+            "id": "c3",
+            "text": "Compressed (QPACK)",
+            "col": "h3",
+            "tone": "good"
+          },
+          {
+            "id": "c4",
+            "text": "Blocks only its own stream",
+            "col": "h3",
+            "tone": "good"
+          },
+          {
+            "id": "c5",
+            "text": "1 round trip, or 0 on resume",
+            "col": "h3",
+            "tone": "good"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Same meaning",
+        "text": "Methods, status codes and headers are identical across versions. Only the wire format changes."
+      },
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {
+        "time": [
+          "150–400 ms"
+        ],
+        "rtts": [
+          "3–8"
+        ],
+        "conns": [
+          "1–6"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "Methods",
+      "tag": "TECHNIQUE",
+      "title": "Methods, and which are safe to retry",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"warn\">Safe vs Idempotent</span>",
+        "<div class=\"rp-flow\"><code>GET / PUT / DELETE → safe retry</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">POST → needs idempotency key</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Pressing an elevator button twice (<b>idempotent</b>: still calls one elevator) versus clicking <b>Pay Now</b> twice (<b>POST</b>: could charge your card twice unless you attach a unique receipt key).</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Tap each card to flip</small>Networks drop packets and load balancers auto-retry. Knowing which <b>HTTP (Hypertext Transfer Protocol)</b> methods and status codes are safe to repeat prevents duplicate orders.</div>"
+      ],
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each card to turn it over",
+        "cards": [
+          {
+            "id": "get",
+            "text": "GET",
+            "sub": "safe? idempotent?",
+            "back": "Read only. Safe and idempotent: retry freely, cache it."
+          },
+          {
+            "id": "post",
+            "text": "POST",
+            "sub": "safe? idempotent?",
+            "back": "Create or act. Neither: a retry may create twice. Use an idempotency key."
+          },
+          {
+            "id": "put",
+            "text": "PUT",
+            "sub": "safe? idempotent?",
+            "back": "Replace the whole thing. Idempotent: doing it twice leaves the same result."
+          },
+          {
+            "id": "patch",
+            "text": "PATCH",
+            "sub": "safe? idempotent?",
+            "back": "Change part of it. Not guaranteed idempotent (“add 1” isn't)."
+          },
+          {
+            "id": "delete",
+            "text": "DELETE",
+            "sub": "safe? idempotent?",
+            "back": "Remove. Idempotent: the second delete finds nothing, the result is the same."
+          },
+          {
+            "id": "304",
+            "text": "304 Not Modified",
+            "sub": "when?",
+            "back": "Your cached copy is still good: no body sent. Saves bandwidth with ETags."
+          },
+          {
+            "id": "429",
+            "text": "429 Too Many Requests",
+            "sub": "when?",
+            "back": "Rate limited. Back off and retry after the Retry-After header."
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "Why it matters",
+        "text": "Load balancers, proxies and clients retry on failure. Only idempotent requests are safe to retry blindly."
+      },
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {
+        "time": [
+          "150–400 ms"
+        ],
+        "rtts": [
+          "3–8"
+        ],
+        "conns": [
+          "1–6"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "Where TLS ends",
+      "tag": "TECHNIQUE",
+      "title": "Where should TLS end?",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Architecture choice</span>",
+        "<div class=\"rp-flow\"><code>Browser HTTPS → Load Balancer</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Plain internal or re-encrypted</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Airport security checking locked bags at the front gate (the load balancer) so staff inside can route them fast — or re-locking every bag for high-security bank vaults.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Pick an option on the stage</small>Deciding where to end <b>TLS (Transport Layer Security)</b> trades simplicity against zero-trust security. Regulated apps often re-encrypt inside using <b>mTLS (Mutual TLS)</b>.</div>"
+      ],
+      "board": {
+        "mode": "pick",
+        "prompt": "Terminate TLS at…",
+        "start": "lb",
+        "options": [
+          {
+            "id": "lb",
+            "label": "Load balancer",
+            "rows": [
+              [
+                "Inside network",
+                "Plain HTTP",
+                "warn"
+              ],
+              [
+                "Certificates",
+                "One place to manage",
+                "good"
+              ],
+              [
+                "LB can",
+                "Route by path, cache, add headers",
+                "good"
+              ]
+            ],
+            "verdict": "The common default. Fine when the internal network is trusted."
+          },
+          {
+            "id": "pass",
+            "label": "Each server",
+            "rows": [
+              [
+                "Inside network",
+                "Encrypted",
+                "good"
+              ],
+              [
+                "Certificates",
+                "On every server",
+                "bad"
+              ],
+              [
+                "LB can",
+                "Only route by IP and port",
+                "warn"
+              ]
+            ],
+            "verdict": "Passthrough: private end to end, but the load balancer is blind."
+          },
+          {
+            "id": "both",
+            "label": "Both (re-encrypt)",
+            "rows": [
+              [
+                "Inside network",
+                "Encrypted again",
+                "good"
+              ],
+              [
+                "Certificates",
+                "LB + internal ones",
+                "warn"
+              ],
+              [
+                "LB can",
+                "Everything",
+                "good"
+              ]
+            ],
+            "verdict": "Regulated data (banks, health). Pairs well with mTLS between services."
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "mTLS",
+        "text": "Mutual TLS: both sides show certificates. Service meshes use it so services can trust each other."
+      },
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {
+        "time": [
+          "150–400 ms"
+        ],
+        "rtts": [
+          "3–8"
+        ],
+        "conns": [
+          "1–6"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "Headers",
+      "tag": "TECHNIQUE",
+      "title": "What each header is for",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">Sorting challenge · 8 headers</span>",
+        "<div class=\"rp-flow\"><code>HTTP headers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cache · Auth · Body · Security</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stickers on a shipping parcel: one says how long to store it (caching), one proves who sent it (auth), one tells you what is inside (<b>JSON — JavaScript Object Notation</b> or compressed), and one sets safety rules.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Sort each header</small>Tap a header, then its job. Watch for security headers like <b>HSTS (HTTP Strict Transport Security)</b> and <b>CORS (Cross-Origin Resource Sharing)</b> — interviewers love asking what they prevent.</div>"
+      ],
+      "board": {
+        "mode": "sort",
+        "prompt": "Tap a header, then its job",
+        "columns": [
+          {
+            "id": "cache",
+            "label": "Caching"
+          },
+          {
+            "id": "auth",
+            "label": "Who you are"
+          },
+          {
+            "id": "content",
+            "label": "The body"
+          },
+          {
+            "id": "security",
+            "label": "Security"
+          }
+        ],
+        "cards": [
+          {
+            "id": "cc",
+            "text": "Cache-Control: max-age=3600",
+            "col": "cache",
+            "why": "Tells browsers and CDNs how long they may reuse the response."
+          },
+          {
+            "id": "etag",
+            "text": "ETag: \"v42\"",
+            "col": "cache",
+            "why": "A version tag. The browser asks “changed since v42?” and may get 304 Not Modified."
+          },
+          {
+            "id": "auth",
+            "text": "Authorization: Bearer eyJ…",
+            "col": "auth",
+            "why": "Carries the token that says who is calling."
+          },
+          {
+            "id": "cookie",
+            "text": "Cookie: session=abc",
+            "col": "auth",
+            "why": "Sends the session the server set earlier."
+          },
+          {
+            "id": "ct",
+            "text": "Content-Type: application/json",
+            "col": "content",
+            "why": "Says what format the body is in."
+          },
+          {
+            "id": "ce",
+            "text": "Content-Encoding: gzip",
+            "col": "content",
+            "why": "The body is compressed: smaller on the wire."
+          },
+          {
+            "id": "hsts",
+            "text": "Strict-Transport-Security",
+            "col": "security",
+            "why": "Tells the browser: only ever use HTTPS for this site."
+          },
+          {
+            "id": "cors",
+            "text": "Access-Control-Allow-Origin",
+            "col": "security",
+            "why": "CORS: which other websites may call this API from a browser."
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Cache-Control in designs",
+        "text": "Saying “static files get Cache-Control: max-age=1 year and a hashed name” shows you know CDNs."
+      },
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {
+        "time": [
+          "150–400 ms"
+        ],
+        "rtts": [
+          "3–8"
+        ],
+        "conns": [
+          "1–6"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "Say it",
+      "tag": "SOLUTION",
+      "title": "“What does HTTPS do?” in 30 seconds",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">Interview script · 5 beats</span>",
+        "<div class=\"rp-flow\"><code>Define → Handshake → Trust → Cost</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Modern HTTP/2 &amp; HTTP/3</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A crisp 5-sentence elevator pitch: what <b>HTTPS (HTTP Secure)</b> guarantees, how <b>TLS (Transport Layer Security)</b> agrees on keys, why a <b>CA (Certificate Authority)</b> proves identity, the 1-<b>RTT (Round-Trip Time)</b> cost, and how <b>HTTP/3</b> on <b>QUIC (Quick UDP Internet Connections)</b> speeds it up.</div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Practice out loud</small>Press <b>Next</b> one row at a time and try to say each point before revealing the bonus detail.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "The answer",
+        "compare": {
+          "rows": [
+            "What",
+            "Handshake",
+            "Trust",
+            "Cost",
+            "Modern"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "Start with the one-line definition: HTTPS is HTTP inside TLS, so traffic is private, can't be changed, and comes from the real site.",
+            "Then how: both sides agree a key (Diffie-Hellman), then encrypt everything with it. Bonus: past traffic stays safe even if a key leaks later.",
+            "Why you trust the site: its certificate is signed by a trusted authority, and the name must match.",
+            "What it costs: one extra round trip with TLS 1.3, almost none when the session resumes.",
+            "Finish with what's new: HTTP/2 sends many requests at once; HTTP/3 uses QUIC to avoid head-of-line blocking."
+          ],
+          "summary": {
+            "title": "The full 30-second answer",
+            "points": [
+              "HTTPS is HTTP inside TLS: private, untampered and authenticated.",
+              "The two sides agree a key, then encrypt; a CA-signed certificate proves who the server is.",
+              "TLS 1.3 adds one round trip (near zero on resume); HTTP/2 and HTTP/3 make it faster still.",
+              "Tie it to your design: “I'd terminate TLS at the load balancer.”"
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "what",
+            "label": "Say"
+          },
+          {
+            "id": "plus",
+            "label": "Bonus point",
+            "tone": "good"
+          }
+        ],
+        "cards": [
+          {
+            "id": "w1",
+            "text": "HTTP inside TLS: private, untampered, authenticated",
+            "col": "what"
+          },
+          {
+            "id": "w2",
+            "text": "Agree a key, then encrypt with it",
+            "col": "what"
+          },
+          {
+            "id": "w3",
+            "text": "Certificate signed by a trusted CA",
+            "col": "what"
+          },
+          {
+            "id": "w4",
+            "text": "One extra round trip with TLS 1.3",
+            "col": "what"
+          },
+          {
+            "id": "w5",
+            "text": "HTTP/2 multiplexes; HTTP/3 uses QUIC",
+            "col": "what"
+          },
+          {
+            "id": "p1",
+            "text": "Snoopers see only the domain and sizes",
+            "col": "plus",
+            "tone": "good"
+          },
+          {
+            "id": "p2",
+            "text": "Diffie-Hellman: forward secrecy",
+            "col": "plus",
+            "tone": "good"
+          },
+          {
+            "id": "p3",
+            "text": "Name must match the certificate",
+            "col": "plus",
+            "tone": "good"
+          },
+          {
+            "id": "p4",
+            "text": "Resumption makes it near zero",
+            "col": "plus",
+            "tone": "good"
+          },
+          {
+            "id": "p5",
+            "text": "No head-of-line blocking",
+            "col": "plus",
+            "tone": "good"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Then place it",
+        "text": "“…and I'd terminate TLS at the load balancer.” One line that ties it to your design."
+      },
+      "learned": 6
+    },
+    {
+      "show": [],
+      "metrics": {
+        "time": [
+          "150–400 ms"
+        ],
+        "rtts": [
+          "3–8"
+        ],
+        "conns": [
+          "1–6"
+        ],
+        "secure": [
+          "TLS 1.3",
+          "good"
+        ]
+      },
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Keep this page",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">Cheat sheet · Do &amp; Avoid</span>",
+        "<div class=\"rp-flow\"><code>HTTPS + HSTS + TLS 1.3</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">HTTP/2 or HTTP/3 in production</code></div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Your pre-flight checklist before shipping any <b>API (Application Programming Interface)</b>: lock every request with <b>HTTPS (HTTP Secure)</b> and <b>HSTS (HTTP Strict Transport Security)</b>, never put secrets in a <b>URL (Uniform Resource Locator)</b>, and remember that <b>DNS (Domain Name System)</b> lookups still reveal which domain you visited.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>Big takeaway</small><b>HTTP (Hypertext Transfer Protocol)</b> is the message; <b>TLS (Transport Layer Security)</b> is the lock. Every modern upgrade — TLS 1.3, HTTP/2 multiplexing, and HTTP/3 over <b>QUIC (Quick UDP Internet Connections)</b> — is about cutting <b>RTT (Round-Trip Time)</b>.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Remember",
+        "columns": [
+          {
+            "id": "do",
+            "label": "Do",
+            "tone": "good"
+          },
+          {
+            "id": "dont",
+            "label": "Mistakes",
+            "tone": "bad"
+          }
+        ],
+        "cards": [
+          {
+            "id": "t1",
+            "text": "HTTPS everywhere, with HSTS",
+            "col": "do"
+          },
+          {
+            "id": "t2",
+            "text": "TLS 1.3 and HTTP/2 or 3",
+            "col": "do"
+          },
+          {
+            "id": "t3",
+            "text": "Terminate TLS at the load balancer (re-encrypt if regulated)",
+            "col": "do"
+          },
+          {
+            "id": "t4",
+            "text": "Idempotency keys on POSTs that may be retried",
+            "col": "do"
+          },
+          {
+            "id": "x1",
+            "text": "Retrying POSTs blindly",
+            "col": "dont"
+          },
+          {
+            "id": "x2",
+            "text": "Many small files over HTTP/1.1",
+            "col": "dont"
+          },
+          {
+            "id": "x3",
+            "text": "Secrets in URLs (they end up in logs)",
+            "col": "dont"
+          },
+          {
+            "id": "x4",
+            "text": "Saying HTTPS hides which site you visit",
+            "col": "dont"
+          }
+        ]
+      },
+      "note": {
+        "type": "next",
+        "title": "Up next",
+        "text": "Sync vs Async: when to wait for an answer, and when to drop a message on a queue."
+      },
+      "learned": 6
+    }
+  ]
+}

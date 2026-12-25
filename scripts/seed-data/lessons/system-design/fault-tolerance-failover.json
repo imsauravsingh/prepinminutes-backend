@@ -1,0 +1,372 @@
+{
+  "slug": "fault-tolerance-failover",
+  "title": "Fault Tolerance, High Availability & Failover",
+  "subtitle": "What happens in the seconds after a primary dies, how much data you lose, how to size headroom, and how to stop split-brain.",
+  "level": "Intermediate",
+  "minutes": 14,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Tell High Availability (HA, short recovery) from Fault Tolerance (FT, zero visible outage)",
+    "Add detect, decide, promote, and redirect into an RTO (Recovery Time Objective) and compare DNS (Domain Name System) vs VIP (Virtual IP, shared address)",
+    "Relate async vs semi-sync replication to RPO (Recovery Point Objective, data lost) and commit latency",
+    "Size multi-zone Availability Zone (AZ) headroom with the (N-1)/N ceiling and run planned failback",
+    "Prevent split-brain with a 2-of-3 quorum, fencing tokens, and STONITH (Shoot The Other Node In The Head)",
+    "Pick the right Disaster Recovery (DR) tier per component and prove recovery with a Game Day"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "3 Pillars",
+      "tag": "PROBLEM",
+      "title": "When the primary server dies at peak: 3 pillars of staying online",
+      "scene": {
+        "kind": "failover-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "3 pillars of resilience",
+        "moments": [
+          {
+            "label": "1 · HA vs FT",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Short blink vs Zero blink</span><div class=\"rp-flow\"><code>High Availability (HA) = brief gap + recover</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Fault Tolerance (FT) = zero visible outage</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>backup generator</b> that flickers the lights for 15 seconds before kicking in (<i>High Availability</i>) versus a <b>dual-engine airplane</b> that keeps flying smoothly when one engine stops (<i>Fault Tolerance</i>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>What separates High Availability (HA) from Fault Tolerance (FT)</small><b>High Availability (HA)</b> means when a server fails, a spare takes over after a brief interruption (seconds to minutes). <b>Fault Tolerance (FT)</b> means users see <b>zero interruption</b> because multiple live copies are already serving every request.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>A <b>hot standby</b> (a live backup copy waiting to take over) database is <b>High Availability (HA), not Fault Tolerance (FT)</b> — promoting the standby and moving traffic still takes seconds. Most web apps aim for High Availability (HA) on databases and Fault Tolerance (FT)-like active-active on <b>stateless web servers</b> (servers that don't keep user data in their own memory / RAM).</div>"
+          },
+          {
+            "label": "2 · Standby & Failover",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">RTO (Recovery Time) & RPO (Recovery Point)</span><div class=\"rp-flow\"><code>Primary dies</code><span aria-hidden=\"true\">→</span><code>Detect → Decide → Promote → Redirect</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>head chef fainting during dinner rush</b> — how fast the sous-chef steps up is your <i>RTO (Recovery Time Objective)</i>, and how many un-written order tickets fell on the floor is your <i>RPO (Recovery Point Objective)</i>!</div><div class=\"rp-card\" data-kind=\"what\"><small>The two clocks every business asks</small><b>RTO (Recovery Time Objective)</b> is how long checkout can stay down before it works again (seconds, minutes, or hours). <b>RPO (Recovery Point Objective)</b> is how much recent data you can afford to lose (for example, 0 orders vs 200ms of orders). Your standby level (cold, warm, hot, or active-active) sets both — and your cloud bill.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Splitting failover into 4 concrete stages (<b>detect, decide, promote, redirect</b>) lets you measure every second instead of guessing.</div>"
+          },
+          {
+            "label": "3 · Split-Brain & DR",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">One leader · Tested Disaster Recovery (DR)</span><div class=\"rp-flow\"><code>2 primaries at once = corrupt data</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Quorum + Fencing + Game Day</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Two pilots trying to steer the same plane in opposite directions</b> (<i>split-brain</i>) — plus running a real fire drill (<i>Game Day</i>) instead of hoping the fire exit unlocks!</div><div class=\"rp-card\" data-kind=\"what\"><small>Protecting data across zones and regions</small>If a network cut hides the primary without killing it, naive failover creates <b>two primaries accepting conflicting writes (split-brain)</b>. You stop that with a <b>quorum</b> (majority vote) and <b>fencing</b> (blocking the old leader). For whole-city outages, <b>Disaster Recovery (DR)</b> adds a second region plus off-site backups.</div><div class=\"rp-card\" data-kind=\"why\"><small>Golden rule</small><b>Replication is not backup</b> — if someone accidentally deletes a table, replication happily copies that delete to every replica in milliseconds!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each pillar to see how High Availability (HA) vs Fault Tolerance (FT), Standby & Failover, and Split-Brain & Disaster Recovery (DR) fit together when a primary server dies."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Standby & RTO",
+      "tag": "TECHNIQUE",
+      "title": "Standby tiers, the 4-stage RTO (Recovery Time Objective) clock, and RPO (Recovery Point Objective) math",
+      "scene": {
+        "kind": "failover-standby",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Standby, RTO & RPO",
+        "moments": [
+          {
+            "label": "1 · Cold / Warm / Hot",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Active-passive ladder</span><div class=\"rp-flow\"><code>Cold (hours) → Warm (minutes) → Hot (seconds)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">Faster recovery = higher bill</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a <b>spare car in boxes</b> (<i>Cold</i>: hours to assemble), <b>parked in the garage</b> (<i>Warm</i>: minutes to start and warm up), or <b>idling at the curb with a driver inside</b> (<i>Hot</i>: seconds to pull away)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Three passive standby levels</small><b>Cold standby</b> is powered off and restored from backup (lowest cost, hours of outage, stale data). <b>Warm standby</b> runs a smaller copy that scales up on failure (medium cost, minutes). <b>Hot standby</b> runs a full-size copy staying in sync — the orders database uses this, roughly doubling server cost for seconds-long failover.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Even a <b>hot standby</b> takes no live traffic until promoted, so promotion and client redirect still cause a brief pause (High Availability / HA, not Fault Tolerance / FT).</div>"
+          },
+          {
+            "label": "2 · Active-Active",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">All copies serve live</span><div class=\"rp-flow\"><code>Load balancer → Zone A + Zone B</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 fails → Capacity drops, 0s promotion</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Three open checkout lanes at a grocery store</b> — if one cashier's register jams, the other two lanes keep scanning shoppers right away without waiting for a manager to open a closed lane!</div><div class=\"rp-card\" data-kind=\"what\"><small>How active-active works</small>Every copy serves live traffic at the same time behind a load balancer. If one copy fails, the balancer simply stops sending requests to it — <b>no promotion step</b> and no visible outage, only reduced capacity.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Watch out</small>Easy for <b>stateless web tiers</b> (like checkout servers), but hard and expensive for writable databases because two copies writing at once can create conflicting edits that must be merged.</div>"
+          },
+          {
+            "label": "3 · RTO Clock (DNS vs VIP)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">13s + Redirect = RTO (Recovery Time)</span><div class=\"rp-flow\"><code>Detect 6s + Decide 2s + Promote 5s = 13s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">DNS (Domain Name System) 43s vs VIP (Virtual IP) 16s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Moving a pizza shop across the street — printing new flyers with the new address takes time (<i>DNS / Domain Name System</i>), whereas <b>forwarding the same phone number instantly</b> to the new counter gets callers through right away (<i>VIP / Virtual IP, shared address</i>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Where every second goes (illustrative)</small><b>1. Detect (6s)</b>: health checks probe every 2s and require 3 misses (fewer misses cause false alarms). <b>2. Decide (2s)</b>: confirm the primary is truly dead. <b>3. Promote (5s)</b>: replica finishes <b>log replay</b> (replaying recent saved changes to catch up) and opens writes — total <b>13s</b> so far. <b>4. Redirect</b>: updating <b>DNS</b> (Domain Name System, the internet's phonebook) with a 30s <b>TTL</b> (Time To Live, how long caches keep an old answer) adds 30s → <b>43s total</b>. Moving a <b>VIP</b> (Virtual IP, shared floating address) or switching a <b>proxy</b> (a traffic router sitting in front) adds just 3s → <b>16s total</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Check against the target</small>Against a <b>60s RTO (Recovery Time Objective) target</b>, both DNS (43s) and Virtual IP / VIP (16s) pass. Against a <b>20s target</b>, only VIP passes — and rogue DNS (Domain Name System) caches can ignore TTL (Time To Live) and stay stale even longer!</div>"
+          },
+          {
+            "label": "4 · RPO & Replication",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Async 8 orders · Semi-sync 0</span><div class=\"rp-flow\"><code>40 orders/s × 200ms lag = 8 orders lost</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Semi-sync: 0 lost (+2ms commit)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A cashier <b>handing you a receipt before photocopying it</b> (<i>Async</i>: super fast, but a fire burns the last 8 receipts) versus <b>waiting 2 extra milliseconds for the copier to grab a copy</b> (<i>Semi-sync</i>: zero lost receipts)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Async vs Semi-sync trade-off</small>With <b>async replication</b>, the primary confirms orders immediately while the replica trails <b>200ms</b> behind (+0ms latency). At <b>40 orders/s</b>, a sudden crash loses 40 × 0.2 = <b>8 orders</b> (<b>RPO / Recovery Point Objective = 200ms</b>). With <b>semi-sync</b> (semi-synchronous replication), the primary waits for one replica to receive the log record before confirming: <b>0 orders lost</b> at a cost of <b>+2ms</b> per commit.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Silent fallback trap</small>If the replica stops answering, some databases (like MySQL semi-sync) <b>fall back to async</b> after a timeout so writes don't freeze — reopening that 8-order loss window! <b>Always alert on semi-sync fallback.</b></div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "4-Stage Failover & RTO (Recovery Time Objective) Clock",
+        "subtitle": "How a primary crash becomes a measurable recovery time — and why Redirect is the biggest lever.",
+        "chain": [
+          "Detect fail (6s)",
+          "Decide (2s)",
+          "Promote (5s)",
+          "Redirect (VIP / DNS)"
+        ],
+        "items": [
+          {
+            "badge": "Detect",
+            "label": "3 missed probes × 2s = 6s",
+            "detail": "Health monitor confirms consecutive misses instead of panicking on a single blip.",
+            "tone": "info"
+          },
+          {
+            "badge": "Decide",
+            "label": "Confirm primary is gone (+2s → 8s)",
+            "detail": "Verify via quorum or replica path so a network hiccup doesn't trigger a false failover.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Promote",
+            "label": "Replica opens for writes (+5s → 13s)",
+            "detail": "Standby finishes replaying its write-ahead log (recent saved changes) and takes over as writable primary.",
+            "tone": "info"
+          },
+          {
+            "badge": "Redirect",
+            "label": "Move traffic: Virtual IP (+3s → 16s) or DNS (+30s → 43s)",
+            "detail": "Virtual IP (VIP, shared address) or proxy beats a 20s RTO (Recovery Time Objective) target; DNS (Domain Name System) with a 30s TTL (Time To Live) only passes a 60s target.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to compare standby tiers, add up the 4-stage RTO (Recovery Time Objective) clock (43s DNS vs 16s Virtual IP), and calculate RPO (Recovery Point Objective) data loss."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Headroom",
+      "tag": "TECHNIQUE",
+      "title": "Sizing spare capacity so surviving zones don't collapse — and safe failback",
+      "scene": {
+        "kind": "failover-capacity",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Headroom & failback",
+        "moments": [
+          {
+            "label": "1 · 2-Zone Rule (50%)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">2 Availability Zones (AZs) · 50% ceiling · 2,400 total</span><div class=\"rp-flow\"><code>Peak 1,200 req/s (requests/second) ÷ 2 zones</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">600 each · Need 1,200 capacity/zone (2,400 total)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Two elevators carrying 12 people total</b> — if you want one broken elevator not to strand anyone, each elevator must be big enough to hold all 12 people by itself (staying at most <b>50% full</b> normally)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why 2 zones double your server bill</small>An <b>Availability Zone (AZ)</b> is an isolated data center building with its own power and cooling inside one region. To handle a <b>1,200 req/s</b> (requests per second) checkout peak across <b>2 zones</b>, each zone carries 600 req/s normally — but must be sized for the full 1,200 req/s if the other dies. That means <b>50% max normal load</b> and <b>2,400 req/s</b> total capacity.</div><div class=\"rp-card\" data-kind=\"bad\"><small>The 80% trap</small>Two zones running at <b>80%</b> each look redundant, but losing one dumps <b>160%</b> onto the survivor — overloading it so both zones crash!</div>"
+          },
+          {
+            "label": "2 · 3-Zone Rule (67%)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">3 Availability Zones (AZs) · 67% ceiling · 1,800 total</span><div class=\"rp-flow\"><code>Peak 1,200 req/s ÷ 3 zones</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">400 each · Need 600 capacity/zone (1,800 total)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Three smaller delivery vans instead of two giant trucks</b> — if one van breaks down, the other two only need to absorb half a van's boxes each, so you buy less unused space overall!</div><div class=\"rp-card\" data-kind=\"what\"><small>The (N-1)/N headroom formula</small>With <b>N Availability Zones</b>, each zone may run at most <b>(N-1)/N</b> busy at peak: <b>50%</b> for 2 zones, <b>67%</b> for 3 zones. At a <b>1,200 req/s</b> (requests per second) peak across 3 zones, each carries 400 req/s and needs only 600 req/s of capacity — <b>1,800 req/s total</b>, saving 600 req/s of hardware compared to 2 zones (2,400)!</div><div class=\"rp-card\" data-kind=\"why\"><small>Ceiling, not a target</small>Treat <b>(N-1)/N as a hard ceiling, not a daily target</b> — plan comfortably below it so traffic spikes or deploys during an outage don't tip survivors over 100%.</div>"
+          },
+          {
+            "label": "3 · Zone A Fails",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Survivors hit 100% load</span><div class=\"rp-flow\"><code>Zone A offline (0 req/s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zone B + C take 600 + 600 req/s</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant losing one of its three kitchen stations</b> — the remaining two stations immediately run at full speed so every dinner order still goes out, with zero room left for a surprise tour bus!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens the moment Zone A drops</small>The load balancer stops health-checking Availability Zone A as healthy and shifts all <b>1,200 req/s</b> (requests per second) to the survivors. In the 2-zone layout, Zone B jumps from 600 to <b>1,200 req/s (100%)</b>. In the 3-zone layout, Zones B and C jump from 400 to <b>600 req/s each (100%)</b> — same survival, 25% less hardware!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why headroom beats autoscaling alone</small>Spinning up fresh cloud servers takes minutes; pre-provisioned headroom absorbs a zone outage in <b>seconds</b> while autoscaling catches up.</div>"
+          },
+          {
+            "label": "4 · Planned Failback",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Never auto-failback!</span><div class=\"rp-flow\"><code>Old primary repaired</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Re-sync as replica → Switch off-peak</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>substitute goalkeeper finishing the half</b> — even after the starter gets bandaged up on the sideline, you wait for a calm whistle to swap them back instead of switching mid-penalty-kick!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to bring the old primary back safely</small>When the repaired primary boots up, it missed every order written while it was down. <b>Do not fail back automatically!</b> First rejoin it as a <b>read replica</b> so it catches up completely, verify replication lag is zero, and then switch traffic back in a <b>planned, off-peak maintenance window</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Why automatic failback hurts</small>If a flaky server keeps flapping up and down, automatic failback bounces traffic twice (or ten times!) and turns one short incident into a repeating outage.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Multi-Zone Headroom & Safe Failback",
+        "subtitle": "How pre-sized spare capacity absorbs a sudden Availability Zone loss without cascading overload.",
+        "chain": [
+          "Keep headroom",
+          "Zone A fails",
+          "Survivors take load",
+          "Re-sync & failback"
+        ],
+        "items": [
+          {
+            "badge": "Size",
+            "label": "Stay below (N-1)/N busy ceiling",
+            "detail": "50% max for 2 Availability Zones (2,400 total) or 67% max for 3 zones (1,800 total) at 1,200 req/s (requests per second) peak.",
+            "tone": "info"
+          },
+          {
+            "badge": "Outage",
+            "label": "Zone A loses power or network",
+            "detail": "Load balancer detects failed health probes and stops routing to Zone A.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Absorb",
+            "label": "Surviving zones carry 100% of peak",
+            "detail": "No cascading crash because spare capacity was already warm and waiting.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Failback",
+            "label": "Re-sync repaired nodes, switch off-peak",
+            "detail": "Never auto-failback a flapping server; catch it up as a replica first.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to compare 2-zone (50%) vs 3-zone (67%) headroom math, watch Zone A fail, and learn why failback must be planned."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Split-Brain",
+      "tag": "TECHNIQUE",
+      "title": "Stopping two leaders at once, and scaling protection from zones to regions",
+      "scene": {
+        "kind": "failover-splitbrain",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Split-brain & DR",
+        "moments": [
+          {
+            "label": "1 · Network Partition",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Split-brain danger!</span><div class=\"rp-flow\"><code>Link cut between A and B/C</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">2 primaries = Diverging data!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Walkie-talkies losing signal between two store cashiers</b> — both keep selling the last concert ticket in stock because neither knows the other is still open!</div><div class=\"rp-card\" data-kind=\"what\"><small>How split-brain happens</small>A <b>network partition</b> cuts the cable between Node A (the old primary) and Nodes B &amp; C. Node A is still alive, just unreachable! If Node B promotes itself without checking, <b>both A and B accept writes</b> — creating conflicting orders that are a nightmare to merge.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why timeouts alone can't solve this</small>From Node B's point of view, a crashed primary and a cut network cable look <b>100% identical</b>: silence. You need a mathematical rule so only one side can ever lead.</div>"
+          },
+          {
+            "label": "2 · Quorum (2 of 3)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Majority wins · Odd nodes</span><div class=\"rp-flow\"><code>A (1 of 3) steps down</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">B + C (2 of 3) elect 1 primary</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>3-person committee that requires 2 votes to pass a rule</b> — if 1 person gets locked outside, the 2 inside still have a majority, and the lone person outside can never outvote them!</div><div class=\"rp-card\" data-kind=\"what\"><small>How majority quorum stops dual leaders</small>A <b>quorum</b> is a strict majority of nodes (more than half). With <b>3 nodes</b> (or 2 database nodes + 1 cheap vote-only <b>witness</b> in Zone C), any partition puts <b>2 of 3</b> on one side and <b>1 of 3</b> on the other. Only the majority side may promote a primary; lone Node A sees no majority and must <b>step down</b>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Big win</small>Two sides of a split can <b>never both hold a majority</b> at the same time — making it mathematically impossible to elect two primaries.</div>"
+          },
+          {
+            "label": "3 · Fencing Tokens",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Token 41 rejected · 42 wins</span><div class=\"rp-flow\"><code>Old primary writes with token 41</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Storage requires 42+ → REJECTED!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>hotel front desk issuing keycard #42 to the new guest</b> — the moment keycard #42 taps the door lock, old keycard #41 stops working forever even if the previous guest never returned it!</div><div class=\"rp-card\" data-kind=\"what\"><small>Fencing tokens & STONITH (Shoot The Other Node In The Head)</small>What if Node A was frozen during a long <b>Garbage Collection (GC) pause</b> (memory-cleanup freeze) and wakes up still thinking it is primary? Every new election bumps a <b>monotonic</b> (always-increasing) <b>fencing token</b>: old primary held <b>token 41</b>, new primary gets <b>token 42</b>. Storage remembers the highest token and <b>rejects any write carrying 41</b>. Another hardware fence is <b>STONITH</b> (“Shoot The Other Node In The Head”), which powers off or cuts network access to the old node before promoting.</div><div class=\"rp-card\" data-kind=\"why\"><small>Quorum + Fencing together</small>Quorum picks <b>one winner</b>; fencing guarantees the <b>loser cannot corrupt storage</b> when it wakes back up.</div>"
+          },
+          {
+            "label": "4 · Zones to Regions",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Disaster Recovery (DR) tiers · Game Day proof</span><div class=\"rp-flow\"><code>Zones (~1ms · semi-sync) → Regions (tens of ms · async)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Game Day: 41s vs 60s target</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a spare key <b>across the street</b> (<i>Availability Zone</i>: 1 second walk, instant sync) versus in <b>another city</b> (<i>Region</i>: takes longer to ship copies, but survives a city-wide hurricane) — and actually testing the spare key once a quarter (<i>Game Day</i>)!</div><div class=\"rp-card\" data-kind=\"what\"><small>4 Disaster Recovery (DR) tiers & why you run Game Days</small>Availability Zones sit ~1ms apart (cheap semi-sync). Regions sit tens of ms apart, so cross-region copies are usually <b>async</b> (some data at risk, plus <b>data residency rules</b> — laws keeping data inside one country). The 4 <b>Disaster Recovery (DR)</b> tiers trade cost for speed: <b>Backup &amp; restore</b> (hours), <b>Pilot light</b> (just the core database replica running, app servers started on failover — tens of minutes), <b>Warm standby</b> (scaled-down copy, minutes), and <b>Active-active</b> (seconds, highest cost). Remember: <b>Replication is not backup</b> — keep isolated backups in every tier so bad deletes don't replicate!</div><div class=\"rp-card\" data-kind=\"good\"><small>Prove it on a Game Day</small>Kill a primary on purpose in staging (or controlled prod) and start a stopwatch: e.g., in an example DNS (Domain Name System) failover drill, orders recover in <b>41s</b> against a <b>60s RTO (Recovery Time Objective) target</b>. <b>An untested failover is just a guess.</b></div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Split-Brain Defense & Disaster Recovery Verification",
+        "subtitle": "How quorum, fencing tokens, and regular Game Days guarantee one clean writer and proven recovery.",
+        "chain": [
+          "Partition hits",
+          "Quorum 2 of 3",
+          "Fence old leader",
+          "Verify via Game Day"
+        ],
+        "items": [
+          {
+            "badge": "Split",
+            "label": "Network cuts Node A from B & C",
+            "detail": "Both sides are alive, creating risk of two primaries accepting conflicting writes.",
+            "tone": "bad"
+          },
+          {
+            "badge": "Vote",
+            "label": "B & C form 2-of-3 majority quorum",
+            "detail": "Majority elects one new primary; lone Node A has no quorum and steps down.",
+            "tone": "info"
+          },
+          {
+            "badge": "Fence",
+            "label": "Storage accepts token 42+, rejects 41",
+            "detail": "Fencing tokens (or STONITH — Shoot The Other Node In The Head — power-off) block any zombie write from the old leader.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Drill",
+            "label": "Game Day measures real RTO (41s vs 60s)",
+            "detail": "Kill a primary on purpose and confirm Disaster Recovery (DR) backups + failover actually meet your RTO (Recovery Time Objective).",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→4 to see how partitions trigger split-brain, how a 2-of-3 quorum and fencing token 42 stop it, and how Game Days prove Disaster Recovery (DR)."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Choose",
+      "tag": "SOLUTION",
+      "title": "Match each part of the shop to its right failover & Disaster Recovery (DR) tier",
+      "scene": {
+        "kind": "failover-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Pick the right tier",
+        "moments": [
+          {
+            "label": "1 · Checkout web",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Active-active · 3 Availability Zones</span><div class=\"rp-flow\"><code>Stateless web servers · Must not blink</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">3 Availability Zones (AZs) active-active (≤67% busy)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Three identical highway tollbooths</b> — none of them stores your trip history locally, so closing one lane just sends cars smoothly into the other two!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Checkout web servers are <b>stateless</b> (no local database to promote), so active-active across <b>3 Availability Zones</b> gives near-zero visible outage on a zone failure while keeping total capacity efficient (<b>1,800 req/s</b> — requests per second — vs 2,400 for 2 zones).</div><div class=\"rp-card\" data-kind=\"what\"><small>When to reconsider</small>If checkout starts storing <b>sticky session data</b> (cart state kept in one server's memory), move that state into a shared store (like Redis) first so any zone can serve any shopper.</div>"
+          },
+          {
+            "label": "2 · Orders DB",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Hot standby · Semi-sync · Virtual IP (VIP)</span><div class=\"rp-flow\"><code>0 lost orders · Seconds of downtime</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Semi-sync (+2ms) + Witness + Virtual IP (VIP, 16s)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>bank vault ledger with an instant carbon-copy clerk</b> in the next building, a referee to prevent two clerks writing at once, and a single phone number that switches in 3 seconds!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small><b>Semi-sync replication</b> ensures 0 confirmed orders are lost on a primary crash (accepting <b>+2ms</b> per commit). A <b>3rd-zone witness</b> gives a 2-of-3 quorum, <b>fencing</b> blocks stale writers, and a floating <b>Virtual IP (VIP, shared address)</b> achieves ~16s <b>RTO (Recovery Time Objective)</b>. Add an async <b>warm standby</b> in a second region for regional <b>Disaster Recovery (DR)</b>.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to reconsider</small>If commits slow down or the replica keeps timing out and falling back to async, fire an immediate alert and inspect network or disk bottlenecks.</div>"
+          },
+          {
+            "label": "3 · Product images",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Replicated copy + CDN (Content Delivery Network)</span><div class=\"rp-flow\"><code>Large, rarely changing photos</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cross-region object copy + CDN cache</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Printing glossy menus and keeping extra boxes at a branch store</b> — shoppers read them constantly, they rarely change, and you don't need an expensive real-time bank ledger to hold photos!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Product photos are read-heavy and change rarely. Async replication to a second region plus a <b>CDN</b> (Content Delivery Network) keeps images online cheaply, accepting a few seconds of lag on brand-new uploads.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to reconsider</small>If user-uploaded images become legally binding parts of order receipts, move their metadata and durability guarantees to the Orders tier.</div>"
+          },
+          {
+            "label": "4 · Reporting DB",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Backup-restore or Pilot light</span><div class=\"rp-flow\"><code>Internal analysts · Hours OK</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Cheap off-site backups (NOT active-active!)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Last month's printed sales binder in a fireproof safe</b> — if the office floods, nobody loses money waiting a few hours to reprint it, so buying a second live office just for reports wastes cash!</div><div class=\"rp-card\" data-kind=\"good\"><small>Why this wins</small>Nothing customer-facing depends on internal analytics. Running active-active would cost far more than a delayed report. <b>Backup and restore</b> (hours of RTO / Recovery Time Objective) or <b>Pilot light</b> (under an hour) fits the business value.</div><div class=\"rp-card\" data-kind=\"what\"><small>When to switch later</small>If finance starts needing reports back within an hour, move up to <b>Pilot light</b>; if it must be back in minutes, upgrade to <b>Warm standby</b>.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each shop component to see why you pay for high-tier failover only where downtime or lost data costs more than the hardware."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "How to explain Fault Tolerance, High Availability (HA) & Failover in an interview",
+      "scene": {
+        "kind": "failover-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second answer</span><div class=\"rp-flow\"><code>Detect+Decide+Promote+Redirect = RTO (Recovery Time)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Semi-sync RPO (Data Loss) · (N-1)/N · Quorum+Fence · Game Day</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>complete safety playbook</b> — know how fast the spare starts (RTO / Recovery Time Objective), how many orders stay safe (RPO / Recovery Point Objective), leave room for survivors (headroom), guarantee one leader (quorum + fencing), and rehearse with fire drills (Game Day)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Failover is four stages — <b>detect, decide, promote, redirect</b> — whose times add up to <b>RTO (Recovery Time Objective)</b> (16s with a floating <b>Virtual IP / VIP</b> vs 43s with 30s <b>DNS / Domain Name System TTL / Time To Live</b>). Replication mode sets <b>RPO (Recovery Point Objective)</b>: async risks ~8 orders at 40 orders/s and 200ms lag, while <b>semi-sync</b> gives 0 lost confirmed orders for +2ms (and we alert on async fallback). With N Availability Zones each stays below <b>(N-1)/N</b> busy (50% for 2, 67% for 3). A <b>2-of-3 quorum</b> and <b>fencing tokens</b> stop split-brain, failback is planned off-peak, we never treat replication as backup, and we prove RTO with a <b>Game Day</b>.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>Shows crisp math, real failure modes, and cost judgment instead of hand-waving “just add replicas.” Next: Circuit Breakers, Retries, Jitter &amp; Bulkheads, and Leader Election &amp; Consensus (Raft / Paxos).</div>"
+          },
+          {
+            "label": "Q1 · HA vs FT",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Short pause vs Zero pause</span><div class=\"rp-flow\"><code>Hot standby = High Availability (HA, seconds)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Active-active = Fault Tolerance (FT)-like (0s promotion)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>backup generator that blinks the lights for 16 seconds</b> (High Availability / HA) versus <b>two live power grids feeding the building at once</b> (Fault Tolerance / FT)!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<b>High Availability (HA)</b> accepts a short interruption while a standby takes over — even a hot standby database is HA, not fault tolerant, because detect, promote, and redirect still take ~16s. <b>Fault Tolerance (FT)</b> hides failures completely by running active-active copies, which is great for stateless checkout web servers across 3 zones but costly and complex for writable databases.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Immediately tests whether you confuse “having a hot replica” with “zero-downtime fault tolerance,” and whether you match cost to business impact (e.g., backup-restore for the reporting database).</div>"
+          },
+          {
+            "label": "Q2 · RPO & RTO",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Time vs Data math</span><div class=\"rp-flow\"><code>RTO (Recovery Time): 13s + 3s VIP (16s) or 30s DNS (43s)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">RPO (Data Loss): Async 8 orders vs Semi-sync 0 (+2ms)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>How long the kitchen is closed</b> (RTO / Recovery Time Objective) versus <b>how many recent order slips got lost in the power cut</b> (RPO / Recovery Point Objective) — two totally different dials!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“<b>RTO (Recovery Time Objective)</b> is recovery time: detect (6s) + decide (2s) + promote (5s) = <b>13s</b>, plus redirect — <b>30s DNS (Domain Name System) TTL (Time To Live)</b> gives <b>43s</b> (passes 60s, fails 20s) while a floating <b>Virtual IP (VIP, shared address) or proxy</b> adds 3s for <b>16s</b>. <b>RPO (Recovery Point Objective)</b> is data loss: async at 200ms lag and 40 orders/s loses <b>8 orders</b>; <b>semi-sync</b> loses <b>0</b> for +2ms/commit, and I alert if a silent replica triggers fallback to async.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Mixing up RTO and RPO, or assuming a low DNS (Domain Name System) TTL (Time To Live) guarantees instant failover — <b>client resolvers</b> (local DNS lookup caches) and operating system (OS) caches frequently ignore short TTLs!</div>"
+          },
+          {
+            "label": "Q3 · Split-Brain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">2-of-3 quorum + Token 42</span><div class=\"rp-flow\"><code>Partition isolates A (1/3)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">B+C (2/3) elect leader → Token 42 fences 41</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Majority vote picks the new captain</b>, and <b>changing the bridge passcode from 41 to 42</b> ensures the old captain can't steer the ship if they walk back in!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“To stop two primaries from accepting conflicting writes during a network partition, I use an odd-node <b>majority quorum (2 of 3)</b> — e.g., primary in Zone A, replica in Zone B, and a cheap vote-only witness in Zone C — so the isolated node steps down. Then I enforce <b>fencing tokens</b> (storage accepts token 42+ and rejects stale token 41) or <b>STONITH (Shoot The Other Node In The Head)</b> power-off so a returning old primary can never corrupt data.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Using only 2 nodes without a witness (neither side can prove a majority!) or enabling automatic failback when the old primary reboots, which bounces traffic twice.</div>"
+          },
+          {
+            "label": "Q4 · Game Day & DR",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Test it · Backups separate</span><div class=\"rp-flow\"><code>Availability Zone (semi-sync) + Region (async Disaster Recovery)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Game Day: 41s measured vs 60s target</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Actually pulling the fire alarm once a quarter</b> to time the evacuation (<i>Game Day</i>) — and keeping a locked copy of your photos off-site because syncing a folder also syncs accidental deletes!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Inside a region (~1ms between Availability Zones), I size headroom below <b>(N-1)/N</b> (67% for 3 zones = 1,800 total vs 2,400 for 2 zones) and run semi-sync. Across regions (tens of ms), I pick the cheapest <b>Disaster Recovery (DR)</b> tier matching the business RTO (Recovery Time Objective) and RPO (Recovery Point Objective) — usually async warm standby — keep isolated backups because <b>replication is not backup</b>, and run <b>Game Days</b> killing a primary on purpose to prove measured RTO (like 41s in an example DNS / Domain Name System failover drill vs a 60s target).”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests production maturity: knowing that cross-region sync kills commit latency, that replication copies accidental deletes, and that an untested failover plan usually fails on the real day.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second pitch and all 4 interview follow-ups covering High Availability (HA) vs Fault Tolerance (FT), RPO & RTO (Recovery Point & Time Objectives), Split-Brain, and Game Day & Disaster Recovery (DR)."
+      ],
+      "learned": 6
+    }
+  ]
+}

@@ -1,0 +1,3031 @@
+{
+  "slug": "back-of-envelope-estimation",
+  "title": "Back-of-the-Envelope Estimation",
+  "subtitle": "Turn “100M links a month” into requests per second, storage, cache and servers, in two minutes.",
+  "level": "Beginner",
+  "minutes": 12,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Visitors",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "lb",
+      "shape": "hex",
+      "label": "Load\nBalancer",
+      "color": "lb",
+      "icon": "split",
+      "u": 6,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "a1",
+      "label": "App 1",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": -1,
+      "size": 0.9
+    },
+    {
+      "id": "a2",
+      "label": "App 2",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 4,
+      "size": 0.9
+    },
+    {
+      "id": "a3",
+      "label": "App 3",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 9,
+      "size": 0.9
+    },
+    {
+      "id": "a4",
+      "label": "App 4",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 12,
+      "v": 14,
+      "size": 0.9
+    },
+    {
+      "id": "cache",
+      "label": "Cache",
+      "sub": "Redis",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 19,
+      "v": -3,
+      "size": 0.9
+    },
+    {
+      "id": "db",
+      "label": "Database",
+      "caption": "short → long",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 19,
+      "v": 4,
+      "size": 1
+    },
+    {
+      "id": "db2",
+      "label": "Copy 2",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 19,
+      "v": 10,
+      "size": 0.8
+    },
+    {
+      "id": "db3",
+      "label": "Copy 3",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 25,
+      "v": 4,
+      "size": 0.8
+    }
+  ],
+  "links": [
+    {
+      "a": "users",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "a1",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          -1
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "a2"
+    },
+    {
+      "a": "lb",
+      "b": "a3",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          9
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "a4",
+      "via": [
+        [
+          9,
+          4
+        ],
+        [
+          9,
+          14
+        ]
+      ]
+    },
+    {
+      "a": "a2",
+      "b": "db"
+    },
+    {
+      "a": "a2",
+      "b": "cache",
+      "via": [
+        [
+          15,
+          4
+        ],
+        [
+          15,
+          -3
+        ]
+      ]
+    },
+    {
+      "a": "db",
+      "b": "db2",
+      "dash": true
+    },
+    {
+      "a": "db",
+      "b": "db3",
+      "dash": true
+    }
+  ],
+  "metricsSpec": [
+    {
+      "id": "rps",
+      "label": "Peak req/s",
+      "icon": "activity"
+    },
+    {
+      "id": "storage",
+      "label": "Storage (5 yrs)",
+      "icon": "server"
+    },
+    {
+      "id": "cache",
+      "label": "Cache memory",
+      "icon": "gauge"
+    },
+    {
+      "id": "servers",
+      "label": "App servers",
+      "icon": "users"
+    }
+  ],
+  "config": {
+    "rules": "estimation",
+    "controls": [
+      {
+        "id": "links",
+        "kind": "slider",
+        "label": "New links a month",
+        "help": "How many links creators make.",
+        "values": [
+          10000000,
+          100000000,
+          1000000000,
+          10000000000
+        ]
+      },
+      {
+        "id": "ratio",
+        "kind": "slider",
+        "label": "Reads per write",
+        "help": "How often each link is opened.",
+        "values": [
+          10,
+          100,
+          1000
+        ]
+      },
+      {
+        "id": "size",
+        "kind": "slider",
+        "label": "Size of one link",
+        "help": "Code + long URL + dates.",
+        "values": [
+          100,
+          500,
+          1000,
+          10000
+        ],
+        "unit": "B"
+      },
+      {
+        "id": "years",
+        "kind": "slider",
+        "label": "Keep links for",
+        "help": "How long until a link is deleted.",
+        "values": [
+          1,
+          5,
+          10
+        ]
+      },
+      {
+        "id": "hot",
+        "kind": "slider",
+        "label": "Hot share",
+        "help": "Share of the day's reads worth caching.",
+        "values": [
+          0.1,
+          0.2,
+          0.5
+        ]
+      }
+    ]
+  },
+  "learn": [
+    "Remember the handful of numbers estimates are built from",
+    "Round on purpose, and say so",
+    "Go from users to requests per second to servers",
+    "Size storage, bandwidth and cache",
+    "Spot an estimate that's off by 1000×",
+    "Say the whole estimate out loud in two minutes"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Start here",
+      "tag": "PROBLEM",
+      "title": "“How many servers do you need?”",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">PROBLEM · Quick sizing in 2–3 minutes</span>",
+        "<div class=\"rp-flow\"><code>100M new links/month + 100 reads each</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Servers, Storage, Cache & Bandwidth</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>What is back-of-the-envelope estimation?</small>A quick, rough calculation of how big a system must be — <b>QPS (Queries Per Second)</b>, <b>RPS (Requests Per Second)</b>, storage in <b>GB (Gigabytes)</b> or <b>TB (Terabytes)</b>, <b>RAM (Random Access Memory)</b> for cache, and server count. Nobody expects calculator precision; interviewers want to see you pick sensible numbers and connect them to design choices.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Planning food for a wedding. You do not weigh every grain of rice — you estimate <code>200 guests × 2 plates</code>, add a safety buffer for the busy dinner rush, and immediately know whether you need a home kitchen or a catering team.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Why do this before drawing boxes?</small>Numbers pick the architecture. Knowing whether you have <b>10M DAU (Daily Active Users)</b> or <b>100M MAU (Monthly Active Users)</b> tells you right away if one database machine is enough or if you need sharding, a <b>CDN (Content Delivery Network)</b>, or a cache.</div>"
+      ],
+      "overview": {
+        "tone": "light",
+        "drill": {
+          "kind": "database",
+          "title": "URL shortener: from a few guesses to machines",
+          "panel": "clean",
+          "plain": {
+            "bubbles": true,
+            "bubbleWho": "You say",
+            "picker": "Story",
+            "events": "Story so far",
+            "stages": [
+              {
+                "label": "1 · Assumptions",
+                "from": 0
+              },
+              {
+                "label": "2 · Traffic",
+                "from": 2
+              },
+              {
+                "label": "3 · Storage",
+                "from": 6
+              },
+              {
+                "label": "4 · Machines",
+                "from": 9
+              }
+            ]
+          },
+          "scenarios": [
+            {
+              "title": "URL shortener",
+              "frames": [
+                {
+                  "label": "Assumptions",
+                  "sql": "",
+                  "note": "Start with a few round inputs and say them out loud.",
+                  "explain": "Our app is a URL shortener. People make short links, and other people open them.\n\nIn an interview, say: “Let me assume 10M daily users, each opening 40 links a day.” Then ask if that sounds fair.\n\nEvery later number comes from these five rows. If one changes, you redo only the sums below it.",
+                  "bubble": "“Let me assume 10M daily users, 40 opens each, 100M new links a month, 500 B a link, kept 5 years. Does that sound fair?”",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": []
+                    }
+                  ]
+                },
+                {
+                  "label": "The plan",
+                  "sql": "",
+                  "note": "Five questions to answer. Press Next, or tap one to jump to it.",
+                  "explain": "Tell the interviewer what you will work out before you start. It shows you have a plan.\n\nRequests come first, because the server, cache and network sums all use them. Storage mostly needs the link count and size.\n\nEach answer points to one part of the design: how many servers, how big a database, how much cache.",
+                  "bubble": "“I will work out five things: peak load, storage, bandwidth, cache and servers.” Saying the plan first shows you have one.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "users",
+                        "opens",
+                        "links",
+                        "size",
+                        "keep"
+                      ]
+                    },
+                    {
+                      "name": "To work out",
+                      "zoneLabel": "To work out",
+                      "role": "result",
+                      "columns": [
+                        "#",
+                        "Question"
+                      ],
+                      "rows": [
+                        {
+                          "id": "q0",
+                          "cells": [
+                            "1",
+                            "Peak load"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "q1",
+                          "cells": [
+                            "2",
+                            "Storage"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "q2",
+                          "cells": [
+                            "3",
+                            "Bandwidth"
+                          ],
+                          "opens": 9
+                        },
+                        {
+                          "id": "q3",
+                          "cells": [
+                            "4",
+                            "Cache"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "q4",
+                          "cells": [
+                            "5",
+                            "Servers"
+                          ],
+                          "opens": 11
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Assumptions/users",
+                        "Assumptions/opens",
+                        "Assumptions/links",
+                        "Assumptions/size",
+                        "Assumptions/keep"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Reads a day",
+                  "sql": "",
+                  "note": "Daily users × actions each = requests a day.",
+                  "explain": "Say: “10M users open 40 links each, so that is 400M opens a day.”\n\nAn open is a read: the app looks up the long address and sends the user there.\n\nStart per day because it is easy to picture. A server, though, is measured per second, so we convert next.",
+                  "bubble": "“10M users × 40 opens is 400M reads a day.” Easy to picture. Next I turn it into a per-second number.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "users",
+                        "opens"
+                      ]
+                    },
+                    {
+                      "name": "Per day",
+                      "zoneLabel": "Per day",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "reads-day",
+                          "cells": [
+                            "10M users × 40",
+                            "400M opens"
+                          ],
+                          "opens": 2
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Assumptions/users",
+                        "Assumptions/opens"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Reads a second",
+                  "sql": "",
+                  "note": "Per day ÷ 100K = per second.",
+                  "explain": "A day has 24 × 60 × 60 = 86,400 seconds. Call it 100K, so you only have to drop five zeros.\n\nSay: “400M a day is about 4,000 reads a second.” The exact figure is about 4,600, close enough to pick a design.\n\nRequests a second is often called QPS, short for queries per second.",
+                  "bubble": "“A day is about 100K seconds, so 400M ÷ 100K is about 4,000 reads a second.”",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": []
+                    },
+                    {
+                      "name": "Per day",
+                      "zoneLabel": "Per day",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "reads-day",
+                          "cells": [
+                            "10M users × 40",
+                            "400M opens"
+                          ],
+                          "opens": 2
+                        }
+                      ],
+                      "highlighted": [
+                        "reads-day"
+                      ]
+                    },
+                    {
+                      "name": "Per second",
+                      "zoneLabel": "Per second",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "reads",
+                          "cells": [
+                            "400M ÷ 100K",
+                            "4,000 reads/s"
+                          ],
+                          "opens": 3
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Per day/reads-day"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Writes a second",
+                  "sql": "",
+                  "note": "New links a month ÷ 2.5M seconds in a month.",
+                  "explain": "A write saves a new link. A month is about 2.6M seconds, so call it 2.5M.\n\nSay: “100M new links a month is about 40 writes a second.”\n\nNow compare: 4,000 reads to 40 writes is 100 to 1. This app mostly reads, so a cache will help a lot.",
+                  "bubble": "“100M new links a month ÷ 2.5M seconds is about 40 writes a second.” Reads to writes is 100 to 1, so a cache will help.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "links"
+                      ]
+                    },
+                    {
+                      "name": "Per second",
+                      "zoneLabel": "Per second",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "reads",
+                          "cells": [
+                            "400M ÷ 100K",
+                            "4,000 reads/s"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "writes",
+                          "cells": [
+                            "100M ÷ 2.5M",
+                            "40 writes/s"
+                          ],
+                          "opens": 4
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Assumptions/links"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Peak load",
+                  "sql": "",
+                  "note": "Add reads and writes, then multiply for the busy hour.",
+                  "explain": "The average is 4,000 + 40 = 4,040 requests a second. But people are not spread evenly over the day.\n\nSay: “I will assume the peak is 2.5 times the average.” 4,040 × 2.5 = 10,100, so call it 10K.\n\nSize servers for the peak. A system sized for the average fails at the busiest moment.",
+                  "bubble": "“Average is 4,040 a second. Peak is about 2.5 times that: 10K a second.” I size for the peak, not the average.",
+                  "tables": [
+                    {
+                      "name": "Per second",
+                      "zoneLabel": "Per second",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "reads",
+                          "cells": [
+                            "400M ÷ 100K",
+                            "4,000 reads/s"
+                          ],
+                          "opens": 3
+                        },
+                        {
+                          "id": "writes",
+                          "cells": [
+                            "100M ÷ 2.5M",
+                            "40 writes/s"
+                          ],
+                          "opens": 4
+                        }
+                      ],
+                      "highlighted": [
+                        "reads",
+                        "writes"
+                      ]
+                    },
+                    {
+                      "name": "Load",
+                      "zoneLabel": "Load",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "average",
+                          "cells": [
+                            "4,000 + 40",
+                            "4,040/s avg"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "peak",
+                          "cells": [
+                            "4,040 × 2.5",
+                            "10K/s peak"
+                          ],
+                          "opens": 5
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Per second/reads",
+                        "Per second/writes"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Data a month",
+                  "sql": "",
+                  "note": "New items × size of one item.",
+                  "explain": "One link is a short code, a long address and some dates. 500 bytes (500 B) is a fair round size.\n\nSay: “100M links × 500 B is 50 GB of new data a month.” That is under 2 GB a day.\n\nOnly writes add data. Opening a link stores nothing new in this simple design.",
+                  "bubble": "“100M links × 500 B is 50 GB of new data a month.” Only writes add data.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "links",
+                        "size"
+                      ]
+                    },
+                    {
+                      "name": "Stored data",
+                      "zoneLabel": "Stored data",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "month",
+                          "cells": [
+                            "100M × 500 B",
+                            "50 GB/month"
+                          ],
+                          "opens": 6
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Assumptions/links",
+                        "Assumptions/size"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Storage",
+                  "sql": "",
+                  "note": "Count every link you keep, then × size.",
+                  "explain": "Five years is 60 months. 100M links × 60 = 6B links kept.\n\n6B × 500 B = 3 TB. Say: “About 3 TB after five years, for one copy.”\n\nThis tells the interviewer the data is small. You do not need a huge database cluster just to hold it.",
+                  "bubble": "“Five years is 60 months, so 6B links × 500 B is about 3 TB for one copy.” The data is small.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "links",
+                        "size",
+                        "keep"
+                      ]
+                    },
+                    {
+                      "name": "Stored data",
+                      "zoneLabel": "Stored data",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "month",
+                          "cells": [
+                            "100M × 500 B",
+                            "50 GB/month"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "total",
+                          "cells": [
+                            "100M × 60 months",
+                            "6B links"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "one-copy",
+                          "cells": [
+                            "6B × 500 B",
+                            "3 TB"
+                          ],
+                          "opens": 7
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Assumptions/links",
+                        "Assumptions/size",
+                        "Assumptions/keep"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "3 copies",
+                  "sql": "",
+                  "note": "Real storage = one copy × number of copies.",
+                  "explain": "One copy is risky: if that disk dies, the links are gone. So databases usually keep 3 copies.\n\nSay: “3 TB × 3 copies is 9 TB.”\n\nForgetting copies is a very common mistake. Indexes and free space add more, which you can mention in one line.",
+                  "bubble": "“Keep 3 copies so one dead disk loses nothing: 9 TB.” Forgetting copies is the most common mistake.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "links",
+                        "size",
+                        "keep"
+                      ]
+                    },
+                    {
+                      "name": "Stored data",
+                      "zoneLabel": "Stored data",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "month",
+                          "cells": [
+                            "100M × 500 B",
+                            "50 GB/month"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "total",
+                          "cells": [
+                            "100M × 60 months",
+                            "6B links"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "one-copy",
+                          "cells": [
+                            "6B × 500 B",
+                            "3 TB"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "copies",
+                          "cells": [
+                            "3 TB × 3 copies",
+                            "9 TB"
+                          ],
+                          "opens": 8
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Assumptions/links",
+                        "Assumptions/size",
+                        "Assumptions/keep"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Bandwidth",
+                  "sql": "",
+                  "note": "Requests a second × size of one reply.",
+                  "explain": "Bandwidth is how much data moves each second. Out: 10K replies × 500 B = 5 MB a second.\n\nIn is tiny: peak writes are 40 × 2.5 = 100 a second, and 100 × 500 B = 50 KB a second.\n\nSay: “The network is not a problem here.” For photos or video it often is, so always check.",
+                  "bubble": "“10K replies × 500 B is only 5 MB a second out.” The network is not a problem here. For video it would be.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "size"
+                      ]
+                    },
+                    {
+                      "name": "Load",
+                      "zoneLabel": "Load",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "average",
+                          "cells": [
+                            "4,000 + 40",
+                            "4,040/s avg"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "peak",
+                          "cells": [
+                            "4,040 × 2.5",
+                            "10K/s peak"
+                          ],
+                          "opens": 5
+                        }
+                      ],
+                      "highlighted": [
+                        "peak"
+                      ]
+                    },
+                    {
+                      "name": "Network",
+                      "zoneLabel": "Network",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "out",
+                          "cells": [
+                            "10K × 500 B",
+                            "5 MB/s out"
+                          ],
+                          "opens": 9
+                        },
+                        {
+                          "id": "in",
+                          "cells": [
+                            "40 × 2.5 × 500 B",
+                            "50 KB/s in"
+                          ],
+                          "opens": 9
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Load/peak",
+                        "Assumptions/size"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Cache",
+                  "sql": "",
+                  "note": "Keep the hot 20% of a day’s reads in memory.",
+                  "explain": "A few links get most of the clicks. A common guess is to cache 20% of a day’s reads.\n\n400M × 20% = 80M, and 80M × 500 B = 40 GB. This is a high guess, because popular links repeat.\n\nSay: “40 GB fits in one 64 GB cache machine.” A cache means most reads never reach the database.",
+                  "bubble": "“Cache the hot 20% of a day’s reads: 80M × 500 B is 40 GB.” It fits on one machine.",
+                  "tables": [
+                    {
+                      "name": "Assumptions",
+                      "zoneLabel": "Assumptions",
+                      "role": "result",
+                      "columns": [
+                        "What",
+                        "We assume"
+                      ],
+                      "rows": [
+                        {
+                          "id": "users",
+                          "cells": [
+                            "Daily users",
+                            "10M"
+                          ]
+                        },
+                        {
+                          "id": "opens",
+                          "cells": [
+                            "Opens each",
+                            "40 a day"
+                          ]
+                        },
+                        {
+                          "id": "links",
+                          "cells": [
+                            "New links",
+                            "100M/month"
+                          ]
+                        },
+                        {
+                          "id": "size",
+                          "cells": [
+                            "One link",
+                            "500 B"
+                          ]
+                        },
+                        {
+                          "id": "keep",
+                          "cells": [
+                            "Keep links",
+                            "5 years"
+                          ]
+                        }
+                      ],
+                      "highlighted": [
+                        "size"
+                      ]
+                    },
+                    {
+                      "name": "Per day",
+                      "zoneLabel": "Per day",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "reads-day",
+                          "cells": [
+                            "10M users × 40",
+                            "400M opens"
+                          ],
+                          "opens": 2
+                        }
+                      ],
+                      "highlighted": [
+                        "reads-day"
+                      ]
+                    },
+                    {
+                      "name": "Hot cache",
+                      "zoneLabel": "Hot cache",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "hot",
+                          "cells": [
+                            "400M × 20%",
+                            "80M reads"
+                          ],
+                          "opens": 10
+                        },
+                        {
+                          "id": "memory",
+                          "cells": [
+                            "80M × 500 B",
+                            "40 GB"
+                          ],
+                          "opens": 10
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Per day/reads-day",
+                        "Assumptions/size"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Servers",
+                  "sql": "",
+                  "note": "Peak load ÷ what one server can do, plus a spare.",
+                  "explain": "Assume one app server handles 5K simple requests a second. Say this is an assumption you would test.\n\n10K ÷ 5K = 2 servers. Add 1 spare, so 3.\n\nThe spare matters: if one server dies or is being updated, the other two can still carry the peak.",
+                  "bubble": "“One server takes about 5K a second, so 10K needs 2. Add a spare: 3 app servers.”",
+                  "tables": [
+                    {
+                      "name": "Load",
+                      "zoneLabel": "Load",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "average",
+                          "cells": [
+                            "4,000 + 40",
+                            "4,040/s avg"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "peak",
+                          "cells": [
+                            "4,040 × 2.5",
+                            "10K/s peak"
+                          ],
+                          "opens": 5
+                        }
+                      ],
+                      "highlighted": [
+                        "peak"
+                      ]
+                    },
+                    {
+                      "name": "Machines",
+                      "zoneLabel": "Machines",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "needed",
+                          "cells": [
+                            "10K ÷ 5K each",
+                            "2 servers"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "app",
+                          "cells": [
+                            "2 + 1 spare",
+                            "3 app servers"
+                          ],
+                          "opens": 11
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Load/peak"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "DB machines",
+                  "sql": "",
+                  "note": "Total storage ÷ what one machine holds.",
+                  "explain": "Assume one database machine holds 4 TB. 9 TB ÷ 4 TB = 2.25, so round up to 3.\n\nRound up, because you cannot buy a quarter of a machine. 3 also lets each copy sit on its own machine.\n\nDisks fill up and links may grow, so say you would add machines before they are full.",
+                  "bubble": "“9 TB ÷ 4 TB per machine is 2.25, so 3 database machines.” Always round up.",
+                  "tables": [
+                    {
+                      "name": "Stored data",
+                      "zoneLabel": "Stored data",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "month",
+                          "cells": [
+                            "100M × 500 B",
+                            "50 GB/month"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "total",
+                          "cells": [
+                            "100M × 60 months",
+                            "6B links"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "one-copy",
+                          "cells": [
+                            "6B × 500 B",
+                            "3 TB"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "copies",
+                          "cells": [
+                            "3 TB × 3 copies",
+                            "9 TB"
+                          ],
+                          "opens": 8
+                        }
+                      ],
+                      "highlighted": [
+                        "copies"
+                      ]
+                    },
+                    {
+                      "name": "Machines",
+                      "zoneLabel": "Machines",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "needed",
+                          "cells": [
+                            "10K ÷ 5K each",
+                            "2 servers"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "app",
+                          "cells": [
+                            "2 + 1 spare",
+                            "3 app servers"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "db",
+                          "cells": [
+                            "9 TB ÷ 4 TB each",
+                            "3 DB machines"
+                          ],
+                          "opens": 12
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Stored data/copies"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "The answer",
+                  "sql": "",
+                  "note": "Say the result in three lines. Tap a number to see it again.",
+                  "explain": "Say: “About 10K requests a second at peak, 9 TB of data, 40 GB of cache, 3 app servers and 3 database machines.”\n\nThen say what it means: the data is small and reads are heavy, so the design is built around a cache.\n\nThat last line is what the interviewer wants: numbers that lead to a decision.",
+                  "bubble": "“About 10K requests a second, 9 TB, a 40 GB cache, 3 app servers and 3 database machines.” Numbers that lead to a decision.",
+                  "tables": [
+                    {
+                      "name": "Load",
+                      "zoneLabel": "Load",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "average",
+                          "cells": [
+                            "4,000 + 40",
+                            "4,040/s avg"
+                          ],
+                          "opens": 5
+                        },
+                        {
+                          "id": "peak",
+                          "cells": [
+                            "4,040 × 2.5",
+                            "10K/s peak"
+                          ],
+                          "opens": 5
+                        }
+                      ],
+                      "highlighted": [
+                        "peak"
+                      ]
+                    },
+                    {
+                      "name": "Stored data",
+                      "zoneLabel": "Stored data",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "month",
+                          "cells": [
+                            "100M × 500 B",
+                            "50 GB/month"
+                          ],
+                          "opens": 6
+                        },
+                        {
+                          "id": "total",
+                          "cells": [
+                            "100M × 60 months",
+                            "6B links"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "one-copy",
+                          "cells": [
+                            "6B × 500 B",
+                            "3 TB"
+                          ],
+                          "opens": 7
+                        },
+                        {
+                          "id": "copies",
+                          "cells": [
+                            "3 TB × 3 copies",
+                            "9 TB"
+                          ],
+                          "opens": 8
+                        }
+                      ],
+                      "highlighted": [
+                        "copies"
+                      ]
+                    },
+                    {
+                      "name": "Machines",
+                      "zoneLabel": "Machines",
+                      "role": "result",
+                      "columns": [
+                        "Sum",
+                        "Answer"
+                      ],
+                      "rows": [
+                        {
+                          "id": "needed",
+                          "cells": [
+                            "10K ÷ 5K each",
+                            "2 servers"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "app",
+                          "cells": [
+                            "2 + 1 spare",
+                            "3 app servers"
+                          ],
+                          "opens": 11
+                        },
+                        {
+                          "id": "db",
+                          "cells": [
+                            "9 TB ÷ 4 TB each",
+                            "3 DB machines"
+                          ],
+                          "opens": 12
+                        }
+                      ],
+                      "highlighted": [],
+                      "linkFrom": [
+                        "Load/peak",
+                        "Stored data/copies"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "infographic": {
+          "domain": "system-design",
+          "slug": "back-of-envelope-estimation",
+          "title": "Back-of-the-Envelope Estimation",
+          "panels": [
+            {
+              "kind": "split",
+              "tint": "blue",
+              "kicker": "WHAT IT IS",
+              "title": "Estimation: a rough size, worked out in your head",
+              "lead": "<b>Definition:</b> a back-of-the-envelope estimate is a quick, rough calculation of how big a system must be. Nobody needs the exact number. They need the right size, and to see how you got it. Tap any chip.",
+              "sides": [
+                {
+                  "label": "THE IDEA",
+                  "title": "Simple sums, round numbers",
+                  "sub": "Done in two or three minutes.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"assume, calculate, size\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">assume</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">calculate</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">size</text></svg>",
+                  "chips": [
+                    {
+                      "label": "State your inputs",
+                      "tip": "Say them out loud: 100M new links a month, 100 reads for each."
+                    },
+                    {
+                      "label": "Round on purpose",
+                      "tip": "Use 100K for the seconds in a day, not 86,400. It is easy and close enough."
+                    },
+                    {
+                      "label": "Explain each step",
+                      "tip": "Each number has a reason the interviewer can check."
+                    }
+                  ]
+                },
+                {
+                  "label": "WHAT YOU ESTIMATE",
+                  "title": "The sizes a design needs",
+                  "sub": "High-level examples, in any system.",
+                  "tint": "blue",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"traffic, storage, servers\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">traffic</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">storage</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#cfe0f5\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">servers</text></svg>",
+                  "chips": [
+                    {
+                      "label": "Traffic",
+                      "tip": "Requests a second: how many users hit the system, and when."
+                    },
+                    {
+                      "label": "Storage",
+                      "tip": "How much data you keep, for how many years, with copies."
+                    },
+                    {
+                      "label": "Bandwidth",
+                      "tip": "Data moving in and out each second."
+                    },
+                    {
+                      "label": "Cache size",
+                      "tip": "How much of the hot data fits in memory (often about 20%)."
+                    },
+                    {
+                      "label": "Servers",
+                      "tip": "How many machines handle the peak, plus a spare."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "split",
+              "tint": "pink",
+              "kicker": "HOW YOU DO IT",
+              "title": "Four steps, always in this order",
+              "lead": "The same method works for any system. Learn the steps once, and the numbers are simple.",
+              "sides": [
+                {
+                  "label": "THE STEPS",
+                  "title": "Assume, traffic, storage, machines",
+                  "sub": "From a few guesses to a size.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"assume, traffic, size\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">assume</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">traffic</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">size</text></svg>",
+                  "chips": [
+                    {
+                      "label": "1 Assume",
+                      "tip": "A few round inputs: users, actions each, size of one item, how long you keep it."
+                    },
+                    {
+                      "label": "2 Traffic",
+                      "tip": "Per day ÷ 100K gives per second. Then multiply by about 2.5 for the peak."
+                    },
+                    {
+                      "label": "3 Storage",
+                      "tip": "Items × size × years × copies."
+                    },
+                    {
+                      "label": "4 Machines",
+                      "tip": "Bandwidth, cache and servers come from the numbers above."
+                    }
+                  ]
+                },
+                {
+                  "label": "NUMBERS TO KNOW",
+                  "title": "A few to keep in your head",
+                  "sub": "They make the sums easy.",
+                  "tint": "pink",
+                  "svg": "<svg viewBox=\"0 0 440 70\" aria-label=\"1 day, 100K s, 12 a sec\"><rect x=\"4\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"47\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">1 day</text><path d=\"M93 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"119\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"162\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">100K s</text><path d=\"M208 34h20m-7-6l7 6l-7 6\" fill=\"none\" stroke=\"#2a2622\" stroke-width=\"2\"/><rect x=\"234\" y=\"14\" width=\"86\" height=\"40\" rx=\"9\" fill=\"#f5d3e1\" stroke=\"#2a2622\" stroke-width=\"1.5\"/><text x=\"277\" y=\"39\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">12 a sec</text></svg>",
+                  "chips": [
+                    {
+                      "label": "A day is about 100K seconds",
+                      "tip": "The exact figure is 86,400. Round it."
+                    },
+                    {
+                      "label": "A month is about 2.5M seconds",
+                      "tip": "30 days × 86,400 seconds."
+                    },
+                    {
+                      "label": "1M a day is about 12 a second",
+                      "tip": "1,000,000 ÷ 86,400 is about 12."
+                    },
+                    {
+                      "label": "Peak is about 2.5× the average",
+                      "tip": "Size for the busy hour, not the quiet one."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "when",
+              "tint": "pink",
+              "kicker": "WHEN TO USE IT",
+              "title": "Why and when to estimate",
+              "columns": [
+                {
+                  "title": "Estimate when",
+                  "tint": "blue",
+                  "items": [
+                    {
+                      "place": "The interviewer asks how many servers",
+                      "pick": "Estimate",
+                      "why": "A worked number beats a guess."
+                    },
+                    {
+                      "place": "Choosing a database or a cache",
+                      "pick": "Estimate",
+                      "why": "Storage and traffic decide what fits."
+                    },
+                    {
+                      "place": "Deciding if you need sharding",
+                      "pick": "Estimate",
+                      "why": "One machine may be enough, or it may not."
+                    }
+                  ]
+                },
+                {
+                  "title": "Do not, or not too far",
+                  "tint": "pink",
+                  "items": [
+                    {
+                      "place": "Chasing exact numbers",
+                      "pick": "Stay rough",
+                      "why": "Your inputs were guesses anyway."
+                    },
+                    {
+                      "place": "Silent maths",
+                      "pick": "Talk aloud",
+                      "why": "The steps matter more than the answer."
+                    },
+                    {
+                      "place": "Sizing for the average only",
+                      "pick": "Use the peak",
+                      "why": "Users arrive in the busy hour."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "title": "What is a back-of-the-envelope estimate?",
+        "context": "A quick, rough calculation of how big a system must be: requests a second, storage, cache and servers. Nobody wants the exact number. They want the right size and to see how you got it.",
+        "comparisons": [
+          {
+            "label": "Why estimate",
+            "question": "The interviewer asks how many servers you need. What do you do?",
+            "cases": [
+              {
+                "situation": "You guess a number: “maybe 50 servers?”",
+                "choice": "Guess",
+                "path": [
+                  "Question",
+                  "Gut feeling",
+                  "50 servers"
+                ],
+                "benefit": "It is fast.",
+                "cost": "You cannot explain it, so every later choice is a guess too."
+              },
+              {
+                "situation": "You state your inputs and work it out: 10K requests a second ÷ 5K per server, plus a spare.",
+                "choice": "Estimate",
+                "path": [
+                  "Assumptions",
+                  "Simple sums",
+                  "3 servers"
+                ],
+                "benefit": "Each number has a reason the interviewer can check.",
+                "cost": "It takes two or three minutes."
+              }
+            ]
+          },
+          {
+            "label": "Rounding",
+            "question": "A day has 86,400 seconds. Which number do you divide by?",
+            "cases": [
+              {
+                "situation": "Exact: 400M ÷ 86,400 is about 4,630 reads a second.",
+                "choice": "Exact maths",
+                "path": [
+                  "400M a day",
+                  "÷ 86,400",
+                  "4,630 a second"
+                ],
+                "benefit": "The answer is precise.",
+                "cost": "It is slow, easy to get wrong, and your inputs were guesses anyway."
+              },
+              {
+                "situation": "Rounded: 400M ÷ 100K is 4,000 reads a second.",
+                "choice": "Round it",
+                "path": [
+                  "400M a day",
+                  "÷ 100K",
+                  "4,000 a second"
+                ],
+                "benefit": "You can do it in your head.",
+                "cost": "It is a little low, so leave room to spare."
+              }
+            ]
+          },
+          {
+            "label": "Peak",
+            "question": "Do you size the servers for the average or for the busy hour?",
+            "cases": [
+              {
+                "situation": "Average: 4,040 requests a second.",
+                "choice": "Size for average",
+                "path": [
+                  "4,040 a second",
+                  "1 server",
+                  "Busy hour fails"
+                ],
+                "benefit": "It costs less.",
+                "cost": "Users see errors exactly when most of them arrive."
+              },
+              {
+                "situation": "Peak: 4,040 × 2.5 is about 10K requests a second.",
+                "choice": "Size for peak",
+                "path": [
+                  "10K a second",
+                  "3 servers",
+                  "Busy hour works"
+                ],
+                "benefit": "The system holds up at its busiest.",
+                "cost": "Some servers sit idle at night."
+              }
+            ]
+          }
+        ],
+        "stages": [
+          {
+            "label": "Assume",
+            "summary": "Say a few round inputs: users, actions each, size of one item, how long you keep it."
+          },
+          {
+            "label": "Traffic",
+            "summary": "Per day ÷ 100K = per second. Then multiply for the peak."
+          },
+          {
+            "label": "Storage",
+            "summary": "Items × size × time × copies."
+          },
+          {
+            "label": "Machines",
+            "summary": "Bandwidth, cache and servers come from the numbers above."
+          }
+        ]
+      },
+      "learned": 0
+    },
+    {
+      "show": [],
+      "metrics": {
+        "rps": [
+          "?",
+          "warn"
+        ],
+        "storage": [
+          "?",
+          "warn"
+        ],
+        "cache": [
+          "?",
+          "warn"
+        ],
+        "servers": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "Numbers",
+      "tag": "TECHNIQUE",
+      "title": "Seven numbers to know by heart",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">CORE NUMBERS · Memorize 7, calculate anything</span>",
+        "<div class=\"rp-flow\"><code>86,400 s/day ≈ 100K s/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Drop 5 zeros to get per-second traffic</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>The 7 building blocks</small>Every estimate uses the same handful of facts: seconds in a day (<code>86,400 ≈ 100K</code>), seconds in a month (<code>2.6M ≈ 2.5M</code>), storage jumps of 1,000 from <b>KB (Kilobytes)</b> → <b>MB (Megabytes)</b> → <b>GB (Gigabytes)</b> → <b>TB (Terabytes)</b> → <b>PB (Petabytes)</b>, and hardware speeds for <b>RAM (Random Access Memory)</b>, <b>SSD (Solid-State Drive)</b>, and network hops.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Cooking measurements. Once you know <code>1 cup ≈ 250 mL</code> and <code>1 kg = 1,000 g</code>, you can scale any recipe in your head without opening a textbook. Tap each card on the left to test yourself.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Why hardware speeds matter</small>Reading from <b>RAM (Random Access Memory)</b> takes ~100 nanoseconds, while an <b>SSD (Solid-State Drive)</b> takes ~100 microseconds (1,000× slower, with finite <b>IOPS (Input/Output Operations Per Second)</b>) and a cross-region round trip takes ~100 milliseconds. That speed gap is why caches and <b>CDN (Content Delivery Network)</b> edges exist.</div>"
+      ],
+      "board": {
+        "mode": "flip",
+        "prompt": "Tap each card to turn it over",
+        "cards": [
+          {
+            "id": "day",
+            "text": "Seconds in a day",
+            "sub": "86,400",
+            "back": "≈ 100K. Per day ÷ 100K = per second."
+          },
+          {
+            "id": "month",
+            "text": "Seconds in a month",
+            "sub": "2.6M",
+            "back": "≈ 2.5M. Per month ÷ 2.5M = per second."
+          },
+          {
+            "id": "units",
+            "text": "1 million × 1 KB (Kilobyte)",
+            "sub": "how much?",
+            "back": "1 GB (Gigabyte). Then ×1,000 for TB (Terabyte), ×1,000 again for PB (Petabyte)."
+          },
+          {
+            "id": "mem",
+            "text": "Read from RAM (Random Access Memory)",
+            "sub": "how long?",
+            "back": "≈ 100 ns (nanoseconds). A cache hit is about 1 ms (millisecond) over the network."
+          },
+          {
+            "id": "ssd",
+            "text": "Read from SSD (Solid-State Drive)",
+            "sub": "how long?",
+            "back": "≈ 100 µs (microseconds). 1,000× slower than RAM (Random Access Memory)."
+          },
+          {
+            "id": "region",
+            "text": "Round trip to another region",
+            "sub": "how long?",
+            "back": "≈ 100 ms (milliseconds). Why far users feel slow without a CDN (Content Delivery Network)."
+          },
+          {
+            "id": "box",
+            "text": "One app server",
+            "sub": "how many RPS (Requests Per Second)?",
+            "back": "≈ 1K–10K simple RPS (Requests Per Second). Use 5K for a fast redirect."
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "Powers of ten",
+        "text": "Thousand, million, billion, trillion = K, M, B, T = KB (Kilobytes), MB (Megabytes), GB (Gigabytes), TB (Terabytes), then PB (Petabytes). Keep everything in steps of 1,000."
+      },
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {
+        "rps": [
+          "?",
+          "warn"
+        ],
+        "storage": [
+          "?",
+          "warn"
+        ],
+        "cache": [
+          "?",
+          "warn"
+        ],
+        "servers": [
+          "?",
+          "warn"
+        ]
+      },
+      "short": "Round",
+      "tag": "TECHNIQUE",
+      "title": "Round on purpose, and say it",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">ROUNDING · Speed beats fake precision</span>",
+        "<div class=\"rp-flow\"><code>86,400 s/day → 100K s/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Drop 5 zeros (~16% error, totally fine)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Why 86,400 becomes 100,000</small>A day has <code>24 × 60 × 60 = 86,400</code> seconds. Dividing by <code>86,400</code> in your head invites arithmetic errors, while dividing by <code>100,000</code> simply drops 5 zeros. Being off by ~16% never changes whether you need 3 servers or 300.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking a grocery bill while walking down the aisle. Calling $4.85 “five dollars” lets you total your cart in 3 seconds — close enough to know if $50 covers it. Go row by row on the left to see how tiny each rounding error is.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>What interviewers love to hear</small>Say your rounding out loud: “I will call a day <code>100K</code> seconds and a month <code>2.5M</code> seconds so the math stays clean.” Now it sounds like deliberate engineering, not a slip.</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>What hurts you</small>Spending 4 minutes doing exact long division on inputs like <b>DAU (Daily Active Users)</b> or <b>MAU (Monthly Active Users)</b> that were rough guesses to begin with.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Exact vs what you write down",
+        "compare": {
+          "rows": [
+            "Seconds a day",
+            "Seconds a month",
+            "One link",
+            "Links in 5 years",
+            "Peak vs average"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "A day is 86,400 seconds; call it 100K. It's 16% high, which is fine for an estimate and makes division easy.",
+            "A month is about 2.6M seconds; 2.5M is only 4% off and divides cleanly.",
+            "A link is a 7-byte code, a ~400-byte URL and some dates; 500 bytes is close enough.",
+            "100M new links a month for 60 months is exactly 6B: nothing to round.",
+            "Peak traffic depends on time zones, so it's a guess. Say ×2.5 out loud; 2–3× is common."
+          ],
+          "summary": {
+            "title": "In short: what to remember",
+            "points": [
+              "1 day ≈ 100K s, 1 month ≈ 2.5M s, one link ≈ 500 B.",
+              "Rounding within ~20% never changes a design decision.",
+              "Always say your rounding out loud, so it's clearly a choice, not a mistake."
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "exact",
+            "label": "Exact"
+          },
+          {
+            "id": "round",
+            "label": "Write down",
+            "tone": "good"
+          },
+          {
+            "id": "cost",
+            "label": "How far off"
+          }
+        ],
+        "cards": [
+          {
+            "id": "e1",
+            "text": "86,400",
+            "col": "exact"
+          },
+          {
+            "id": "e2",
+            "text": "2,592,000",
+            "col": "exact"
+          },
+          {
+            "id": "e3",
+            "text": "7 B code + ~400 B URL + dates",
+            "col": "exact"
+          },
+          {
+            "id": "e4",
+            "text": "100M × 60 months",
+            "col": "exact"
+          },
+          {
+            "id": "e5",
+            "text": "depends on time zones",
+            "col": "exact"
+          },
+          {
+            "id": "r1",
+            "text": "100K",
+            "col": "round",
+            "tone": "good"
+          },
+          {
+            "id": "r2",
+            "text": "2.5M",
+            "col": "round",
+            "tone": "good"
+          },
+          {
+            "id": "r3",
+            "text": "500 B",
+            "col": "round",
+            "tone": "good"
+          },
+          {
+            "id": "r4",
+            "text": "6B",
+            "col": "round",
+            "tone": "good"
+          },
+          {
+            "id": "r5",
+            "text": "× 2.5",
+            "col": "round",
+            "tone": "good"
+          },
+          {
+            "id": "c1",
+            "text": "16% high",
+            "sub": "fine",
+            "col": "cost"
+          },
+          {
+            "id": "c2",
+            "text": "4% low",
+            "sub": "fine",
+            "col": "cost"
+          },
+          {
+            "id": "c3",
+            "text": "within ~20%",
+            "sub": "fine",
+            "col": "cost"
+          },
+          {
+            "id": "c4",
+            "text": "exact",
+            "col": "cost"
+          },
+          {
+            "id": "c5",
+            "text": "a guess: say it out loud",
+            "sub": "2–3× is common",
+            "col": "cost"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Say it like this",
+        "text": "“I'll call a day 100K seconds to keep the maths easy.” The interviewer now knows it's a choice, not a mistake."
+      },
+      "learned": 2
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "a1",
+        "a2",
+        "a3",
+        "db"
+      ],
+      "metrics": {
+        "rps": [
+          "10K"
+        ],
+        "storage": [
+          "?",
+          "warn"
+        ],
+        "cache": [
+          "?",
+          "warn"
+        ],
+        "servers": [
+          "3",
+          "good"
+        ]
+      },
+      "short": "Requests/s",
+      "tag": "TECHNIQUE",
+      "title": "From links a month to servers",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"warn\">TRAFFIC · Average vs Peak RPS</span>",
+        "<div class=\"rp-flow\"><code>4,040 avg RPS × 2.5 peak</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~10K peak RPS → 3 app servers</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Step-by-step traffic math</small><b>Writes:</b> <code>100M links/month ÷ 2.5M s/month = 40 writes/s</code>. <b>Reads:</b> <code>40 × 100 = 4,000 reads/s</code>. Together that is <code>4,040 RPS (Requests Per Second)</code> on average — also called <b>QPS (Queries Per Second)</b>.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Why peak is 2–5× the average</small>Users do not click links evenly at 3 AM and 6 PM. Real traffic bunches into busy hours and viral spikes, pushing load to <b>2–5×</b> the daily average (we use <code>2.5×</code> here → <code>~10K peak RPS</code>). Sizing only for average breaks your <b>SLA (Service Level Agreement)</b> right when traffic peaks.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A highway bridge. If 24,000 cars cross per day, the average is 1,000 cars/hour — but rush hour sends 3,000 at once. Build for rush hour, plus one extra lane (a spare server) so maintenance or a crash never causes gridlock.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>Server count + spare</small>At <code>5K RPS</code> per app server, <code>10K ÷ 5K = 2 servers</code>. Add <code>+1</code> spare (<b>3 app servers</b>) so a crash or rolling deploy never drops traffic.</div>"
+      ],
+      "config": {
+        "set": {
+          "mode": "traffic",
+          "links": 100000000,
+          "ratio": 100,
+          "size": 500,
+          "years": 5,
+          "hot": 0.2
+        },
+        "hide": [
+          "size",
+          "years",
+          "hot"
+        ],
+        "try": {
+          "control": "links",
+          "text": "Slide to 1B links a month. How many servers now?"
+        }
+      },
+      "note": {
+        "type": "insight",
+        "title": "Always add a spare",
+        "text": "If you need exactly 2, run 3. When one dies or is being deployed, the other two still carry the peak."
+      },
+      "learned": 3,
+      "state": {
+        "a1": "ok",
+        "a2": "ok",
+        "a3": "ok"
+      },
+      "meters": {
+        "a1": 67,
+        "a2": 67,
+        "a3": 67
+      },
+      "captions": {
+        "users": "4,000 reads/s · 40 writes/s"
+      },
+      "badges": {
+        "lb": {
+          "text": "peak 10K req/s",
+          "tone": "warn",
+          "icon": "gauge"
+        },
+        "a3": {
+          "text": "spare",
+          "icon": "heart"
+        }
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 4,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "a1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "a2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "a3",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "a2",
+          "to": "db",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.35
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "a1",
+        "a2",
+        "db",
+        "db2",
+        "db3"
+      ],
+      "metrics": {
+        "rps": [
+          "10K"
+        ],
+        "storage": [
+          "9 TB",
+          "good"
+        ],
+        "cache": [
+          "?",
+          "warn"
+        ],
+        "servers": [
+          "3",
+          "good"
+        ]
+      },
+      "short": "Storage",
+      "tag": "TECHNIQUE",
+      "title": "How much data, and on how many machines",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">STORAGE · Raw data × 3 copies</span>",
+        "<div class=\"rp-flow\"><code>6B links × 500 B × 3 copies</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">9 TB total → 3 DB machines</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>How storage grows over 5 years</small><code>100M links/month × 60 months = 6B links</code>. Each link record (short code + long URL + timestamps) is ~<code>500 B (Bytes)</code>, giving <code>3 TB (Terabytes)</code> for one copy — tiny compared to <b>PB (Petabytes)</b>.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Why multiply by 3 copies</small>Hard drives and <b>SSD (Solid-State Drive)</b> disks fail. Keeping 3 replicated copies turns <code>3 TB</code> into <code>9 TB (Terabytes)</code> so one dead machine never loses a link. At <code>4 TB</code> per machine, <code>9 ÷ 4 = 2.25</code> → round up to <b>3 DB machines</b>.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Backing up family photos. One laptop drive holds <code>3 TB</code>, but keeping a second copy on an external drive and a third in the cloud means you actually provision <code>9 TB</code> so a dead disk never wipes out 5 years of data.</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>Common storage trap</small>Sizing only one raw copy and forgetting replication, indexes, or <b>IOPS (Input/Output Operations Per Second)</b> headroom when disks fill past 80%.</div>"
+      ],
+      "config": {
+        "set": {
+          "mode": "storage",
+          "links": 100000000,
+          "ratio": 100,
+          "size": 500,
+          "years": 5,
+          "hot": 0.2
+        },
+        "hide": [
+          "ratio",
+          "hot"
+        ],
+        "try": {
+          "control": "size",
+          "text": "Set a link to 10 KB (say, with a preview image). What happens to the machines?"
+        }
+      },
+      "note": {
+        "type": "tip",
+        "title": "Don't forget the copies",
+        "text": "The most common storage mistake: sizing one copy. Replication usually means ×3."
+      },
+      "learned": 4,
+      "state": {
+        "db": "ok",
+        "db2": "ok",
+        "db3": "ok"
+      },
+      "meters": {
+        "db": 75
+      },
+      "captions": {
+        "users": "100M new links / month"
+      },
+      "badges": {
+        "db": {
+          "text": "3 TB × 3 copies = 9 TB",
+          "tone": "warn",
+          "icon": "db"
+        },
+        "db3": {
+          "text": "3 machines: one per copy",
+          "tone": "good"
+        }
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "a2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "a2",
+          "to": "db",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.4,
+          "label": "new links"
+        },
+        {
+          "from": "db",
+          "to": "db2",
+          "kind": "response",
+          "count": 1,
+          "speed": 0.3,
+          "label": "copy"
+        },
+        {
+          "from": "db",
+          "to": "db3",
+          "kind": "response",
+          "count": 1,
+          "speed": 0.3
+        }
+      ]
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "a1",
+        "a2",
+        "cache",
+        "db"
+      ],
+      "metrics": {
+        "rps": [
+          "10K"
+        ],
+        "storage": [
+          "9 TB",
+          "good"
+        ],
+        "cache": [
+          "40 GB",
+          "good"
+        ],
+        "servers": [
+          "3",
+          "good"
+        ]
+      },
+      "short": "Cache",
+      "tag": "TECHNIQUE",
+      "title": "Bandwidth and the 80/20 cache",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">CACHE & BANDWIDTH · The 80/20 rule</span>",
+        "<div class=\"rp-flow\"><code>400M reads/day × 20% × 500 B</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">40 GB RAM cache + 5 MB/s out</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Why the 80/20 cache rule works</small>Clicks are lopsided: roughly <b>20%</b> of links (viral posts, news, brand pages) attract <b>80%</b> of all reads. Caching that hot 20% of a day’s <code>400M</code> reads needs <code>80M × 500 B = 40 GB (Gigabytes)</code> of <b>RAM (Random Access Memory)</b> — fitting on one <code>64 GB</code> cache box with a <b>TTL (Time To Live)</b> to expire cold links.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Check network bandwidth too</small>At peak, <code>10K replies/s × 500 B = 5 MB/s (Megabytes Per Second)</code>, or <code>40 Mbps (Megabits Per Second)</code> — tiny next to standard <code>1–10 Gbps (Gigabits Per Second)</code> links. (For photos or video, bandwidth dominates and requires a <b>CDN (Content Delivery Network)</b>.)</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A café barista keeping milk, espresso beans, and oat milk right on the counter instead of walking to the back storeroom for every order. Those 20% of ingredients fulfill 80% of drinks in seconds.</div>"
+      ],
+      "config": {
+        "set": {
+          "mode": "cache",
+          "links": 100000000,
+          "ratio": 100,
+          "size": 500,
+          "years": 5,
+          "hot": 0.2
+        },
+        "hide": [
+          "ratio",
+          "size",
+          "years"
+        ],
+        "try": {
+          "control": "links",
+          "text": "Slide to 10B links a month. Does the cache still fit on one machine?"
+        }
+      },
+      "note": {
+        "type": "insight",
+        "title": "Why 20%",
+        "text": "Popularity is lopsided: roughly 20% of items get 80% of the reads. Caching that 20% answers most requests."
+      },
+      "learned": 4,
+      "state": {
+        "cache": "ok"
+      },
+      "meters": {
+        "cache": 63
+      },
+      "captions": {
+        "users": "5 MB/s out at peak"
+      },
+      "badges": {
+        "cache": {
+          "text": "40 GB fits on one",
+          "tone": "good",
+          "icon": "key"
+        },
+        "db": {
+          "text": "50 KB/s in",
+          "icon": "db"
+        }
+      },
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.4
+        },
+        {
+          "from": "lb",
+          "to": "a1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "lb",
+          "to": "a2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.45
+        },
+        {
+          "from": "a2",
+          "to": "cache",
+          "kind": "lookup",
+          "count": 3,
+          "speed": 0.5,
+          "label": "hot 20%",
+          "labelIcon": "key"
+        },
+        {
+          "from": "a2",
+          "to": "db",
+          "kind": "request",
+          "count": 1,
+          "speed": 0.35,
+          "label": "misses"
+        }
+      ]
+    },
+    {
+      "show": [],
+      "metrics": {
+        "rps": [
+          "10K"
+        ],
+        "storage": [
+          "9 TB",
+          "good"
+        ],
+        "cache": [
+          "40 GB",
+          "good"
+        ],
+        "servers": [
+          "3",
+          "good"
+        ]
+      },
+      "short": "Full answer",
+      "tag": "SOLUTION",
+      "title": "The whole estimate, line by line",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">WHITEBOARD SUMMARY · 6 lines, 2 minutes</span>",
+        "<div class=\"rp-flow\"><code>100M links/mo, 100:1 reads</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">10K peak RPS · 9 TB · 40 GB RAM · 3 apps</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>What goes on the whiteboard</small>Six quick multiplications an interviewer can verify in seconds: writes (<code>40/s</code>), reads (<code>4,000/s</code>), peak <b>RPS (Requests Per Second)</b> (<code>~10K/s</code>), replicated storage (<code>9 TB (Terabytes)</code>), hot <b>RAM (Random Access Memory)</b> cache (<code>40 GB (Gigabytes)</code>), and app servers (<code>3</code>). Reveal one line at a time on the left and say the answer before it appears.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Turn numbers into a design decision</small>Never stop at the last number. Conclude out loud: “Storage is small (<code>9 TB</code>), network bandwidth is tiny (<code>5 MB/s</code> or <code>40 Mbps</code>), and reads outnumber writes <code>100:1</code> — so this is a <b>read-caching problem</b>, not a big-data sharding problem.”</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A doctor reading lab results. The numbers themselves are just inputs — the real value is the diagnosis: “Here is the one bottleneck, and here is the exact architecture to handle it.”</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "URL shortener: the estimate",
+        "compare": {
+          "rows": [
+            "Writes",
+            "Reads",
+            "Peak",
+            "Storage",
+            "Cache",
+            "Servers"
+          ],
+          "reveal": true,
+          "guided": true,
+          "notes": [
+            "100M new links a month ÷ 2.5M seconds = 40 writes a second.",
+            "Each link is read about 100 times, so 40 × 100 = 4,000 reads a second.",
+            "Add writes and reads, then ×2.5 for the busiest hour: about 10K requests a second.",
+            "6B links × 500 B × 3 copies ≈ 9 TB: fits on 3 machines.",
+            "Cache the hottest 20% of a day's reads: 400M × 20% × 500 B ≈ 40 GB, one cache machine.",
+            "10K requests ÷ 5K per server = 2, plus one spare: 3 app servers."
+          ],
+          "summary": {
+            "title": "The whole estimate",
+            "points": [
+              "40 writes/s, 4,000 reads/s, ~10K/s at peak.",
+              "9 TB of storage, a 40 GB cache, 3 app servers.",
+              "Conclusion: small data, heavy reads: design around a read cache."
+            ]
+          }
+        },
+        "columns": [
+          {
+            "id": "math",
+            "label": "Maths"
+          },
+          {
+            "id": "ans",
+            "label": "Answer",
+            "tone": "good"
+          }
+        ],
+        "cards": [
+          {
+            "id": "m1",
+            "text": "100M ÷ 2.5M s",
+            "col": "math"
+          },
+          {
+            "id": "m2",
+            "text": "40 × 100 reads each",
+            "col": "math"
+          },
+          {
+            "id": "m3",
+            "text": "(40 + 4,000) × 2.5",
+            "col": "math"
+          },
+          {
+            "id": "m4",
+            "text": "6B links × 500 B × 3 copies",
+            "col": "math"
+          },
+          {
+            "id": "m5",
+            "text": "400M reads/day × 20% × 500 B",
+            "col": "math"
+          },
+          {
+            "id": "m6",
+            "text": "10K ÷ 5K per server, + 1 spare",
+            "col": "math"
+          },
+          {
+            "id": "a1",
+            "text": "40 / s",
+            "col": "ans",
+            "tone": "good"
+          },
+          {
+            "id": "a2",
+            "text": "4,000 / s",
+            "col": "ans",
+            "tone": "good"
+          },
+          {
+            "id": "a3",
+            "text": "≈ 10K / s",
+            "col": "ans",
+            "tone": "good"
+          },
+          {
+            "id": "a4",
+            "text": "9 TB on 3 machines",
+            "col": "ans",
+            "tone": "good"
+          },
+          {
+            "id": "a5",
+            "text": "40 GB, one machine",
+            "col": "ans",
+            "tone": "good"
+          },
+          {
+            "id": "a6",
+            "text": "3 app servers",
+            "col": "ans",
+            "tone": "good"
+          }
+        ]
+      },
+      "note": {
+        "type": "insight",
+        "title": "What the numbers tell you",
+        "text": "Small storage, heavy reads, tiny bandwidth: this is a read-caching problem, not a big-data problem. That shapes the whole design."
+      },
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {
+        "rps": [
+          "10K"
+        ],
+        "storage": [
+          "9 TB",
+          "good"
+        ],
+        "cache": [
+          "40 GB",
+          "good"
+        ],
+        "servers": [
+          "3",
+          "good"
+        ]
+      },
+      "short": "Sanity check",
+      "tag": "TECHNIQUE",
+      "title": "Catch the estimate that's off by 1000×",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"warn\">SANITY CHECK · Catch 1,000× unit slips</span>",
+        "<div class=\"rp-flow\"><code>500 B vs 500 KB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">5 MB/s vs 5 GB/s (off by 1,000×!)</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>Why most mistakes are units, not math</small>Almost nobody multiplies <code>4 × 5</code> wrong in an interview. Instead, people mix up <b>B (Bytes)</b> vs <b>KB (Kilobytes)</b>, <b>MB (Megabytes)</b> vs <b>GB (Gigabytes)</b>, <b>TB (Terabytes)</b> vs <b>PB (Petabytes)</b>, or per-second <b>QPS (Queries Per Second)</b> vs per-day totals — creating a 1,000× or 100,000× slip.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Buying a flight and seeing $50,000 instead of $500. You do not need a calculator to know a decimal slipped — your gut flags it right away. Sort each estimate on the left into Makes sense or Way off.</div>",
+        "<div class=\"rp-card\" data-kind=\"good\"><small>The 2-second unit habit</small>Write the unit next to every single number (<code>B</code>, <code>KB</code>, <code>MB/s</code>, <code>RPS</code>, <code>links/day</code>). If a URL shortener suddenly needs <code>50 PB (Petabytes)</code>, pause and re-check the item size.</div>"
+      ],
+      "board": {
+        "mode": "sort",
+        "prompt": "Tap an estimate, then tap where it goes",
+        "columns": [
+          {
+            "id": "ok",
+            "label": "Makes sense",
+            "tone": "good"
+          },
+          {
+            "id": "off",
+            "label": "Way off",
+            "tone": "bad"
+          }
+        ],
+        "cards": [
+          {
+            "id": "w",
+            "text": "40 new links per second",
+            "col": "ok",
+            "why": "100M ÷ 2.5M seconds in a month = 40 writes per second. Sensible."
+          },
+          {
+            "id": "r",
+            "text": "4,000 redirects per second on average",
+            "col": "ok",
+            "why": "40 writes × 100 reads each = 4,000 QPS (Queries Per Second). Sensible."
+          },
+          {
+            "id": "s",
+            "text": "3 TB of links after 5 years",
+            "col": "ok",
+            "why": "6B links × 500 B (Bytes) = 3 TB (Terabytes). Sensible, before replication copies."
+          },
+          {
+            "id": "pb",
+            "text": "50 PB of storage",
+            "col": "off",
+            "why": "50 PB (Petabytes) would mean ~8 MB (Megabytes) per link. A link is just a short code and a URL: ~500 B (Bytes). Off by about 10,000×."
+          },
+          {
+            "id": "one",
+            "text": "One app server is enough at peak",
+            "col": "off",
+            "why": "Peak is ~10K RPS (Requests Per Second) and one server takes ~5K RPS. You need at least 2, plus 1 spare."
+          },
+          {
+            "id": "c",
+            "text": "The cache needs about 40 GB",
+            "col": "ok",
+            "why": "400M reads a day × 20% hot × 500 B (Bytes) = 40 GB (Gigabytes) of RAM (Random Access Memory). Fits on one machine."
+          },
+          {
+            "id": "bw",
+            "text": "5 GB/s of traffic out at peak",
+            "col": "off",
+            "why": "10K redirects × 500 B (Bytes) = 5 MB/s (Megabytes Per Second), not 5 GB/s (Gigabytes Per Second). Someone used 500 KB (Kilobytes) per response."
+          },
+          {
+            "id": "d",
+            "text": "400 million redirects a day",
+            "col": "ok",
+            "why": "4,000 reads a second × 100K seconds in a day. Sensible."
+          },
+          {
+            "id": "y",
+            "text": "Writes: 10 per day",
+            "col": "off",
+            "why": "100M a month is about 3M a day. Off by 300,000×: check the unit (per second, per day, per month)."
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Check the units",
+        "text": "Write the unit next to every number: per second, per day, bytes or KB. Most 1000× slips are a dropped unit."
+      },
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {
+        "rps": [
+          "10K"
+        ],
+        "storage": [
+          "9 TB",
+          "good"
+        ],
+        "cache": [
+          "40 GB",
+          "good"
+        ],
+        "servers": [
+          "3",
+          "good"
+        ]
+      },
+      "short": "Say it",
+      "tag": "TECHNIQUE",
+      "title": "Talk while you calculate",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"info\">INTERVIEW DELIVERY · 3 moves out loud</span>",
+        "<div class=\"rp-flow\"><code>1. Assume → 2. Calculate → 3. Check</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Clear, collaborative, done in 2–3 min</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>How to narrate your math</small>Interviewers grade how you reason, not silent arithmetic. Follow three moves on every estimate: (1) state assumptions like <b>DAU (Daily Active Users)</b> and item size, (2) round and multiply aloud for <b>QPS (Queries Per Second)</b> and <b>TB (Terabytes)</b>, and (3) sanity-check whether the answer sounds real.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A pilot talking through a pre-flight checklist with the co-pilot. Saying each step aloud lets the interviewer nod along or tweak an assumption (“let us assume 10× more traffic”) before you build on it.</div>",
+        "<div class=\"rp-card\" data-kind=\"bad\"><small>What to avoid</small>Going silent at the whiteboard for 5 minutes or spending 10 minutes on estimation — cap it at <b>2–3 minutes</b> so you keep plenty of time for the actual architecture.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Three moves, out loud",
+        "columns": [
+          {
+            "id": "assume",
+            "label": "1. Assume",
+            "help": "State the input",
+            "tone": "warn"
+          },
+          {
+            "id": "calc",
+            "label": "2. Calculate",
+            "help": "Round, multiply"
+          },
+          {
+            "id": "check",
+            "label": "3. Check",
+            "help": "Does it sound real?",
+            "tone": "good"
+          }
+        ],
+        "cards": [
+          {
+            "id": "s1",
+            "text": "“Let's say 100M new links a month.”",
+            "col": "assume"
+          },
+          {
+            "id": "s2",
+            "text": "“I'll assume 100 reads per link.”",
+            "col": "assume"
+          },
+          {
+            "id": "s3",
+            "text": "“100M over 2.5M seconds is 40 a second.”",
+            "col": "calc"
+          },
+          {
+            "id": "s4",
+            "text": "“Times 100 is 4,000 reads, so ~10K at peak.”",
+            "col": "calc"
+          },
+          {
+            "id": "s5",
+            "text": "“10K a second is busy but normal: a few servers.”",
+            "col": "check"
+          },
+          {
+            "id": "s6",
+            "text": "“Does 9 TB sound right? 500 B × 6B, yes.”",
+            "col": "check"
+          }
+        ]
+      },
+      "note": {
+        "type": "tip",
+        "title": "Keep it short",
+        "text": "Two to three minutes for the whole estimate. If it takes longer, round harder."
+      },
+      "learned": 6
+    },
+    {
+      "show": [],
+      "metrics": {
+        "rps": [
+          "10K"
+        ],
+        "storage": [
+          "9 TB",
+          "good"
+        ],
+        "cache": [
+          "40 GB",
+          "good"
+        ],
+        "servers": [
+          "3",
+          "good"
+        ]
+      },
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "A template for any system",
+      "text": [
+        "<span class=\"rp-pill\" data-tone=\"ok\">RECAP · Reusable 5-step sizing template</span>",
+        "<div class=\"rp-flow\"><code>Users → Peak RPS → Storage → Cache → Design</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Numbers pick the architecture</code></div>",
+        "<div class=\"rp-card\" data-kind=\"what\"><small>The 5-step formula for any system</small><b>1.</b> Daily traffic ÷ <code>100K</code> = average <b>RPS (Requests Per Second)</b> / <b>QPS (Queries Per Second)</b>. <b>2.</b> Split reads vs writes. <b>3.</b> Multiply by <code>2–5×</code> for peak (protecting your <b>SLA (Service Level Agreement)</b>). <b>4.</b> Storage = <code>items × size × time × 3 copies</code> (in <b>GB (Gigabytes)</b> / <b>TB (Terabytes)</b>). <b>5.</b> Cache = hot <code>20%</code> of daily reads in <b>RAM (Random Access Memory)</b> with a <b>TTL (Time To Live)</b>.</div>",
+        "<div class=\"rp-card\" data-kind=\"why\"><small>Let the numbers choose the boxes</small>Heavy reads (<code>100:1</code>) → add a cache. Heavy media bandwidth (<b>Mbps (Megabits Per Second)</b> / <b>Gbps (Gigabits Per Second)</b>) → add a <b>CDN (Content Delivery Network)</b>. Huge storage (<b>TB</b>–<b>PB (Petabytes)</b>) or high <b>IOPS (Input/Output Operations Per Second)</b> → shard the database. High peak <b>RPS</b> → scale app servers behind a load balancer.</div>",
+        "<div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A pocket Swiss Army knife. Whether the interview asks for a URL shortener, Instagram, or Uber, these same 5 lines size the entire system in under 3 minutes.</div>"
+      ],
+      "board": {
+        "mode": "columns",
+        "prompt": "Keep this page",
+        "columns": [
+          {
+            "id": "do",
+            "label": "Template",
+            "tone": "good"
+          },
+          {
+            "id": "dont",
+            "label": "Mistakes",
+            "tone": "bad"
+          }
+        ],
+        "cards": [
+          {
+            "id": "t1",
+            "text": "Per day ÷ 100K = per second",
+            "col": "do"
+          },
+          {
+            "id": "t2",
+            "text": "Reads = writes × ratio",
+            "col": "do"
+          },
+          {
+            "id": "t3",
+            "text": "Peak = average × 2–3",
+            "col": "do"
+          },
+          {
+            "id": "t4",
+            "text": "Storage = items × size × time × 3",
+            "col": "do"
+          },
+          {
+            "id": "t5",
+            "text": "Cache = 20% of daily reads × size",
+            "col": "do"
+          },
+          {
+            "id": "x1",
+            "text": "Exact maths instead of rounding",
+            "col": "dont"
+          },
+          {
+            "id": "x2",
+            "text": "Sizing one copy, not three",
+            "col": "dont"
+          },
+          {
+            "id": "x3",
+            "text": "Average only, no peak",
+            "col": "dont"
+          },
+          {
+            "id": "x4",
+            "text": "Numbers with no unit",
+            "col": "dont"
+          },
+          {
+            "id": "x5",
+            "text": "Never checking if it sounds real",
+            "col": "dont"
+          }
+        ]
+      },
+      "note": {
+        "type": "next",
+        "title": "Up next",
+        "text": "Client–Server & the Request Lifecycle: what actually happens in those 10K requests a second."
+      },
+      "learned": 6
+    }
+  ]
+}

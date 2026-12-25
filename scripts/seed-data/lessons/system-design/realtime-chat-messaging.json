@@ -1,0 +1,1070 @@
+{
+  "slug": "realtime-chat-messaging",
+  "title": "Design a Chat System (WhatsApp / Slack)",
+  "subtitle": "Design a real-time chat system like WhatsApp and Slack for 50 million DAU (Daily Active Users) and 10 million concurrent sockets: keep live WebSocket gateways balanced, route messages across servers with Redis presence maps, store 180 TB (terabytes) per year in Cassandra, order every bubble reliably, and deliver offline push alerts.",
+  "level": "Practice",
+  "minutes": 18,
+  "noLegend": true,
+  "nodes": [
+    {
+      "id": "users",
+      "label": "Users",
+      "caption": "10M live sockets",
+      "captionIcon": "users",
+      "shape": "crowd",
+      "color": "crowd",
+      "u": 0,
+      "v": 4,
+      "size": 0.95
+    },
+    {
+      "id": "lb",
+      "label": "L4 Load\nBalancer",
+      "sub": "TLS + sticky",
+      "shape": "hex",
+      "color": "lb",
+      "icon": "route",
+      "u": 5,
+      "v": 4,
+      "size": 0.94
+    },
+    {
+      "id": "ws1",
+      "label": "Chat\nGateway 1",
+      "sub": "WebSockets",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 10.2,
+      "v": 0.5,
+      "size": 0.9
+    },
+    {
+      "id": "ws2",
+      "label": "Chat\nGateway 2",
+      "sub": "WebSockets",
+      "shape": "hex",
+      "color": "server",
+      "icon": "server",
+      "u": 10.2,
+      "v": 7.5,
+      "size": 0.9
+    },
+    {
+      "id": "chat",
+      "label": "Chat\nService",
+      "sub": "route + order",
+      "shape": "hex",
+      "color": "server",
+      "icon": "layers",
+      "u": 15.6,
+      "v": 4,
+      "size": 0.96
+    },
+    {
+      "id": "presence",
+      "label": "Presence\nRedis",
+      "sub": "online + map",
+      "shape": "hex",
+      "color": "cache",
+      "icon": "key",
+      "u": 15.6,
+      "v": -2.4,
+      "size": 0.88
+    },
+    {
+      "id": "db",
+      "label": "Message\nDB",
+      "sub": "Cassandra",
+      "shape": "cyl",
+      "color": "db",
+      "icon": "db",
+      "u": 21.2,
+      "v": 4,
+      "size": 0.84
+    },
+    {
+      "id": "queue",
+      "label": "Sync\nQueue",
+      "sub": "Kafka fan-out",
+      "shape": "hex",
+      "color": "dns",
+      "icon": "layers",
+      "u": 15.6,
+      "v": 10.8,
+      "size": 0.88
+    },
+    {
+      "id": "push",
+      "label": "Push\nService",
+      "sub": "APNs / FCM",
+      "shape": "hex",
+      "color": "cdn",
+      "icon": "globe",
+      "u": 21.2,
+      "v": 10.8,
+      "size": 0.86
+    }
+  ],
+  "links": [
+    {
+      "a": "users",
+      "b": "lb"
+    },
+    {
+      "a": "lb",
+      "b": "ws1",
+      "via": [
+        [
+          7.6,
+          4
+        ],
+        [
+          7.6,
+          0.5
+        ]
+      ]
+    },
+    {
+      "a": "lb",
+      "b": "ws2",
+      "via": [
+        [
+          7.6,
+          4
+        ],
+        [
+          7.6,
+          7.5
+        ]
+      ]
+    },
+    {
+      "a": "ws1",
+      "b": "chat",
+      "via": [
+        [
+          13,
+          0.5
+        ],
+        [
+          13,
+          4
+        ]
+      ]
+    },
+    {
+      "a": "ws2",
+      "b": "chat",
+      "via": [
+        [
+          13,
+          7.5
+        ],
+        [
+          13,
+          4
+        ]
+      ]
+    },
+    {
+      "a": "chat",
+      "b": "presence"
+    },
+    {
+      "a": "chat",
+      "b": "db"
+    },
+    {
+      "a": "chat",
+      "b": "queue",
+      "dash": true
+    },
+    {
+      "a": "queue",
+      "b": "push",
+      "dash": true
+    }
+  ],
+  "metricsSpec": [],
+  "learn": [
+    "Separate live delivery over persistent WebSocket tunnels from durable offline storage and catch-up sync",
+    "Size 50M DAU (Daily Active Users), 10M live sockets (~200 GB (gigabytes) gateway RAM (Random Access Memory)), 200K peak QPS (Queries Per Second), and 180 TB (terabytes) per year of chat history",
+    "Route messages across stateful gateways with a Redis session map and store history in a write-optimized DB (Database) partitioned by conversation",
+    "Guarantee clean bubble ordering with per-chat sequence IDs and idempotent retries, and scale group fan-out plus presence heartbeats",
+    "Answer the 4 classic interview follow-ups on offline users, message ordering, 10M concurrent sockets, and group fan-out"
+  ],
+  "steps": [
+    {
+      "show": [],
+      "metrics": {},
+      "short": "What Is It?",
+      "tag": "PROBLEM",
+      "title": "First, feel what makes real-time chat feel magical to everyday users",
+      "scene": {
+        "kind": "chat-intro",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "What Is It?",
+        "moments": [
+          {
+            "label": "1 · The Pain",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Problem first · End-user view</span><div class=\"rp-flow\"><code>Keep refreshing inbox</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Slow replies · No clue if seen</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Passing <b>paper letters through a slow postbox</b> when Maya and Leo are standing in the same building — they have to keep opening the mailbox just to check if the other wrote back!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why email and manual refresh feel broken for chatting</small>Before real-time chat, checking for replies meant pulling down to refresh over and over. Maya never knew if Leo was online, typing, or had even received her message. Press <b>Next</b> (or tap <b>↑</b> on Maya's phone) to send a live message!</div>"
+          },
+          {
+            "label": "2 · Type & Send",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">User action · Instant send</span><div class=\"rp-flow\"><code>Maya taps Send ↑</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Bubble appears + single check ✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Handing a note directly to a <b>lightning-fast runner</b> who stamps it “Received” the moment it leaves Maya's hand!</div><div class=\"rp-card\" data-kind=\"what\"><small>What happens the instant Maya taps Send</small>Her message bubble appears immediately on Maya's screen so the app never feels sluggish. A single check (<b>✓</b>) confirms the chat app safely saved her message — even if Leo flips his phone into <b>Airplane Mode</b>.</div>"
+          },
+          {
+            "label": "3 · Live Delivery",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Issue resolved · Instant pop-in</span><div class=\"rp-flow\"><code>Open live channel</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Leo sees bubble in a split second + ✓✓</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Talking over a <b>walkie-talkie that stays tuned to Leo's channel</b> — the moment Maya speaks, Leo's speaker plays it right away with zero dialing!</div><div class=\"rp-card\" data-kind=\"what\"><small>How the problem is now solved</small>Because Leo's phone keeps a live open connection, the bubble pops onto his screen in a split second with zero refreshing, and Maya's phone flips to double checks (<b>✓✓</b>). Try toggling <b>Airplane Mode</b> on Leo's phone to see messages wait safely and burst through when he reconnects!</div>"
+          },
+          {
+            "label": "4 · Read Receipts",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">End payoff · Presence & receipts</span><div class=\"rp-flow\"><code>Leo opens chat</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Blue checks ✓✓ + Online dot + Typing…</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Seeing Leo <b>nod across the table and pick up a pen</b> — Maya knows he read her note and is writing back right now!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why chat feels like a real conversation</small>The moment Leo opens the thread, Maya's checks turn <b>blue ✓✓</b>, the green <b>Online</b> dot shows he is active, and <b>typing…</b> bounces live until Leo taps a quick reply. WhatsApp, iMessage, Slack, and Discord all deliver this exact four-step loop.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Walk through 1→4 to feel what everyday users expect from real-time chat before opening the backend."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Core Design",
+      "tag": "PROBLEM",
+      "title": "Two jobs every chat system must nail: Live Socket vs Inbox Store",
+      "scene": {
+        "kind": "chat-pillars",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Core Design",
+        "moments": [
+          {
+            "label": "1 · Live Socket (Online)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Hot live path · < 100 ms delivery</span><div class=\"rp-flow\"><code>Phone A ⇄ WebSocket Gateway ⇄ Phone B</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Instant two-way push · Zero polling</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Keeping a <b>phone call line open all afternoon</b> instead of hanging up and redialing every two seconds just to ask “Did you say anything?”</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Live Socket (Online) path does</small>Normal <b>HTTP (Hypertext Transfer Protocol)</b> only lets the client ask and the server reply — the server cannot push a new message first. Instead, every online phone opens one persistent <b>WebSocket</b> connection over <b>TCP (Transmission Control Protocol)</b> + <b>TLS (Transport Layer Security)</b> to a Chat Gateway. When Alice sends a message, the server pushes a compact <b>JSON (JavaScript Object Notation)</b> frame straight down Bob's open socket in under <b>100 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this is the hardest scaling twist</small>Unlike stateless web servers, Chat Gateways are <b>stateful</b>: each gateway holds tens of thousands of open sockets in <b>RAM (Random Access Memory)</b>, so the backend must remember <i>which</i> gateway owns Bob's live connection.</div>"
+          },
+          {
+            "label": "2 · Inbox Store (Offline)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Durable path · Zero lost messages</span><div class=\"rp-flow\"><code>Save to Message DB + Push Alert</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Phone reconnects → Sync missed bubbles</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Dropping a package into a <b>locked apartment parcel locker</b> and buzzing the tenant's phone — even if they are on a flight, every parcel waits safely in order until they get home!</div><div class=\"rp-card\" data-kind=\"what\"><small>What the Inbox Store (Offline) path does</small>Phones lose signal in elevators, subways, and airplanes constantly. Before delivering any bubble, the Chat Service writes it durably to the <b>Message DB (Database)</b>. If Bob has no active socket, we trigger a mobile push alert via <b>APNs (Apple Push Notification service)</b> or <b>FCM (Firebase Cloud Messaging)</b>. When Bob's app reconnects, it sends its last seen <code>message_id</code> and downloads every missed message in exact order.</div><div class=\"rp-card\" data-kind=\"good\"><small>Bonus win: multi-device sync</small>Because every chat's source of truth lives in the durable <b>DB (Database)</b>, opening Slack or WhatsApp Web on a laptop fetches the exact same ordered history effortlessly.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click Live Socket (Online) and Inbox Store (Offline) to see the two halves that power every modern chat app."
+      ],
+      "learned": 1
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scope & Sizing",
+      "tag": "TECHNIQUE",
+      "title": "Size users, live sockets, QPS, storage, RAM, and message IDs first",
+      "scene": {
+        "kind": "chat-sizing",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scope & Sizing",
+        "moments": [
+          {
+            "label": "1 · Scope & SLAs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Clarify before drawing</span><div class=\"rp-flow\"><code>1:1 + Groups (≤ 500) + Online + Receipts</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Target: < 100 ms p99 · Zero lost msgs</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking whether you are designing a <b>neighborhood coffee shop or an airport terminal</b> before pouring concrete — locking scope saves 20 minutes in an interview!</div><div class=\"rp-card\" data-kind=\"what\"><small>Functional & non-functional scope</small><b>In scope:</b> 1:1 chat, small group chats (up to 500 members), online presence indicators, delivery/read receipts, offline push alerts, and multi-device history.<br/><b>Out of scope for MVP (Minimum Viable Product):</b> voice/video calling and full-text search indexing (mention them briefly as follow-ups).<br/><b>Non-functional SLA (Service Level Agreement):</b> under <b>100 ms (milliseconds)</b> <b>p99 (99th percentile)</b> live delivery, strict per-chat ordering, and <b>HA (High Availability)</b> with zero lost messages.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviews reward clear SLAs</small>Saying “under 100 ms live delivery + zero lost offline messages” immediately justifies both persistent WebSockets and a durable write-heavy database.</div>"
+          },
+          {
+            "label": "2 · 50M DAU · 10M Live",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Concurrency math · Open sockets</span><div class=\"rp-flow\"><code>50M DAU (Daily Active Users)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">~10M concurrent sockets online at peak</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>city of 50 million commuters</b> where roughly 1 in 5 people (10 million) are on the highway at the exact same rush-hour minute!</div><div class=\"rp-card\" data-kind=\"what\"><small>Turning daily users into peak live connections</small>Suppose our chat app serves <b>50 million DAU (Daily Active Users)</b>. Not everyone has the app open at the same second — typically ~20% are connected simultaneously during evening peak, giving <b>~10 million concurrent open WebSockets</b>.<br/>Unlike a web blog where connections close after 50 ms, these 10 million <b>TCP (Transmission Control Protocol)</b> connections stay open for hours.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this number decides</small>Holding 10 million persistent connections is the #1 reason we separate lightweight <b>WebSocket Gateways</b> from business-logic <b>Chat Services</b>.</div>"
+          },
+          {
+            "label": "3 · 58K Msg/s · 200K Peak",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Throughput math · Write-heavy</span><div class=\"rp-flow\"><code>50M × 100 msgs/day = 5B msgs/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">~58K QPS avg · ~200K QPS peak</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>busy postal sorting hub</b> where 58,000 letters arrive every normal second — and 200,000 flood in per second right at midnight on New Year's Eve!</div><div class=\"rp-card\" data-kind=\"what\"><small>Back-of-the-envelope QPS (Queries Per Second)</small>• <b>Daily volume:</b> 50M <b>DAU (Daily Active Users)</b> × 100 messages/day = <b>5 billion messages/day</b>.<br/>• <b>Average rate:</b> 5 billion ÷ 86,400 seconds ≈ <b>~58,000 QPS (Queries Per Second)</b>.<br/>• <b>Peak burst (3–4×):</b> plan for <b>~200,000 QPS (Queries Per Second)</b> during holidays, sports finals, or morning work rushes.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why chat is write-heavy, not read-heavy</small>Unlike a URL shortener (100:1 reads), chat writes almost every message to disk immediately while recent messages are read mostly in real time. That demands a <b>write-optimized DB (Database)</b> like Cassandra or ScyllaDB.</div>"
+          },
+          {
+            "label": "4 · 180 TB Storage",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">1-year text storage sizing</span><div class=\"rp-flow\"><code>5B msgs/day × 100 B = 500 GB/day</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-warn\">× 365 days ≈ 180 TB/year raw</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Filing <b>500 gigabytes of text receipts every single day</b> — you keep the tiny text slips in fast filing cabinets and move giant photo albums into a separate warehouse!</div><div class=\"rp-card\" data-kind=\"what\"><small>How text storage hits 180 TB (terabytes) per year</small>• <b>Average message row:</b> text + sender ID + chat ID + timestamp ≈ <b>100 B (bytes)</b>.<br/>• <b>Daily raw storage:</b> 5 billion × 100 B = <b>500 GB (gigabytes) per day</b>.<br/>• <b>Yearly raw storage:</b> 500 <b>GB (gigabytes)</b> × 365 ≈ <b>~180 TB (terabytes) per year</b> (and ~540 <b>TB (terabytes)</b> with 3× replication!).<br/>• <b>Photos & videos:</b> never store blobs inside the message DB — upload media to Object Storage (like S3) + <b>CDN (Content Delivery Network)</b> and store only the short media link in the message row.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this number decides</small><b>180 TB (terabytes)</b> per year cannot live on one server — we horizontally shard the <b>DB (Database)</b> by <code>conversation_id</code>.</div>"
+          },
+          {
+            "label": "5 · Gateway RAM Math",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Socket memory budget</span><div class=\"rp-flow\"><code>10M sockets × ~20 KB = ~200 GB RAM</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">200 gateways × 50K sockets each</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Counting <b>how many restaurant tables fit in one room</b>: if each table needs 2 square meters, you know right away how many dining rooms to rent!</div><div class=\"rp-card\" data-kind=\"what\"><small>Sizing the WebSocket Gateway fleet</small>Each open <b>TCP (Transmission Control Protocol)</b> + <b>TLS (Transport Layer Security)</b> + WebSocket connection consumes roughly <b>~20 KB (kilobytes)</b> of kernel and app buffer <b>RAM (Random Access Memory)</b>.<br/>• <b>Total fleet memory:</b> 10 million sockets × 20 KB ≈ <b>~200 GB (gigabytes) of RAM (Random Access Memory)</b>.<br/>• <b>Per gateway box:</b> running <b>50,000 live sockets per gateway</b> takes only ~1 <b>GB (gigabytes)</b> of socket buffers plus headroom → roughly <b>200 gateway servers</b> (plus 20–30% spare capacity for rolling deploys and node failures).</div><div class=\"rp-card\" data-kind=\"why\"><small>Why 50K per box instead of 1M per box</small>Keeping each gateway around 50K–100K sockets limits the <b>blast radius</b>: if one machine reboots, only 0.5% of users reconnect instead of a massive thundering herd.</div>"
+          },
+          {
+            "label": "6 · Ordering IDs",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Time-sortable unique IDs</span><div class=\"rp-flow\"><code>Per-chat Sequence / Snowflake ID</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Consistent order on every device</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Numbering every page of a shared notebook <b>Page 1, Page 2, Page 3</b> at the front desk instead of trusting everyone's slightly fast or slow wristwatches!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why wall-clock timestamps fail at ordering</small>Phones have drifted clocks (often seconds off), and even backend servers drift by milliseconds. If Alice's reply gets an earlier timestamp than Bob's question, the conversation reads backwards!<br/>Fix: assign each message a <b>64-bit time-sortable Snowflake ID</b> or a <b>per-conversation monotonic sequence number</b> on the server, and cluster <b>DB (Database)</b> rows by <code>(conversation_id, message_id)</code>.</div><div class=\"rp-card\" data-kind=\"good\"><small>Zero duplicate bubbles on retry</small>Clients also attach a random <code>client_msg_id</code>: if a flaky mobile network sends the same message twice, the server deduplicates it cleanly.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "From 50M daily users to exact hardware and ID sizing",
+        "subtitle": "How concurrency, write throughput, storage, and socket memory shape the architecture",
+        "chain": [
+          "50M DAU → 10M Sockets",
+          "200K Peak Msg/s",
+          "180 TB/yr Text DB",
+          "200 Gateways (~200 GB RAM)",
+          "Per-Chat Ordered IDs"
+        ],
+        "items": [
+          {
+            "badge": "Sockets",
+            "label": "10M live WebSockets (~200 gateways)",
+            "detail": "20 KB per TCP/TLS socket ≈ 200 GB RAM across ~200 stateful gateway servers at 50K sockets each.",
+            "tone": "warn"
+          },
+          {
+            "badge": "QPS",
+            "label": "58K average · 200K peak QPS (Queries Per Second)",
+            "detail": "Write-heavy 5B messages/day workload demands a horizontally sharded, append-friendly database.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Storage",
+            "label": "180 TB (terabytes) per year raw text",
+            "detail": "500 GB/day text lives in Cassandra partitioned by conversation_id; photos/videos live in Object Storage + CDN.",
+            "tone": "info"
+          },
+          {
+            "badge": "Order",
+            "label": "Snowflake / per-chat sequence IDs + client_msg_id",
+            "detail": "Prevents out-of-order bubbles from clock skew and blocks duplicate sends on mobile retries.",
+            "tone": "ok"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to size daily users, live sockets, peak QPS, yearly storage, gateway RAM, and ordering IDs."
+      ],
+      "learned": 2
+    },
+    {
+      "show": [
+        "users",
+        "lb",
+        "ws1",
+        "ws2",
+        "chat",
+        "presence",
+        "db",
+        "queue",
+        "push"
+      ],
+      "metrics": {},
+      "short": "System Diagram",
+      "tag": "TECHNIQUE",
+      "title": "Live system map: why every box exists & what breaks without it",
+      "sectionLabel": "System Diagram",
+      "promoteFocus": true,
+      "autoPlay": true,
+      "zoom": 0.78,
+      "flows": [
+        {
+          "from": "users",
+          "to": "lb",
+          "kind": "request",
+          "count": 3,
+          "speed": 0.55,
+          "label": "WSS"
+        },
+        {
+          "from": "lb",
+          "to": "ws1",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.52
+        },
+        {
+          "from": "lb",
+          "to": "ws2",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.52
+        },
+        {
+          "from": "ws1",
+          "to": "chat",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.55,
+          "label": "send"
+        },
+        {
+          "from": "chat",
+          "to": "presence",
+          "kind": "lookup",
+          "count": 2,
+          "speed": 0.6,
+          "label": "where is Bob?"
+        },
+        {
+          "from": "chat",
+          "to": "db",
+          "kind": "request",
+          "count": 2,
+          "speed": 0.48,
+          "label": "save"
+        },
+        {
+          "from": "chat",
+          "to": "ws2",
+          "kind": "response",
+          "count": 2,
+          "speed": 0.55,
+          "label": "push"
+        },
+        {
+          "from": "chat",
+          "to": "queue",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.36,
+          "label": "offline"
+        },
+        {
+          "from": "queue",
+          "to": "push",
+          "kind": "health",
+          "count": 1,
+          "speed": 0.36,
+          "label": "alert"
+        }
+      ],
+      "captions": {
+        "presence": "user → gateway",
+        "db": "180 TB/yr"
+      },
+      "explains": "db",
+      "text": [
+        "Step through each box below to see what it does, why we added it, and its trade-off or drawback."
+      ],
+      "focus": [
+        {
+          "id": "full",
+          "label": "1 · Map",
+          "title": "Full Real-Time Chat Architecture — End to End",
+          "html": true,
+          "view": {
+            "explains": "db",
+            "show": [
+              "users",
+              "lb",
+              "ws1",
+              "ws2",
+              "chat",
+              "presence",
+              "db",
+              "queue",
+              "push"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "WSS"
+              },
+              {
+                "from": "lb",
+                "to": "ws1",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52
+              },
+              {
+                "from": "lb",
+                "to": "ws2",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52
+              },
+              {
+                "from": "ws1",
+                "to": "chat",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.55,
+                "label": "send"
+              },
+              {
+                "from": "chat",
+                "to": "presence",
+                "kind": "lookup",
+                "count": 2,
+                "speed": 0.6,
+                "label": "lookup"
+              },
+              {
+                "from": "chat",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "save"
+              },
+              {
+                "from": "chat",
+                "to": "ws2",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.55,
+                "label": "deliver"
+              },
+              {
+                "from": "chat",
+                "to": "queue",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.36,
+                "label": "offline"
+              },
+              {
+                "from": "queue",
+                "to": "push",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.36,
+                "label": "alert"
+              }
+            ],
+            "captions": {
+              "presence": "user → gateway",
+              "db": "180 TB/yr"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Live Blueprint · 10M sockets · 200K peak QPS</span><div class=\"rp-flow\"><code>Users → L4 LB → Gateways → Chat Service</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Presence Redis + Message DB + Sync Queue → Push</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A giant <b>hotel switchboard</b>: guests stay connected to floor receptionists (<b>Chat Gateways</b>), the central desk (<b>Chat Service</b>) logs every note in the ledger (<b>Message DB</b>), checks the room board (<b>Presence Redis</b>) to see which floor your friend is on, and drops an alert in the mailroom (<b>Sync Queue → Push</b>) if they stepped out!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added these 7 layers</small>Press <b>Next point →</b> (or click any pill below) to inspect each component one by one: why it exists in a 50M-user chat system and what trade-off or drawback it introduces.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off of the full map</small>Splitting stateful gateways from stateless services adds internal network hops and requires careful connection draining during deploys — but without this split, scaling to 10 million sockets is impossible.</div>"
+        },
+        {
+          "id": "gateway",
+          "label": "2 · Gateway",
+          "title": "L4 Load Balancer & WebSocket Gateways — Holding 10M Live Connections",
+          "html": true,
+          "view": {
+            "explains": "ws2",
+            "show": [
+              "users",
+              "lb",
+              "ws1",
+              "ws2"
+            ],
+            "flows": [
+              {
+                "from": "users",
+                "to": "lb",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.55,
+                "label": "TLS + WSS"
+              },
+              {
+                "from": "lb",
+                "to": "ws1",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "Alice"
+              },
+              {
+                "from": "lb",
+                "to": "ws2",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.52,
+                "label": "Bob"
+              }
+            ],
+            "captions": {
+              "lb": "L4 sticky TCP",
+              "ws2": "50K sockets/box"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Edge Layer · Stateful WebSocket Fleet</span><div class=\"rp-flow\"><code>10M phones → L4 Load Balancer</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">~200 Gateways × 50K sockets each</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>call center with 200 switchboard operators</b>, each wearing a headset that keeps 50,000 live phone lines plugged in and ready to whisper messages instantly!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added L4 (Layer 4) Load Balancer + Chat Gateways</small>The <b>L4 (Layer 4) Load Balancer</b> distributes long-lived <b>TCP (Transmission Control Protocol)</b> + <b>TLS (Transport Layer Security)</b> connections evenly across ~200 lightweight <b>Chat Gateways</b>. Keeping gateways thin (only socket framing, heartbeats, and auth) lets each box hold <b>50,000 sockets in ~1 GB (gigabytes) of RAM (Random Access Memory)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Gateways are <b>stateful</b>: you cannot abruptly kill a gateway during a deploy without dropping 50,000 users at once. You must <b>gracefully drain</b> connections with jittered reconnects so clients do not cause a thundering herd.</div>"
+        },
+        {
+          "id": "chat",
+          "label": "3 · Chat Svc",
+          "title": "Stateless Chat Service — Ordering, Persistence & Cross-Gateway Routing",
+          "html": true,
+          "view": {
+            "explains": "chat",
+            "show": [
+              "ws1",
+              "ws2",
+              "chat",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "ws1",
+                "to": "chat",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.55,
+                "label": "Alice msg"
+              },
+              {
+                "from": "chat",
+                "to": "db",
+                "kind": "request",
+                "count": 2,
+                "speed": 0.48,
+                "label": "write first"
+              },
+              {
+                "from": "chat",
+                "to": "ws2",
+                "kind": "response",
+                "count": 2,
+                "speed": 0.55,
+                "label": "forward to Bob"
+              }
+            ],
+            "captions": {
+              "chat": "assign ID + route"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Core Logic · Stateless & Horizontally Scalable</span><div class=\"rp-flow\"><code>Gateway 1 → Chat Service → Message DB</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Ack ✓ to Alice · Forward to Gateway 2</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>central mailroom dispatcher</b> who stamps every envelope with a sequence number, files a photocopy in the vault, and hands the original to whichever floor receptionist has Bob on the line!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a separate stateless Chat Service</small>Alice is connected to <b>Gateway 1</b> while Bob is connected to <b>Gateway 2</b>. The stateless <b>Chat Service</b> validates membership, assigns the per-chat ordered <code>message_id</code>, writes durably to the <b>Message DB (Database)</b>, sends Alice her single check (<b>✓</b>), and forwards the bubble to Bob's gateway. Because it holds zero sockets, we can autoscale and deploy it freely without disconnecting anyone!</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Adds one extra internal network hop (~1–2 <b>ms (milliseconds)</b>) between the gateway and the database, and must deduplicate retried messages using <code>client_msg_id</code> so flaky phones never create twin bubbles.</div>"
+        },
+        {
+          "id": "presence",
+          "label": "4 · Presence",
+          "title": "Presence & Session Redis — Knowing Who Is Online & On Which Gateway",
+          "html": true,
+          "view": {
+            "explains": "presence",
+            "show": [
+              "ws1",
+              "chat",
+              "presence"
+            ],
+            "flows": [
+              {
+                "from": "ws1",
+                "to": "chat",
+                "kind": "health",
+                "count": 1,
+                "speed": 0.42,
+                "label": "heartbeat 30s"
+              },
+              {
+                "from": "chat",
+                "to": "presence",
+                "kind": "lookup",
+                "count": 3,
+                "speed": 0.62,
+                "label": "Bob → ws2"
+              }
+            ],
+            "captions": {
+              "presence": "45s TTL · RAM"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Routing & Status · Sub-Millisecond RAM Lookup</span><div class=\"rp-flow\"><code>GET session:bob → ws2 (online)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Missing key → offline → Push Queue</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>An <b>office whiteboard with magnetic name tags</b>: every 30 seconds each person taps their magnet to prove they are still at Desk #2 — if they walk away, their tag automatically drops off after 45 seconds!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added Presence Redis</small>To deliver Alice's message across 200 gateways, the Chat Service needs an instant (< 1 <b>ms (milliseconds)</b>) lookup: <code>user_id → gateway_id</code> plus online status. Every client sends a tiny heartbeat every 30 seconds that refreshes a <b>45-second TTL (Time To Live)</b> key in <b>Redis RAM (Random Access Memory)</b>. If the key expires, Bob is cleanly marked offline.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small><b>Two real catches:</b> (1) Heartbeats from 10 million users generate ~333K Redis refreshes/sec (so shard Redis cleanly); (2) broadcasting “Bob came online” to 500 friends can cause a fan-out storm — fetch presence lazily only for friends currently visible on screen!</div>"
+        },
+        {
+          "id": "db",
+          "label": "5 · Msg DB",
+          "title": "Message Database (Cassandra / ScyllaDB) — Storing 180 TB/Year at 200K QPS",
+          "html": true,
+          "view": {
+            "explains": "db",
+            "show": [
+              "chat",
+              "db"
+            ],
+            "flows": [
+              {
+                "from": "chat",
+                "to": "db",
+                "kind": "request",
+                "count": 3,
+                "speed": 0.52,
+                "label": "append msg"
+              }
+            ],
+            "captions": {
+              "db": "key: (chat_id, msg_id)"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"info\">Durable Storage · Write-Heavy Wide-Column Store</span><div class=\"rp-flow\"><code>Partition: conversation_id · Sort: message_id</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">200K writes/s + fast recent scroll</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Giving every chat thread its own <b>chronological diary notebook</b>: adding a new line to the bottom of the page takes a split second, and flipping back one page to read yesterday's chat is instant!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a wide-column Message DB (Database)</small>Chat produces <b>200,000 peak writes/s</b> and <b>180 TB (terabytes) per year</b>, with almost zero complex table joins. A wide-column store like Cassandra or ScyllaDB appends writes in memory first (<b>LSM-tree (Log-Structured Merge-tree)</b>) and partitions rows by <code>conversation_id</code> sorted by <code>message_id</code> — making both writes and “load last 50 messages” blazingly fast.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Partitioning by <code>conversation_id</code> means a hyper-active 100K-member channel can create a <b>hot partition</b> over years. Fix: add a time bucket to the partition key — <code>(conversation_id, year_month)</code> — so partitions stay small and balanced.</div>"
+        },
+        {
+          "id": "queue",
+          "label": "6 · Queue",
+          "title": "Sync & Fan-Out Queue (Kafka) — Buffering Group Fan-Out & Offline Jobs",
+          "html": true,
+          "view": {
+            "explains": "queue",
+            "show": [
+              "chat",
+              "queue",
+              "push"
+            ],
+            "flows": [
+              {
+                "from": "chat",
+                "to": "queue",
+                "kind": "health",
+                "count": 3,
+                "speed": 0.45,
+                "label": "fan-out / offline"
+              },
+              {
+                "from": "queue",
+                "to": "push",
+                "kind": "health",
+                "count": 2,
+                "speed": 0.4,
+                "label": "consume"
+              }
+            ],
+            "captions": {
+              "queue": "async buffer"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"warn\">Async Layer · Decouple Slow Downstream Work</span><div class=\"rp-flow\"><code>Chat Service → Kafka Queue</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Group fan-out + Push workers drain smoothly</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>restaurant kitchen order rail</b>: the waiter clips the ticket up and walks straight back to serve the next table instead of standing in the kitchen waiting for 500 burgers to grill!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a Sync Queue (Kafka)</small>When someone posts in a 500-person group or messages an offline friend, the Chat Service must never block waiting on 500 gateway deliveries or slow third-party push servers. Publishing an event onto a durable <b>Kafka queue</b> absorbs spikes, guarantees retries if a worker crashes, and keeps the sender's check mark under <b>100 ms (milliseconds)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Adds queue lag during extreme spikes and requires <b>at-least-once idempotent consumers</b> so a retried queue message never sends two duplicate push banners to Bob's lock screen.</div>"
+        },
+        {
+          "id": "push",
+          "label": "7 · Push",
+          "title": "Push Notification Service (APNs / FCM) — Waking Offline Phones",
+          "html": true,
+          "view": {
+            "explains": "push",
+            "show": [
+              "queue",
+              "push"
+            ],
+            "flows": [
+              {
+                "from": "queue",
+                "to": "push",
+                "kind": "health",
+                "count": 3,
+                "speed": 0.45,
+                "label": "APNs / FCM"
+              }
+            ],
+            "captions": {
+              "push": "wake sleeping apps"
+            }
+          },
+          "text": "<span class=\"rp-pill\" data-tone=\"ok\">Offline Reach · OS-Level Delivery</span><div class=\"rp-flow\"><code>Offline user → Push Workers</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">APNs (iOS) / FCM (Android) lock-screen alert</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Tapping a friend's <b>front doorbell when their walkie-talkie is turned off</b> — the phone's operating system wakes up, flashes a banner, and lets them open the chat to catch up!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we added a dedicated Push Service</small>Mobile operating systems freeze background apps to save battery, closing our WebSocket. When Presence Redis shows Bob is offline, Push Workers call Apple's <b>APNs (Apple Push Notification service)</b> or Google's <b>FCM (Firebase Cloud Messaging)</b> with a short preview. Tapping the banner reconnects Bob's WebSocket and syncs missed messages from the <b>Message DB (Database)</b>.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Drawback / Trade-off</small>Third-party push gateways are <b>best-effort</b> (they can throttle, delay, or drop banners) and enforce small payload limits — so push notifications are only a <i>wake-up nudge</i>, never the primary message store.</div>"
+        }
+      ],
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "End-to-end Real-Time Chat system diagram",
+        "subtitle": "Every component from user phone to WebSocket gateways, Redis presence, Cassandra storage, and offline push",
+        "chain": [
+          "Users (10M Sockets)",
+          "L4 Load Balancer",
+          "WebSocket Gateways",
+          "Stateless Chat Service",
+          "Presence Redis + Cassandra DB",
+          "Kafka Queue → APNs/FCM Push"
+        ],
+        "items": [
+          {
+            "badge": "Edge",
+            "label": "L4 Load Balancer + 200 WebSocket Gateways",
+            "detail": "Terminates TLS and holds 50K persistent sockets per gateway (~200 GB RAM total) with graceful drain.",
+            "tone": "info"
+          },
+          {
+            "badge": "Core",
+            "label": "Stateless Chat Service",
+            "detail": "Assigns per-chat sequence IDs, writes durably first, and routes bubbles across gateways.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Presence",
+            "label": "Presence & Session Redis (45s TTL)",
+            "detail": "Maps user_id → gateway_id in < 1 ms and tracks online/offline status via 30-second heartbeats.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Storage",
+            "label": "Cassandra / ScyllaDB Message DB (180 TB/yr)",
+            "detail": "Write-heavy wide-column DB partitioned by (conversation_id, year_month) and clustered by message_id.",
+            "tone": "info"
+          },
+          {
+            "badge": "Offline",
+            "label": "Kafka Sync Queue + Push Service (APNs / FCM)",
+            "detail": "Decouples group fan-out and wakes sleeping offline phones without slowing the live send path.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "learned": 2
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Full Architecture",
+      "tag": "TECHNIQUE",
+      "title": "Evolve from broken HTTP polling to 10M-socket real-time chat",
+      "scene": {
+        "kind": "chat-architecture",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Full Architecture",
+        "moments": [
+          {
+            "label": "1 · HTTP Polling",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Stage 1 · Naive MVP (breaks fast)</span><div class=\"rp-flow\"><code>10M phones poll GET /messages every 1s</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">10M QPS of empty responses · Servers melt</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Kids in the backseat shouting <b>“Are we there yet?” every single second</b> — 99% of the time the answer is “No,” and the driver loses their mind!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why naive HTTP (Hypertext Transfer Protocol) polling fails</small>If 10 million phones ask <code>GET /messages</code> once every second, your servers get slammed with <b>10 million QPS (Queries Per Second)</b> — even though 99% of checks return “no new messages,” wasting battery, bandwidth, and database connections.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Where Stage 1 breaks</small>Empty polling burns 50× more server capacity than real chat traffic and still adds up to a full second of lag before a bubble shows up.</div>"
+          },
+          {
+            "label": "2 · WebSocket Gateways",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 2 · Persistent two-way tunnels</span><div class=\"rp-flow\"><code>L4 Load Balancer → 200 WebSocket Gateways</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero empty polls · < 100 ms live push</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Switching from knocking on the door every second to installing a <b>two-way intercom</b> — silence costs almost nothing, and the moment someone speaks, you hear it instantly!</div><div class=\"rp-card\" data-kind=\"what\"><small>How WebSocket Gateways fix the connection bottleneck</small>Each phone upgrades one <b>HTTP (Hypertext Transfer Protocol)</b> handshake into a persistent <b>WebSocket</b> over <b>TCP (Transmission Control Protocol)</b> + <b>TLS (Transport Layer Security)</b>. An <b>L4 (Layer 4) Load Balancer</b> spreads 10 million sockets across ~200 gateways (~50K sockets per box). Now idle users generate zero request storms.</div><div class=\"rp-card\" data-kind=\"good\"><small>Clean separation of duties</small>Gateways only hold sockets and forward frames to stateless <b>Chat Services</b>, so engineering teams can deploy chat features 20 times a day without disconnecting users.</div>"
+          },
+          {
+            "label": "3 · Session Routing",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 3 · Cross-gateway delivery</span><div class=\"rp-flow\"><code>Redis: user:bob → gw-42</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Chat Service pushes straight to gw-42</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Checking the <b>reception desk directory</b> to learn Bob is in Room 42 instead of knocking on all 200 hotel doors!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Alice on Gateway 1 reaches Bob on Gateway 2</small>When Bob connects to <code>gw-42</code>, the gateway writes <code>session:bob = gw-42</code> into <b>Redis RAM (Random Access Memory)</b>. When Alice sends a message from <code>gw-07</code>, the Chat Service looks up Bob's gateway in < 1 <b>ms (milliseconds)</b> and pushes the <b>JSON (JavaScript Object Notation)</b> payload directly to <code>gw-42</code>, which streams it down Bob's live socket.</div><div class=\"rp-card\" data-kind=\"why\"><small>What if Bob has 3 devices (phone + laptop + tablet)?</small>Store a small Redis set per user (<code>session:bob → [gw-42, gw-19]</code>) so the Chat Service fans out the bubble to every active device simultaneously.</div>"
+          },
+          {
+            "label": "4 · Durable Msg DB",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Stage 4 · Write-first wide-column DB</span><div class=\"rp-flow\"><code>Write (chat_id, msg_id) → Cassandra</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">200K writes/s · Zero lost bubbles</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Writing an order into the permanent kitchen ledger before shouting it out</b> — even if the waiter trips on the way to the table, the order is never lost!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why we persist before delivering</small>Every message is written to our partitioned <b>Message DB (Database)</b> (Cassandra or ScyllaDB) with primary key <code>((conversation_id, month_bucket), message_id)</code> before we send Alice her single check (<b>✓</b>). Because Cassandra appends sequentially to memory tables and commit logs, it absorbs <b>200,000 peak QPS (Queries Per Second)</b> smoothly and stores <b>180 TB (terabytes) per year</b> across shards.</div><div class=\"rp-card\" data-kind=\"good\"><small>Instant scroll-back</small>Because rows inside each partition are already sorted by <code>message_id</code>, fetching the latest 50 bubbles is a single sequential disk/cache read.</div>"
+          },
+          {
+            "label": "5 · Offline & Push",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Stage 5 · Sleeping phones & catch-up sync</span><div class=\"rp-flow\"><code>No active socket → Kafka → APNs/FCM</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Reconnect → GET /sync?after=last_id</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Leaving a <b>voicemail + text alert</b> when a friend's phone is off: the moment they land and turn off airplane mode, their phone downloads every missed message in exact order!</div><div class=\"rp-card\" data-kind=\"what\"><small>How offline delivery works without losing a single bubble</small>If Presence Redis returns no active gateway for Bob, the message is already safely saved in the <b>Message DB (Database)</b>. The Chat Service publishes a lightweight job to the <b>Kafka Sync Queue</b>, and Push Workers send a wake-up banner via <b>APNs (Apple Push Notification service)</b> or <b>FCM (Firebase Cloud Messaging)</b>. When Bob's app reconnects, it sends its last local <code>message_id</code> and pulls only the delta.</div><div class=\"rp-card\" data-kind=\"good\"><small>Why delta sync beats storing a separate offline queue per user</small>Using the main <b>Message DB (Database)</b> plus a per-device cursor avoids duplicating 180 <b>TB (terabytes)</b> of data and works identically whether Bob was offline for 5 seconds or 5 days.</div>"
+          },
+          {
+            "label": "6 · Presence & Heartbeat",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Stage 6 · Accurate online dots</span><div class=\"rp-flow\"><code>Client ping every 30s → Redis 45s TTL</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Clean offline detection · No ghost dots</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>dead-man's switch on a lighthouse</b>: as long as the keeper taps the button every 30 seconds, the green light stays on; if the power cuts out abruptly, the light automatically turns off 15 seconds later!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why TCP disconnect alone is not enough</small>When a phone enters a subway tunnel or dies from a dead battery, it never sends a polite <b>TCP (Transmission Control Protocol)</b> close packet! Instead, clients send a tiny heartbeat every <b>30 seconds</b> to refresh a <b>45-second TTL (Time To Live)</b> key in Redis. If two heartbeats miss, Redis expires the key automatically and marks the user offline.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid the presence broadcast storm</small>Never push “Alice is online” to all 500 of her contacts every time her phone locks and unlocks. Fetch online status lazily only for the 10–15 chats currently visible on screen.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Evolution from naive HTTP polling to resilient 10M-socket chat",
+        "subtitle": "How WebSocket gateways, Redis session maps, Cassandra storage, Kafka push, and heartbeats fit together",
+        "chain": [
+          "WebSocket Gateways",
+          "Redis Session Map",
+          "Cassandra Msg DB",
+          "Kafka + APNs/FCM Push",
+          "30s Heartbeat (45s TTL)"
+        ],
+        "items": [
+          {
+            "badge": "Sockets",
+            "label": "200 Stateful WebSocket Gateways",
+            "detail": "Replaces wasteful 10M QPS HTTP polling with persistent two-way TCP/TLS tunnels (< 100 ms delivery).",
+            "tone": "ok"
+          },
+          {
+            "badge": "Routing",
+            "label": "Redis Session Map (user_id → gateway_id)",
+            "detail": "Locates a recipient's active gateway(s) in < 1 ms for instant cross-gateway and multi-device push.",
+            "tone": "info"
+          },
+          {
+            "badge": "Storage",
+            "label": "Write-First Cassandra Message DB",
+            "detail": "Persists 200K peak writes/s partitioned by (conversation_id, month_bucket) before sending ✓.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Offline",
+            "label": "Kafka Push Queue + Delta Catch-Up Sync",
+            "detail": "Alerts sleeping phones via APNs/FCM and syncs missed bubbles by last seen message_id on reconnect.",
+            "tone": "warn"
+          }
+        ]
+      },
+      "text": [
+        "Step through 1→6 to evolve from broken HTTP polling to WebSockets, session routing, Cassandra, offline push, and heartbeats."
+      ],
+      "learned": 3
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Trade-offs & Scale",
+      "tag": "TECHNIQUE",
+      "title": "Four deep trade-offs interviewers probe on WhatsApp & Slack",
+      "scene": {
+        "kind": "chat-tradeoffs",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Trade-offs & Scale",
+        "moments": [
+          {
+            "label": "1/4 · WebSocket vs SSE",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Transport protocol comparison</span><div class=\"rp-flow\"><code>WebSocket (full-duplex) vs SSE (1-way)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Pick WebSocket for active 2-way chat</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>two-way walkie-talkie (WebSocket)</b> versus a <b>radio broadcast (SSE)</b> where you can listen live, but you still have to mail a postcard every time you want to talk back!</div><div class=\"rp-card\" data-kind=\"what\"><small>Comparing WebSocket, SSE (Server-Sent Events), and Long Polling</small>• <b>WebSocket:</b> full-duplex (both sides send anytime) over a single <b>TCP (Transmission Control Protocol)</b> socket with tiny 2–6 byte framing — ideal for high-frequency chat, typing indicators, and receipts.<br/>• <b>SSE (Server-Sent Events):</b> server-to-client push only over standard <b>HTTP (Hypertext Transfer Protocol)</b>; sends must still use separate <code>POST</code> requests (great for live news feeds or AI streaming, slightly clunkier for rapid chat).<br/>• <b>Long Polling:</b> fallback when strict corporate firewalls block WebSockets, but repeats HTTP headers on every bubble.</div><div class=\"rp-card\" data-kind=\"good\"><small>Practical production answer</small>Use <b>WebSockets</b> as the primary transport and fall back to HTTP long polling only on restrictive networks.</div>"
+          },
+          {
+            "label": "2/4 · Message Ordering",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Strict per-chat order + deduplication</span><div class=\"rp-flow\"><code>Per-chat sequence ID + client_msg_id</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">No jumped bubbles · No duplicate retries</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Stamping every bank deposit slip with a <b>unique receipt number at the teller window</b> — even if you accidentally hand the teller a photocopy twice, they spot the duplicate and keep your balance exact!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why global ordering is unnecessary — and per-chat ordering wins</small>Users do not care whether Alice's message in Chat A arrived 2 <b>ms (milliseconds)</b> before Carol's message in Chat B. They only care that bubbles inside <i>one conversation</i> appear in the same order on every phone! Assign a <b>per-conversation monotonic sequence ID</b> (or Snowflake ID) on the server, and check the sender's <code>client_msg_id</code> in a short-lived Redis dedup set so mobile retries never duplicate bubbles.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why client timestamps fail</small>A phone with a clock 5 minutes slow would insert new replies above old messages — always trust the server-assigned sequence ID for ordering.</div>"
+          },
+          {
+            "label": "3/4 · Group Fan-Out",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Small groups vs 100K mega channels</span><div class=\"rp-flow\"><code>≤ 500 members: Fan-out on write</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">100K channel: Fan-out on read (pull)</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Hand-delivering flyers to 50 neighbors</b> (fast and personal) versus <b>posting one announcement on the town-square bulletin board</b> for 100,000 citizens to read when they walk by!</div><div class=\"rp-card\" data-kind=\"what\"><small>Hybrid group fan-out strategy</small>• <b>Small groups (WhatsApp ≤ 500 members):</b> use <b>fan-out on write</b> via the Kafka Sync Queue — look up each member's gateway in Redis and push immediately (or trigger push alerts for offline members).<br/>• <b>Huge channels (Slack / Discord 10K–100K members):</b> fan-out on write would explode into 100,000 push events per single “hello”! Instead, store the message <b>once</b> in the channel's DB partition and let only currently viewing clients subscribe to a lightweight channel <b>Pub/Sub (Publish/Subscribe)</b> topic while others pull on open.</div><div class=\"rp-card\" data-kind=\"good\"><small>Senior interview signal</small>Calling out the <b>~500-member threshold</b> where you switch from fan-out-on-write to channel-pull instantly signals real production experience.</div>"
+          },
+          {
+            "label": "4/4 · Presence & Receipts",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Preventing metadata write storms</span><div class=\"rp-flow\"><code>Read cursor watermark (last_read_id)</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">1 row per user/chat — not 1 per message!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Placing <b>one bookmark on Page 42 of a book</b> instead of sticking 42 separate “I read this page” sticky notes on Pages 1 through 42!</div><div class=\"rp-card\" data-kind=\"what\"><small>Scaling read receipts and typing indicators cheaply</small>• <b>Read receipts:</b> never store a separate database row for every message read! Store a single <b>high-watermark cursor</b> <code>(conversation_id, user_id → last_read_msg_id)</code>. Every message with ID ≤ watermark is automatically marked blue ✓✓.<br/>• <b>Typing indicators:</b> keep them <b>ephemeral</b> — fire-and-forget over WebSocket with a 3-second client timeout and zero DB writes.<br/>• <b>Large groups:</b> disable “Seen by 482 people” and typing indicators past ~50 members to save massive bandwidth.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why this cuts DB load by 10×</small>Receipts and typing events can outnumber actual chat messages 5-to-1; watermarks and ephemeral frames keep them off disk.</div>"
+          }
+        ]
+      },
+      "flowOverview": {
+        "buttonLabel": "View full flow",
+        "title": "Four core trade-offs: transport, ordering, fan-out, and metadata",
+        "subtitle": "How to pick the right engineering trade-off before an interviewer asks",
+        "chain": [
+          "WebSocket (2-Way)",
+          "Per-Chat Seq ID + Dedup",
+          "Hybrid Group Fan-Out",
+          "Read Watermarks + TTL"
+        ],
+        "items": [
+          {
+            "badge": "Socket",
+            "label": "WebSocket over SSE / Long Polling",
+            "detail": "Full-duplex framing over one TCP/TLS socket minimizes latency and header overhead for active chat.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Order",
+            "label": "Server Sequence ID + client_msg_id",
+            "detail": "Eliminates phone clock skew and guarantees idempotent retries on spotty mobile networks.",
+            "tone": "ok"
+          },
+          {
+            "badge": "Groups",
+            "label": "Fan-Out on Write (≤ 500) vs Pull (100K)",
+            "detail": "Pushes fast to small groups while preventing 100K-message write storms in giant Slack/Discord channels.",
+            "tone": "warn"
+          },
+          {
+            "badge": "Meta",
+            "label": "Read Watermarks + Ephemeral Typing",
+            "detail": "Replaces per-message receipt rows with one cursor per user/chat and keeps typing off the DB.",
+            "tone": "info"
+          }
+        ]
+      },
+      "text": [
+        "Compare WebSocket vs SSE, per-chat ordering, hybrid group fan-out, and watermark receipts one decision at a time."
+      ],
+      "learned": 4
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Scenarios",
+      "tag": "SOLUTION",
+      "title": "Pick the right chat architecture for 4 real-world workloads",
+      "scene": {
+        "kind": "chat-choose",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Scenarios",
+        "moments": [
+          {
+            "label": "1:1 Private Chat",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: WebSocket + Cassandra + APNs/FCM</span><div class=\"rp-flow\"><code>Alice → GW → Chat Svc → DB + Bob GW</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">< 100 ms live · Instant offline push</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>private two-way intercom with an answering machine</b>: if your friend is home, they hear you right away; if they stepped out, the machine records it and pings their phone!</div><div class=\"rp-card\" data-kind=\"what\"><small>Why 1:1 WhatsApp-style chat is the cleanest baseline</small>With only 2 participants, there is zero fan-out amplification. Write once to Cassandra keyed by <code>(conversation_id, month_bucket)</code>, look up the other user's gateway in Redis, push over their live WebSocket (or trigger <b>APNs (Apple Push Notification service)</b> / <b>FCM (Firebase Cloud Messaging)</b> if offline), and update the single read-cursor watermark when opened.</div><div class=\"rp-card\" data-kind=\"good\"><small>End-to-end encryption bonus</small>For WhatsApp-style privacy, encrypt the message body on the sender's phone — servers route and store opaque ciphertext while still ordering and delivering reliably.</div>"
+          },
+          {
+            "label": "Small Team Group",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Best fit: Async Fan-Out on Write (Kafka)</span><div class=\"rp-flow\"><code>1 msg → Store once → Kafka fans out to ≤ 500</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Sender acks fast · All members synced</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>team captain dropping one memo into the office mailroom</b>: the captain walks away right away while the mailroom delivers copies to all 50 desks!</div><div class=\"rp-card\" data-kind=\"what\"><small>How to scale 50–500 person work or family groups</small>Save the message <b>once</b> in the group's <code>conversation_id</code> partition (never copy the message text 500 times!), then publish one event to Kafka. Group workers look up the 500 members' gateways in a single batched Redis <code>MGET</code> call, push to online members, and send push alerts to offline ones.</div><div class=\"rp-card\" data-kind=\"bad\"><small>Avoid this trap</small>Never loop synchronously over 500 members inside the HTTP/WebSocket request handler — one slow gateway would stall the sender's check mark.</div>"
+          },
+          {
+            "label": "Mega Channel (100K)",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Best fit: Channel Pub/Sub + Fan-Out on Read</span><div class=\"rp-flow\"><code>Store once → Active viewers stream · Others pull</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero 100K-user push storms</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>A <b>stadium scoreboard</b>: the operator updates one giant screen at the front instead of texting 100,000 fans individually every time a point is scored!</div><div class=\"rp-card\" data-kind=\"what\"><small>How Slack & Discord handle 100,000-member channels</small>At 100,000 members, fan-out on write and per-user push notifications will melt your push workers. Instead, store messages once in a time-bucketed channel partition, stream live updates only to gateways that currently have that channel open on screen, disable typing/read receipts, and let everyone else pull unread messages by cursor when they click the channel.</div><div class=\"rp-card\" data-kind=\"good\"><small>Keep push alerts opt-in</small>Only send mobile push notifications for explicit <code>@mentions</code> or direct replies in mega channels.</div>"
+          },
+          {
+            "label": "Flaky Mobile Network",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Best fit: Local Outbox + Idempotent Sync</span><div class=\"rp-flow\"><code>Offline queue + client_msg_id → Reconnect</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero lost texts · Zero duplicates</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Writing notes in a <b>numbered pocket notepad while underground on the subway</b> — the moment you step back into daylight, you hand over any unsent pages and ask for whatever you missed!</div><div class=\"rp-card\" data-kind=\"what\"><small>Surviving elevators, tunnels, and 3G packet drops</small>Mobile clients keep a local SQLite outbox queue. Unsent messages stay queued with a clock icon and a unique <code>client_msg_id</code>. When signal returns, the app reconnects with exponential backoff + jitter, resends queued messages (deduplicated server-side by <code>client_msg_id</code>), and calls <code>sync(after=last_seen_msg_id)</code> to pull every bubble missed while offline.</div><div class=\"rp-card\" data-kind=\"why\"><small>Why jittered reconnect matters</small>If a regional cell tower blips and 500,000 phones reconnect at the exact same millisecond without random jitter, they will <b>DDoS (Distributed Denial of Service)</b> your own Load Balancers!</div>"
+          }
+        ]
+      },
+      "text": [
+        "Click each real-world scenario to see how WebSockets, fan-out, watermarks, and mobile sync adapt to the workload."
+      ],
+      "learned": 5
+    },
+    {
+      "show": [],
+      "metrics": {},
+      "short": "Interview",
+      "tag": "RECAP",
+      "title": "The 30-second pitch and 4 follow-up questions interviewers ask",
+      "scene": {
+        "kind": "chat-interview",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "sectionLabel": "Interview whiteboard",
+        "moments": [
+          {
+            "label": "Full flow",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">30-second whiteboard pitch</span><div class=\"rp-flow\"><code>50M DAU · 10M Sockets · 200K QPS · 180 TB/yr</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Gateways + Redis Map + Cassandra + Kafka Push</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Explaining a modern post & intercom system in four breaths</b>: live headsets for online users, a directory board to find their desk, a permanent ledger for history, and a doorbell for offline phones!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“For a 50M <b>DAU (Daily Active Users)</b> chat system with 10M live users and 200K peak <b>QPS (Queries Per Second)</b>, I separate stateful <b>WebSocket Gateways</b> (~200 boxes holding 50K sockets each behind an <b>L4 (Layer 4) Load Balancer</b>) from stateless <b>Chat Services</b>. When Alice sends a message, the Chat Service assigns a per-chat sequence ID, persists it to a write-heavy <b>Message DB (Database)</b> like Cassandra partitioned by <code>(conversation_id, month_bucket)</code>, and checks <b>Presence Redis</b> (<code>user_id → gateway_id</code>, 45-second <b>TTL (Time To Live)</b>) to push live in under 100 <b>ms (milliseconds)</b> — or enqueues a Kafka job for <b>APNs (Apple Push Notification service)</b> / <b>FCM (Firebase Cloud Messaging)</b> if Bob is offline.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers love this</small>It hits stateful vs stateless separation, exact sizing, write-first durability, and offline push in 30 crisp seconds.</div>"
+          },
+          {
+            "label": "Q1 · Offline Users",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Follow-up 1 · Offline delivery & sync</span><div class=\"rp-flow\"><code>Write DB first → Kafka Push → Delta Sync</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Zero lost bubbles · Multi-device ready</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Dropping mail in a locked parcel box and texting a pickup code</b> — the parcel waits safely in order until the person unlocks the box!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Every message is written to Cassandra before we even check if Bob is online. When Presence Redis shows no active gateway for Bob, the Chat Service drops an async job onto Kafka so Push Workers wake his phone via <b>APNs (Apple Push Notification service)</b> or <b>FCM (Firebase Cloud Messaging)</b>. Push alerts are only a wake-up nudge — once Bob's app reconnects, it sends its last seen <code>message_id</code> per conversation and downloads every missed bubble in exact order.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Relying on the push notification payload itself to deliver chat messages — push providers can drop or reorder alerts, so the durable DB must always be the source of truth.</div>"
+          },
+          {
+            "label": "Q2 · Message Order",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Follow-up 2 · Ordering & duplicates</span><div class=\"rp-flow\"><code>Per-chat Sequence / Snowflake ID + client_msg_id</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">No clock-skew jumps · Idempotent retries</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Numbering pages sequentially at one front desk</b> instead of trusting everyone's slightly off wristwatches!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“Phone clocks drift by seconds, so I never order bubbles by client timestamps. Instead, I only need strict ordering inside each individual conversation: the server assigns a monotonic per-chat sequence ID (or time-sortable Snowflake ID), and Cassandra clusters rows by <code>(conversation_id, message_id)</code>. To handle flaky mobile retries, clients attach a unique <code>client_msg_id</code> that we deduplicate in Redis so a resent packet never creates two identical bubbles.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Why interviewers ask this</small>Tests whether you understand clock skew in distributed systems and the difference between global ordering and per-conversation ordering.</div>"
+          },
+          {
+            "label": "Q3 · 10M Sockets",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 3 · Scaling stateful gateways</span><div class=\"rp-flow\"><code>200 gateways × 50K sockets · Graceful drain</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">No SPOF · No reconnect thundering herd</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Closing one airport terminal gate at a time</b> and gently guiding passengers to neighboring gates instead of shutting the whole airport at once!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“At ~20 <b>KB (kilobytes)</b> per open <b>TCP (Transmission Control Protocol)</b> + <b>TLS (Transport Layer Security)</b> socket, 10 million sockets need ~200 <b>GB (gigabytes)</b> of <b>RAM (Random Access Memory)</b>. I spread them across ~200 thin WebSocket Gateways (50K sockets each) behind redundant <b>L4 (Layer 4) Load Balancers</b> so no single node is a <b>SPOF (Single Point of Failure)</b>. During deploys, we drain gateways slowly and clients reconnect with randomized exponential backoff so we never trigger a thundering herd.”</i></div><div class=\"rp-card\" data-kind=\"bad\"><small>Common fresher trap</small>Putting business logic and database drivers directly inside WebSocket gateways — every code push would disconnect millions of live users.</div>"
+          },
+          {
+            "label": "Q4 · Group Fan-Out",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Follow-up 4 · Small groups vs mega channels</span><div class=\"rp-flow\"><code>≤ 500: Fan-out on write · 100K: Channel pull</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Single DB write + hybrid delivery</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small><b>Hand-delivering notes to a small 20-person team</b> versus <b>pinning one notice on a stadium board</b> for 100,000 fans!</div><div class=\"rp-card\" data-kind=\"what\"><small>Say this in simple words</small><i>“For both small groups and huge channels, we store the message <b>once</b> in the group's Cassandra partition rather than copying it per user. For small WhatsApp groups (≤ 500 members), we fan out asynchronously through Kafka, batch-lookup online gateways in Redis, and push live. For 100K-member Slack or Discord channels, we switch to fan-out on read: only gateways with active viewers subscribe to the channel stream, while everyone else pulls unread history by cursor when they open the channel.”</i></div><div class=\"rp-card\" data-kind=\"why\"><small>Bonus senior signal</small>Also mention switching read receipts to a single <code>last_read_msg_id</code> watermark and disabling typing indicators in huge channels.</div>"
+          }
+        ]
+      },
+      "text": [
+        "Practice the 30-second WhatsApp/Slack pitch and all 4 interview follow-up questions on offline users, ordering, 10M sockets, and group fan-out."
+      ],
+      "learned": 5
+    }
+  ]
+}
