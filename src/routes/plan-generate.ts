@@ -249,6 +249,91 @@ Return ONLY valid JSON with this exact schema:
   };
 }
 
+/** Detects 2026 market-trend / JD topics requested by role or JD that are missing or thin in Postgres. */
+function detectMissingMarketTopics(
+  targetRole: string,
+  jdText: string,
+  validSlugs: Set<string>,
+): { topic: string; reason: string; suggestedDomain: string }[] {
+  const combined = `${targetRole} ${jdText}`.toLowerCase();
+  const checks: { topic: string; match: RegExp; existsPattern: RegExp; reason: string; suggestedDomain: string }[] = [
+    {
+      topic: "AI-Assisted Coding & LLM Code Review Rounds",
+      match: /ai|copilot|llm|fullstack|frontend|backend|sde|software/,
+      existsPattern: /ai-assisted-coding|llm-code-review/,
+      reason: "2026 loops (Meta/DoorDash style) test prompt framing, auditing AI-generated bugs & ownership.",
+      suggestedDomain: "backend-engineering",
+    },
+    {
+      topic: "LLM Token FinOps, Model Routing & Semantic Caching",
+      match: /ai|genai|llm|rag|architect|senior|staff/,
+      existsPattern: /token-finops|semantic-cach|model-routing/,
+      reason: "Modern AI system design grades cost-per-request optimization alongside latency & scale.",
+      suggestedDomain: "ai-system-design",
+    },
+    {
+      topic: "Practical Machine Coding / LLD Classics (Splitwise, BookMyShow, Logger)",
+      match: /sde|backend|fullstack|india|machine coding|lld/,
+      existsPattern: /splitwise|bookmyshow|logger-framework/,
+      reason: "Core 90-120 min working-code LLD round at product startups & mid-to-senior loops.",
+      suggestedDomain: "low-level-design",
+    },
+    {
+      topic: "Brownfield / Legacy Codebase Refactoring Labs",
+      match: /backend|frontend|fullstack|sde|senior|staff/,
+      existsPattern: /brownfield|legacy-refactor/,
+      reason: "Reading, debugging & extending unfamiliar codebases is replacing blank-file coding puzzles.",
+      suggestedDomain: "backend-engineering",
+    },
+    {
+      topic: "Prompt Injection Red-Teaming & PII Redaction Guardrails",
+      match: /ai|genai|llm|security|agent/,
+      existsPattern: /prompt-injection|pii-redaction/,
+      reason: "Critical production AI safety check for agentic and enterprise RAG deployments.",
+      suggestedDomain: "ai-system-design",
+    },
+  ];
+  const slugsArr = [...validSlugs];
+  return checks
+    .filter((c) => c.match.test(combined) && !slugsArr.some((s) => c.existsPattern.test(s)))
+    .map(({ topic, reason, suggestedDomain }) => ({ topic, reason, suggestedDomain }));
+}
+
+/** Splits each week's recommended topics cleanly into Day 1..N study entries. */
+function attachDailySchedules(
+  milestones: Array<{
+    weekNumber: number;
+    title: string;
+    focusDomain: string;
+    targetHours: number;
+    goals: string[];
+    recommendedTopics: string[];
+  }>,
+  weeklyGoalHours: number,
+  liveSlugs: Set<string>,
+) {
+  const studyDaysPerWeek = 5;
+  const targetMinutesPerDay = Math.max(15, Math.round((weeklyGoalHours * 60) / studyDaysPerWeek));
+  return milestones.map((m, wi) => {
+    const rec = Array.isArray(m.recommendedTopics) ? m.recommendedTopics : [];
+    const weekStartDay = wi * 7 + 1;
+    const isRevisionOnly = rec.length === 0;
+    const buckets: string[][] = Array.from({ length: studyDaysPerWeek }, () => []);
+    rec.forEach((slug, i) => buckets[i % studyDaysPerWeek].push(slug));
+    const dailySchedule = buckets.map((topicSlugs, di) => ({
+      dayNumber: weekStartDay + di,
+      dayOfWeek: di + 1,
+      label: `Day ${weekStartDay + di}`,
+      targetMinutes: targetMinutesPerDay,
+      focus: isRevisionOnly ? "Revision & recap weak areas" : m.title,
+      topicSlugs,
+      liveTopicSlugs: topicSlugs.filter((s) => liveSlugs.has(s)),
+      inProgressTopicSlugs: topicSlugs.filter((s) => !liveSlugs.has(s)),
+    }));
+    return { ...m, dailySchedule };
+  });
+}
+
 export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response> {
   try {
     const clerkId = resolveCandidateClerkId(req);
@@ -311,11 +396,25 @@ export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response>
       }
     }
 
-    const weeklyMilestones =
+    const rawMilestones =
       Array.isArray(planJson.weeklyMilestones) && planJson.weeklyMilestones.length > 0
         ? planJson.weeklyMilestones
         : defaultPlan.weeklyMilestones;
     const domainWeights = planJson.domainWeights || fallbackWeights;
+
+    // Fetch live lesson slugs + all valid topic slugs so every day knows Live vs In Progress
+    // and we can compute an accurate 2026 market-trend gap report for Admin review.
+    const [allTopicRows, liveLessonRows] = await Promise.all([
+      db.curriculumTopic.findMany({ select: { slug: true } }),
+      db.topicLesson.findMany({
+        where: { status: "published" },
+        select: { topic: { select: { slug: true } } },
+      }),
+    ]);
+    const validSlugs = new Set(allTopicRows.map((t) => t.slug));
+    const liveSlugs = new Set(liveLessonRows.map((l) => l.topic.slug));
+    const weeklyMilestones = attachDailySchedules(rawMilestones, profile.weeklyGoalHours, liveSlugs);
+    const missingTopics = detectMissingMarketTopics(profile.targetRole, profile.jobDescriptionText || "", validSlugs);
 
     const existingActivePlan = await db.preparationPlan.findFirst({
       where: { candidateId: profile.id, isActive: true },
@@ -372,6 +471,7 @@ export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response>
         hasJobDescription: Boolean(profile.jobDescriptionText?.trim()),
         hasResumeText: Boolean(resumeContext),
       },
+      missingTopics,
       plan,
     });
   } catch (error) {
