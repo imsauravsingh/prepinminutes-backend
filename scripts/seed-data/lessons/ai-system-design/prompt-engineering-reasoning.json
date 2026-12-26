@@ -1,0 +1,88 @@
+{
+  "slug": "prompt-engineering-reasoning",
+  "title": "Prompt Engineering & Context Engineering",
+  "subtitle": "Structure prompts reliably with clear instructions, few-shot examples, delimiters, chain-of-thought reasoning, and strict JSON output schemas.",
+  "level": "Beginner",
+  "minutes": 10,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Apply zero-shot, few-shot, and CoT (Chain-of-Thought) prompting patterns",
+    "Use delimiters to reduce prompt injection and separate instructions from untrusted user text",
+    "Enforce strict JSON (JavaScript Object Notation) schema outputs in production backends"
+  ],
+  "steps": [
+    {
+      "short": "Context > Tricks",
+      "tag": "PROBLEM",
+      "title": "Good prompts are mini specifications, not magic words",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "In production software, prompt engineering is really context engineering: giving the model the exact role, rules, examples, reference data, and output format it needs."
+      ],
+      "learned": 1,
+      "board": {
+        "mode": "columns",
+        "prompt": "Anatomy of a reliable production prompt.",
+        "columns": [
+          { "id": "sys", "label": "System Rules" },
+          { "id": "ex", "label": "Examples & Reasoning" },
+          { "id": "out", "label": "Safe Output" }
+        ],
+        "cards": [
+          { "id": "p1", "col": "sys", "text": "Role & Task: Clear goal, allowed facts, and permission to say 'I don't know' when unsure." },
+          { "id": "p2", "col": "sys", "text": "Delimiters: Wrap user text in XML tags like <user_input>...</user_input> so instructions stay separate." },
+          { "id": "p3", "col": "ex", "text": "Few-shot examples: 2–3 input/output pairs teach formatting far better than a paragraph of rules." },
+          { "id": "p4", "col": "ex", "text": "CoT (Chain-of-Thought): Ask the model to verify steps before deciding—improves math, policy, and debugging accuracy." },
+          { "id": "p5", "col": "out", "text": "Structured JSON Schema: Constrained decoding guarantees your backend receives valid typed fields instead of free text." },
+          { "id": "p6", "col": "out", "text": "Prompt Versioning: Store prompts in Git/DB and test changes against an eval set before rolling out." }
+        ]
+      }
+    },
+    {
+      "short": "Patterns",
+      "tag": "TECHNIQUE",
+      "title": "Match each prompting technique to the task",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Zero-shot is cheap and fast; few-shot and structured schemas trade a few extra input tokens for way fewer backend parsing bugs."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "sort",
+        "prompt": "Match each task to the strongest prompting pattern.",
+        "columns": [
+          { "id": "zero", "label": "Zero-Shot" },
+          { "id": "few", "label": "Few-Shot + JSON" },
+          { "id": "cot", "label": "Step-by-Step (CoT)" }
+        ],
+        "cards": [
+          { "id": "s1", "col": "zero", "text": "Fix grammar in a short email draft" },
+          { "id": "s2", "col": "few", "text": "Classify support tickets into 5 exact company categories" },
+          { "id": "s3", "col": "cot", "text": "Check whether a refund request meets 4 policy conditions" },
+          { "id": "s4", "col": "few", "text": "Extract invoice date, vendor, and total into a database row" }
+        ]
+      }
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Never trust raw user text in your system prompt",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Always treat user text and fetched web pages as untrusted data. Delimiters help reduce prompt injection, and backend code (not the LLM) must still validate permissions, SQL queries, and payment actions."
+      ],
+      "learned": 3,
+      "note": {
+        "type": "warn",
+        "title": "Security reminder",
+        "text": "Prompts reduce risk, but they are not a firewall. Always enforce authorization and input validation in normal backend code."
+      }
+    }
+  ]
+}

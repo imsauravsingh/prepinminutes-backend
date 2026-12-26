@@ -1,0 +1,108 @@
+{
+  "slug": "llm-training-inference-and-generation-parameters",
+  "title": "LLM Training, Inference & Generation Parameters",
+  "subtitle": "Tell the difference between training a model once (millions of dollars) and running inference millions of times (latency & cost per request).",
+  "level": "Beginner",
+  "minutes": 10,
+  "noLegend": true,
+  "nodes": [
+    { "id": "pre", "label": "Pre-training", "sub": "Read Web", "shape": "cyl", "color": "db", "icon": "db", "u": 0, "v": 4, "size": 0.95 },
+    { "id": "sft", "label": "Fine-Tuning", "sub": "Follow Rules", "shape": "box", "color": "lb", "icon": "shield", "u": 7, "v": 4, "size": 0.95 },
+    { "id": "inf", "label": "Inference", "sub": "User Calls", "shape": "hex", "color": "server", "icon": "cpu", "u": 14, "v": 4, "size": 1 }
+  ],
+  "links": [
+    { "a": "pre", "b": "sft" },
+    { "a": "sft", "b": "inf" }
+  ],
+  "metricsSpec": [
+    { "id": "when", "label": "When It Runs" },
+    { "id": "cost", "label": "Cost Profile" }
+  ],
+  "learn": [
+    "Separate pre-training, post-training (SFT / RLHF), and live inference",
+    "Explain why prompts + RAG (Retrieval-Augmented Generation) usually beat fine-tuning for fresh facts",
+    "Recognize key generation parameters: temperature, max_tokens, stop sequences, and seed"
+  ],
+  "steps": [
+    {
+      "short": "Lifecycle",
+      "tag": "PROBLEM",
+      "title": "Training happens once; inference happens every second",
+      "show": ["pre", "sft", "inf"],
+      "flows": [
+        { "from": "pre", "to": "sft", "kind": "heavy" },
+        { "from": "sft", "to": "inf", "kind": "request" }
+      ],
+      "metrics": { "when": ["Offline vs Live", "warn"], "cost": ["GPU $$$ vs /token", "warn"] },
+      "text": [
+        "Think of pre-training like reading millions of books to learn grammar and facts, fine-tuning like coaching a chef on house recipes, and inference like cooking each customer's order live.",
+        "Because pre-training takes months on thousands of GPUs (Graphics Processing Units), app engineers almost always focus on inference, prompting, and retrieval."
+      ],
+      "learned": 1,
+      "flowOverview": {
+        "buttonLabel": "At a glance",
+        "title": "3 Stages of an LLM",
+        "chain": ["Pre-training", "Post-training (SFT/RLHF)", "Inference API"],
+        "items": [
+          { "badge": "1", "label": "Pre-training", "detail": "Predicts next token on huge text datasets to build general language knowledge. Done by model labs.", "tone": "info" },
+          { "badge": "2", "label": "SFT & RLHF", "detail": "Supervised Fine-Tuning + Reinforcement Learning from Human Feedback teaches helpful, safe chat behavior.", "tone": "warn" },
+          { "badge": "3", "label": "Inference", "detail": "Runs the frozen model weights on every user prompt—split into fast parallel prefill and sequential decode.", "tone": "ok" }
+        ]
+      }
+    },
+    {
+      "short": "RAG vs FT",
+      "tag": "TECHNIQUE",
+      "title": "Fresh facts? Don't fine-tune—retrieve!",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "A classic fresher mistake is saying 'We'll fine-tune the model on today's stock prices or updated company policies.' Compare both approaches clearly:"
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "pick",
+        "prompt": "Compare Fine-Tuning vs RAG (Retrieval-Augmented Generation).",
+        "start": "rag",
+        "options": [
+          {
+            "id": "rag",
+            "label": "Use RAG (Context)",
+            "rows": [
+              ["Best For", "Changing facts, docs, PDFs, private user data"],
+              ["Citations", "Easy — point straight to the source chunk"],
+              ["Permissions", "Filter docs by user access before calling LLM"],
+              ["Speed to Ship", "Hours (no GPU training job needed)"]
+            ]
+          },
+          {
+            "id": "ft",
+            "label": "Use Fine-Tuning",
+            "rows": [
+              ["Best For", "Strict style, tone, domain jargon, or smaller cheaper model"],
+              ["Citations", "Hard — facts baked into weights can still hallucinate"],
+              ["Permissions", "Risky — hard to hide secrets from one user"],
+              ["Speed to Ship", "Days/weeks (needs clean labeled dataset + evals)"]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Key inference knobs to know",
+      "show": ["inf"],
+      "metrics": { "when": ["Every API Call", "good"], "cost": ["Bound max_tokens", "good"] },
+      "text": [
+        "Always set `max_tokens` to prevent runaway bills and timeouts, use low temperature (0–0.2) for factual/structured tasks, and keep prompts concise to speed up prefill."
+      ],
+      "learned": 3,
+      "note": {
+        "type": "insight",
+        "title": "Golden order of effort",
+        "text": "1) Good prompt → 2) Add RAG with clean docs → 3) Add evals → 4) Only consider fine-tuning once you have 1,000+ high-quality examples."
+      }
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "slug": "vector-embeddings-distance-metrics",
+  "title": "Embeddings & Semantic Similarity",
+  "subtitle": "See how computers turn sentences into lists of numbers so search matches meaning ('laptop bag') instead of only exact keywords.",
+  "level": "Beginner",
+  "minutes": 12,
+  "noLegend": true,
+  "nodes": [
+    { "id": "doc", "label": "Sentence / Doc", "sub": "Text Input", "shape": "laptop", "color": "client", "u": 0, "v": 4, "size": 1 },
+    { "id": "emb", "label": "Embedding Model", "sub": "Text → Vector", "shape": "hex", "color": "cache", "icon": "cpu", "u": 7, "v": 4, "size": 1 },
+    { "id": "vec", "label": "Vector Store", "sub": "1536-d Array", "shape": "cyl", "color": "db", "icon": "db", "u": 14, "v": 4, "size": 1 },
+    { "id": "sim", "label": "Similarity", "sub": "Cosine / Dot / L2", "shape": "box", "color": "lb", "icon": "search", "u": 21, "v": 4, "size": 1 }
+  ],
+  "links": [
+    { "a": "doc", "b": "emb" },
+    { "a": "emb", "b": "vec" },
+    { "a": "vec", "b": "sim" }
+  ],
+  "metricsSpec": [
+    { "id": "match", "label": "Search Type" },
+    { "id": "metric", "label": "Common Metric" }
+  ],
+  "learn": [
+    "Explain what an embedding vector is using an everyday map/coordinate analogy",
+    "Compare Cosine Similarity, Dot Product, and Euclidean (L2) distance",
+    "Know what embedding model drift means when you upgrade models"
+  ],
+  "steps": [
+    {
+      "short": "Why Vectors",
+      "tag": "PROBLEM",
+      "title": "Keyword search misses synonyms",
+      "show": ["doc", "emb", "vec", "sim"],
+      "flows": [
+        { "from": "doc", "to": "emb", "kind": "request" },
+        { "from": "emb", "to": "vec", "kind": "lookup" },
+        { "from": "vec", "to": "sim", "kind": "response" }
+      ],
+      "metrics": { "match": ["Meaning-Based", "good"], "metric": ["Cosine", "good"] },
+      "text": [
+        "If a user searches \"how do I get my money back\" and your help doc says \"refund policy\", plain keyword search finds zero exact word overlap.",
+        "An embedding model maps both sentences to nearby lists of numbers (vectors, e.g., 384 to 3072 dimensions)—like placing similar books on the same library shelf."
+      ],
+      "learned": 1
+    },
+    {
+      "short": "Metrics",
+      "tag": "TECHNIQUE",
+      "title": "3 ways to measure how close two vectors are",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Every vector database compares the user's query vector against stored document vectors using one of three simple formulas."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "columns",
+        "prompt": "Compare the three standard distance metrics asked in interviews.",
+        "columns": [
+          { "id": "cos", "label": "Cosine Similarity" },
+          { "id": "dot", "label": "Dot Product" },
+          { "id": "l2", "label": "Euclidean (L2)" }
+        ],
+        "cards": [
+          { "id": "c1", "col": "cos", "text": "Measures the angle between two arrows (range -1 to +1). Ignores text length—great default for text search." },
+          { "id": "d1", "col": "dot", "text": "Multiplies and sums matching coordinates. Fastest on CPU; equals Cosine when vectors are normalized to length 1!" },
+          { "id": "l1", "col": "l2", "text": "Straight-line distance between two points. Lower is closer (0 = identical). Common in image/spatial embeddings." }
+        ]
+      }
+    },
+    {
+      "short": "Gotchas",
+      "tag": "SOLUTION",
+      "title": "Two real-world traps to mention in interviews",
+      "show": ["emb", "vec"],
+      "metrics": { "match": ["Re-embed on Swap", "warn"], "metric": ["Hybrid + Keyword", "good"] },
+      "text": [
+        "1) Embedding model drift: Never mix vectors from Model A and Model B in the same index—their coordinates mean different things. Re-embed your docs in the background when upgrading.",
+        "2) Exact IDs: Embeddings are fuzzy—for error codes like ERR_402 or SKU numbers, pair vector search with keyword search (hybrid search)."
+      ],
+      "learned": 3,
+      "note": {
+        "type": "warn",
+        "title": "Interview bonus",
+        "text": "Higher dimensions (e.g. 3072-d vs 384-d) capture finer nuance, but cost 8× more RAM (Random Access Memory) and storage inside your vector index."
+      }
+    }
+  ]
+}

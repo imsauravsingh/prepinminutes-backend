@@ -1,0 +1,98 @@
+{
+  "slug": "ai-model-types-capabilities-and-selection",
+  "title": "AI Model Types, Capabilities & Selection",
+  "subtitle": "Pick the right model tier—small fast model, frontier reasoning model, multimodal model, or embedding model—instead of overpaying for one giant model everywhere.",
+  "level": "Beginner",
+  "minutes": 9,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Choose between small/fast, frontier, reasoning, multimodal, and embedding models",
+    "Use model routing to cut AI cost and latency by 5–10× without hurting quality",
+    "Weigh managed API (Application Programming Interface) vs open-weight self-hosting"
+  ],
+  "steps": [
+    {
+      "short": "Model Menu",
+      "tag": "PROBLEM",
+      "title": "Don't hire a surgeon to put on a bandage",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Using your largest, slowest reasoning model to classify 'yes/no' support tickets burns money and adds seconds of delay. Modern AI systems route each job to the right-sized model."
+      ],
+      "learned": 1,
+      "board": {
+        "mode": "columns",
+        "prompt": "Know the 3 core model tiers used in production.",
+        "columns": [
+          { "id": "small", "label": "Small / Fast" },
+          { "id": "frontier", "label": "General / Multimodal" },
+          { "id": "reason", "label": "Reasoning & Specialist" }
+        ],
+        "cards": [
+          { "id": "m1", "col": "small", "text": "Tiny fast LLMs: Great for tagging, routing, summarizing short notes, and autocomplete. Very cheap & low latency." },
+          { "id": "m2", "col": "frontier", "text": "General & Multimodal: Handles text + images + audio + PDFs for customer chat, coding help, and RAG synthesis." },
+          { "id": "m3", "col": "reason", "text": "Reasoning models: 'Think' longer before answering hard math, architecture, or multi-step code bugs. Higher cost/latency." },
+          { "id": "m4", "col": "small", "text": "Embedding models: Dedicated fast models that turn text/images into search vectors—100× cheaper than chat LLMs." }
+        ]
+      }
+    },
+    {
+      "short": "Buy vs Host",
+      "tag": "TECHNIQUE",
+      "title": "Managed API vs open-weight self-hosting",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Most teams start with a managed API to ship fast, and self-host open-weight models only when strict privacy, predictable massive traffic, or custom fine-tuning pays back the GPU ops cost."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "pick",
+        "prompt": "Compare managed APIs with self-hosting open weights.",
+        "start": "api",
+        "options": [
+          {
+            "id": "api",
+            "label": "Managed Model API",
+            "rows": [
+              ["Time to Launch", "Minutes (just an API key)"],
+              ["Cost Pattern", "Pay per token — great for early/spiky traffic"],
+              ["Operations", "Zero GPU management or autoscaling"],
+              ["Trade-off", "Vendor dependency, data leaves your VPC (Virtual Private Cloud)"]
+            ]
+          },
+          {
+            "id": "self",
+            "label": "Self-Hosted Open Weights",
+            "rows": [
+              ["Time to Launch", "Weeks (GPU cluster, vLLM/TGI, monitoring)"],
+              ["Cost Pattern", "Fixed GPU spend — wins at huge steady volume"],
+              ["Operations", "You own scaling, cold starts, and upgrades"],
+              ["Trade-off", "Full data privacy and custom model control"]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Simple routing strategy",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Start small: use an embedding model for search, a small fast model for classification/routing, and escalate only hard queries to a larger model. Always wrap calls behind an adapter so switching providers takes config—not a rewrite."
+      ],
+      "learned": 3,
+      "note": {
+        "type": "tip",
+        "title": "Interview shortcut",
+        "text": "Mentioning \"model routing + fallback provider\" shows you design for both cost efficiency and uptime."
+      }
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "slug": "introduction-to-ai-system-design-and-architectural-thinking",
+  "title": "Intro to AI System Design",
+  "subtitle": "Understand what AI System Design is, why it matters, and follow the categorized roadmap across all 100 topics.",
+  "level": "Beginner",
+  "minutes": 5,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Understand what AI (Artificial Intelligence) System Design is and the problem it solves",
+    "See how all 100 AI System Design topics group into 6 clear categories",
+    "Know what each category teaches and what engineering skill it boosts"
+  ],
+  "steps": [
+    {
+      "short": "What Is It",
+      "tag": "PROBLEM",
+      "title": "What is AI System Design?",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "See how an AI feature goes from a neat one-prompt demo to a trustworthy system real users can rely on."
+      ],
+      "learned": 1,
+      "scene": {
+        "kind": "ai-intro-comic-what",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "1 · One Demo",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Page 1 · Panel 1</span><div class=\"rp-flow\"><code>1 Prompt</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Neat Reply!</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Asking a <strong>smart new intern</strong> one quick question. On a simple demo, it feels magical right away.</div><div class=\"rp-card\" data-kind=\"what\"><small>Starting small</small>Anyone can call an <strong>LLM (Large Language Model)</strong> <strong>API (Application Programming Interface)</strong> and get a helpful answer in 10 minutes.</div>"
+          },
+          {
+            "label": "2 · Real Users",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Page 1 · Panel 2</span><div class=\"rp-flow\"><code>Real Traffic</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-bad\">Wrong / Slow / Pricey</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Letting that intern reply straight to <strong>500 real customers</strong> with no handbook or review. Mistakes happen fast!</div><div class=\"rp-card\" data-kind=\"why\"><small>Not a regular coding bug!</small>Unlike a database lookup, an AI model predicts likely words—so it can sound sure while guessing facts, taking seconds, or racking up per-token bills.</div>"
+          },
+          {
+            "label": "3 · The Big Idea",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Page 1 · Panel 3</span><div class=\"rp-flow\"><code>Model + Office Setup</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Trusted AI</code></div><div class=\"rp-card\" data-kind=\"tip\"><small>Think of it like…</small>Building a real <strong>assistant team</strong>: a <strong>Handbook</strong> for facts, <strong>Rules</strong> for safety, a <strong>Reviewer</strong> to check answers, and a <strong>Fast Lane</strong> for speed & cost.</div><div class=\"rp-card\" data-kind=\"good\"><small>That's AI System Design!</small>It's simply <strong>wrapping reliable systems around an AI model</strong> so answers stay accurate, fast, safe, and affordable.</div>"
+          }
+        ]
+      }
+    },
+    {
+      "short": "Roadmap",
+      "tag": "SOLUTION",
+      "title": "AI System Design Roadmap (100 Topics in 6 Categories)",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Click any category to see what topics it covers and what engineering skill it boosts."
+      ],
+      "learned": 3,
+      "scene": {
+        "kind": "ai-intro-roadmap",
+        "fill": true,
+        "expand": true,
+        "promoteMoment": true,
+        "moments": [
+          {
+            "label": "01 · Foundations",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"warn\">Category 1 of 6 · 10 topics</span><div class=\"rp-flow\"><code>AI Basics</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Clean Prompts & APIs</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Topics in this category</small>Intro to AI System Design, AI vs <strong>ML (Machine Learning)</strong> vs <strong>DL (Deep Learning)</strong> vs <strong>GenAI (Generative Artificial Intelligence)</strong>, AI Requirements, Tokens & Context Windows, Embeddings, Training vs Inference, Prompt Engineering, Model Selection, <strong>SSE (Server-Sent Events)</strong> Streaming & <strong>JSON (JavaScript Object Notation)</strong> Outputs, and Chunking basics.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this boosts</small>Gives you a clear mental model for how AI models read text, why outputs vary, and how to call them safely from real apps.</div>"
+          },
+          {
+            "label": "02 · Knowledge & Apps",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Category 2 of 6 · 18 topics</span><div class=\"rp-flow\"><code>Docs + Tools</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Grounded AI Apps</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Topics in this category</small>Document Ingestion & Chunking, Vector Databases, Reranking, Hybrid Search, <strong>RAG (Retrieval-Augmented Generation)</strong>, RAG Evaluation, Function Calling, Memory, Multimodal AI, AI Gateways, Workflows vs Agents, and <strong>MCP (Model Context Protocol)</strong>.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this boosts</small>Teaches you how to connect models to live private data, external tools, and multi-turn conversation state.</div>"
+          },
+          {
+            "label": "03 · Advanced & Agents",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Category 3 of 6 · 15 topics</span><div class=\"rp-flow\"><code>Multi-Step AI</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Deep Reasoning & Scale</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Topics in this category</small>Long-Context vs RAG vs Fine-Tuning, Advanced & Agentic RAG, GraphRAG, Multi-Agent Systems, <strong>A2A (Agent-to-Agent)</strong> Communication, Durable Execution, Long-Term Memory, Fine-Tuning (<strong>LoRA</strong> / <strong>QLoRA</strong>), Reasoning Models, and <strong>MoE (Mixture of Experts)</strong>.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this boosts</small>Builds judgment for when simple prompts aren't enough and how to orchestrate complex reasoning workflows safely.</div>"
+          },
+          {
+            "label": "04 · Security & Control",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"bad\">Category 4 of 6 · 14 topics</span><div class=\"rp-flow\"><code>Untrusted Inputs</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Safe & Compliant AI</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Topics in this category</small>Prompt Injection Defense, Auth & Access Control, <strong>PII (Personally Identifiable Information)</strong> Privacy, Secure RAG, MCP Security, Guardrails, Human-in-the-Loop Approvals, Sandboxing, Hallucination Mitigation, and Governance.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this boosts</small>Prepares you to stop data leaks, malicious prompts, and unsafe autonomous actions in production.</div>"
+          },
+          {
+            "label": "05 · Observe & Scale",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"info\">Category 5 of 6 · 21 topics</span><div class=\"rp-flow\"><code>Live Production</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Quality, Speed & Cost</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Topics in this category</small>Logging & Tracing, Evaluation Pipelines, Token Cost Analytics, Drift Alerts, Smart Model Routing, Batching & Speculative Decoding, Semantic/Prefix/<strong>KV (Key-Value)</strong> Caching, Quantization, <strong>GPU (Graphics Processing Unit)</strong> Serving, Sharding, and Rate Limiting.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this boosts</small>Teaches how teams prove an AI change got better, cut latency and bills, and survive traffic spikes.</div>"
+          },
+          {
+            "label": "06 · Practice",
+            "html": true,
+            "text": "<span class=\"rp-pill\" data-tone=\"ok\">Category 6 of 6 · 22 topics</span><div class=\"rp-flow\"><code>All 5 Categories</code><span aria-hidden=\"true\">→</span><code class=\"rp-out-ok\">Interview Mastery</code></div><div class=\"rp-card\" data-kind=\"what\"><small>Topics in this category</small>ChatGPT, Support Bot, Voice Assistant, PDF Assistant, Perplexity Search, Enterprise RAG, GitHub Copilot, AI Tutor, Multimodal Assistant, Research Agent, Autonomous Coding Agent, AI Gateway, and LLM Serving Platform.</div><div class=\"rp-card\" data-kind=\"good\"><small>What this boosts</small>Turns theory into instinct so you can walk through any open-ended AI design interview calmly from requirements to trade-offs.</div>"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "slug": "ai-system-requirements-and-quality-attributes",
+  "title": "AI System Requirements & Quality Attributes",
+  "subtitle": "Learn the extra questions to ask in an AI interview—latency, accuracy, hallucinations, cost per user, privacy, and fallback behavior.",
+  "level": "Beginner",
+  "minutes": 10,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "List the 6 non-functional requirements unique to AI (Artificial Intelligence) features",
+    "Separate TTFT (Time to First Token) from total response time when designing chat UX (User Experience)",
+    "Define safe fallback behavior when the model is slow, wrong, or down"
+  ],
+  "steps": [
+    {
+      "short": "Beyond Uptime",
+      "tag": "PROBLEM",
+      "title": "What changes in requirements when you add AI?",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "In a regular design round, you ask about QPS (Queries Per Second), storage, and uptime. In an AI design round, a system can return HTTP 200 OK and still fail if it hallucinates or costs $2 per chat."
+      ],
+      "learned": 1,
+      "board": {
+        "mode": "columns",
+        "prompt": "Keep these 6 AI quality attributes handy when scoping any problem.",
+        "columns": [
+          { "id": "perf", "label": "Speed & Cost" },
+          { "id": "qual", "label": "Quality & Trust" },
+          { "id": "safe", "label": "Safety & Privacy" }
+        ],
+        "cards": [
+          { "id": "q1", "col": "perf", "text": "TTFT (Time to First Token): How fast the first word appears (< 1s feels snappy with streaming)." },
+          { "id": "q2", "col": "perf", "text": "Cost per request: Input tokens + output tokens × price. Always cap max output tokens!" },
+          { "id": "q3", "col": "qual", "text": "Groundedness: Are claims backed by real retrieved sources instead of guessed?" },
+          { "id": "q4", "col": "qual", "text": "Evaluation metric: How will you know a new prompt helped instead of hurting accuracy?" },
+          { "id": "q5", "col": "safe", "text": "PII (Personally Identifiable Information): Mask emails, cards, and IDs before calling third-party APIs." },
+          { "id": "q6", "col": "safe", "text": "Fallback: If the LLM provider times out or rejects, show a clear retry or cached search result." }
+        ]
+      }
+    },
+    {
+      "short": "Pick Target",
+      "tag": "TECHNIQUE",
+      "title": "Different AI products optimize different targets",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Notice how a live customer-support chat cares most about fast TTFT and strict safety, while an overnight report summarizer cares most about accuracy and low token cost."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "pick",
+        "prompt": "Compare the requirements for two real AI features.",
+        "start": "chat",
+        "options": [
+          {
+            "id": "chat",
+            "label": "Live Support Chat",
+            "rows": [
+              ["Speed Target", "TTFT < 800 ms (streaming enabled)"],
+              ["Accuracy Bar", "Must cite help-center articles; say 'I don't know' if unsure"],
+              ["Cost Control", "Short prompt + semantic cache for FAQs"],
+              ["Fallback", "Hand off to human support ticket"]
+            ]
+          },
+          {
+            "id": "batch",
+            "label": "Nightly Call Summary",
+            "rows": [
+              ["Speed Target", "Minutes OK (async queue, no streaming needed)"],
+              ["Accuracy Bar", "Strict JSON schema + key action items captured"],
+              ["Cost Control", "Batch API discount + smaller summary model"],
+              ["Fallback", "Retry with backoff; flag failed transcript"]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Your scoping checklist",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Always clarify: (1) Who is the user & what does 'good' look like? (2) Sync streaming vs async batch? (3) Acceptable hallucination risk & citations? (4) Cost ceiling per user? (5) Data privacy / PII rules? (6) Fallback when the model fails?"
+      ],
+      "learned": 3,
+      "note": {
+        "type": "tip",
+        "title": "Fast mental model",
+        "text": "Good AI requirements turn a fuzzy wish (\"add a chatbot\") into measurable SLA (Service Level Agreement) targets you can actually architect and test."
+      }
+    }
+  ]
+}

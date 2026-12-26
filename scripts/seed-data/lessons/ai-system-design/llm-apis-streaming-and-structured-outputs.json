@@ -1,0 +1,90 @@
+{
+  "slug": "llm-apis-streaming-and-structured-outputs",
+  "title": "LLM APIs, Streaming & Structured Outputs",
+  "subtitle": "Build responsive AI backends with SSE token streaming, strict JSON outputs, retries with backoff, timeouts, and clean error handling.",
+  "level": "Beginner",
+  "minutes": 10,
+  "noLegend": true,
+  "nodes": [
+    { "id": "ui", "label": "Web / Mobile", "sub": "Live Typing UI", "shape": "laptop", "color": "client", "u": 0, "v": 4, "size": 1 },
+    { "id": "api", "label": "Your Backend", "sub": "SSE Proxy", "shape": "box", "color": "server", "icon": "server", "u": 7, "v": 4, "size": 1 },
+    { "id": "llm", "label": "LLM Provider", "sub": "Token Stream", "shape": "hex", "color": "cache", "icon": "cpu", "u": 14, "v": 4, "size": 1 },
+    { "id": "val", "label": "Schema Check", "sub": "JSON / Zod", "shape": "box", "color": "lb", "icon": "shield", "u": 7, "v": 9, "size": 0.9 }
+  ],
+  "links": [
+    { "a": "ui", "b": "api" },
+    { "a": "api", "b": "llm" },
+    { "a": "api", "b": "val" }
+  ],
+  "metricsSpec": [
+    { "id": "ux", "label": "Perceived Speed" },
+    { "id": "reliability", "label": "Error Safety" }
+  ],
+  "learn": [
+    "Explain why SSE (Server-Sent Events) streaming makes a 5-second AI reply feel instant",
+    "Distinguish free-text streaming UX (User Experience) from structured JSON (JavaScript Object Notation) backend workflows",
+    "Handle HTTP 429 rate limits, timeouts, retries, and never leak API keys to the browser"
+  ],
+  "steps": [
+    {
+      "short": "Why Stream",
+      "tag": "PROBLEM",
+      "title": "Waiting 6 seconds for a blank spinner loses users",
+      "show": ["ui", "api", "llm"],
+      "flows": [
+        { "from": "ui", "to": "api", "kind": "request" },
+        { "from": "api", "to": "llm", "kind": "heavy" },
+        { "from": "api", "to": "ui", "kind": "response" }
+      ],
+      "metrics": { "ux": ["TTFT < 800 ms", "good"], "reliability": ["Key Safe on Server", "good"] },
+      "text": [
+        "If your backend waits for all 300 tokens before returning HTTP 200, users stare at a blank screen for 5–10 seconds.",
+        "With SSE (Server-Sent Events), your backend forwards each chunk to the browser the millisecond it arrives—never exposing your provider API key to the client."
+      ],
+      "learned": 1
+    },
+    {
+      "short": "JSON vs Stream",
+      "tag": "TECHNIQUE",
+      "title": "Two patterns every AI backend uses",
+      "show": ["api", "val"],
+      "flows": [{ "from": "api", "to": "val", "kind": "health" }],
+      "metrics": { "ux": ["Right Mode / Task", "good"], "reliability": ["Validated Output", "good"] },
+      "text": [
+        "Use streaming SSE for human-facing chat. Use structured JSON outputs validated with a schema (e.g., Zod / Pydantic) whenever code needs to save fields or trigger an action."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "columns",
+        "prompt": "Pick the right API pattern and safety checklist.",
+        "columns": [
+          { "id": "sse", "label": "SSE Streaming" },
+          { "id": "json", "label": "Structured JSON" },
+          { "id": "ops", "label": "Resilience" }
+        ],
+        "cards": [
+          { "id": "a1", "col": "sse", "text": "One-way HTTP stream over standard HTTPS. Works smoothly with AbortController so users can click 'Stop'." },
+          { "id": "a2", "col": "json", "text": "Enforce strict JSON schema + runtime check (Zod/Pydantic). Reject/repair invalid fields before saving to DB." },
+          { "id": "a3", "col": "ops", "text": "Handle HTTP 429 (rate limit) & 5xx with exponential backoff + jitter, plus hard request timeouts." },
+          { "id": "a4", "col": "ops", "text": "Log token counts, latency, and finish_reason ('length' means the reply got cut off!)." }
+        ]
+      }
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Production API checklist",
+      "show": ["ui", "api", "llm", "val"],
+      "metrics": { "ux": ["Streamed SSE", "good"], "reliability": ["Retries + Schema", "good"] },
+      "text": [
+        "Proxy LLM calls through your backend, stream chat replies over SSE (Server-Sent Events), validate structured JSON (JavaScript Object Notation) with a schema, bound `max_tokens` + timeouts, and handle 429s gracefully."
+      ],
+      "learned": 3,
+      "note": {
+        "type": "tip",
+        "title": "Nice detail to mention",
+        "text": "Pass an abort signal from client disconnect to the provider stream so you stop paying for tokens nobody is reading anymore."
+      }
+    }
+  ]
+}

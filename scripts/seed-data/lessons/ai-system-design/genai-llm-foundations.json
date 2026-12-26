@@ -1,0 +1,95 @@
+{
+  "slug": "genai-llm-foundations",
+  "title": "Tokenization, Tokens & Context Window",
+  "subtitle": "Understand how LLMs split text into tokens, why context windows have hard limits, and how temperature and top-p steer creativity.",
+  "level": "Beginner",
+  "minutes": 12,
+  "noLegend": true,
+  "nodes": [
+    { "id": "text", "label": "Prompt Text", "sub": "Human Words", "shape": "laptop", "color": "client", "u": 0, "v": 4, "size": 1 },
+    { "id": "tok", "label": "Tokenizer", "sub": "BPE Splits", "shape": "box", "color": "lb", "icon": "key", "u": 7, "v": 4, "size": 1 },
+    { "id": "ctx", "label": "Context Window", "sub": "Max Tokens", "shape": "queue", "color": "cache", "u": 14, "v": 4, "size": 1 },
+    { "id": "out", "label": "Sampler", "sub": "Temp / Top-p", "shape": "hex", "color": "server", "icon": "cpu", "u": 21, "v": 4, "size": 1 }
+  ],
+  "links": [
+    { "a": "text", "b": "tok" },
+    { "a": "tok", "b": "ctx" },
+    { "a": "ctx", "b": "out" }
+  ],
+  "metricsSpec": [
+    { "id": "unit", "label": "Unit" },
+    { "id": "speed", "label": "Latency Driver" }
+  ],
+  "learn": [
+    "Explain why LLMs (Large Language Models) read tokens via BPE (Byte-Pair Encoding) instead of characters or whole words",
+    "Plan around context window limits (input + output must both fit)",
+    "Tune temperature, top-p, and understand TTFT (Time to First Token) vs TPOT (Time Per Output Token)"
+  ],
+  "steps": [
+    {
+      "short": "Tokens",
+      "tag": "PROBLEM",
+      "title": "LLMs don't read words—they read numbered chunks",
+      "show": ["text", "tok", "ctx", "out"],
+      "flows": [
+        { "from": "text", "to": "tok", "kind": "request" },
+        { "from": "tok", "to": "ctx", "kind": "lookup" },
+        { "from": "ctx", "to": "out", "kind": "heavy" }
+      ],
+      "metrics": { "unit": ["~4 chars / token", "warn"], "speed": ["Token Count", "warn"] },
+      "text": [
+        "Before an LLM sees your prompt, a tokenizer using BPE (Byte-Pair Encoding) splits text into common chunks called tokens. In English, 100 tokens is roughly 75 words.",
+        "Every API price tag, speed limit, and memory budget is measured in tokens—not words or characters."
+      ],
+      "learned": 1,
+      "flowOverview": {
+        "buttonLabel": "At a glance",
+        "title": "From Prompt to Next Word",
+        "chain": ["Text", "Tokenizer (BPE)", "Context Window", "Sampler", "Output Token"],
+        "items": [
+          { "badge": "1", "label": "Tokenizer", "detail": "Splits text into IDs using BPE (Byte-Pair Encoding). Common words = 1 token; rare words/code = more.", "tone": "info" },
+          { "badge": "2", "label": "Context Window", "detail": "The model's desk space: system prompt + chat history + docs + generated reply must all fit.", "tone": "warn" },
+          { "badge": "3", "label": "TTFT", "detail": "Time to First Token — driven by how big the input prompt is (prefill step).", "tone": "ok" },
+          { "badge": "4", "label": "TPOT", "detail": "Time Per Output Token — how fast each next word streams out (decode step).", "tone": "bad" }
+        ]
+      }
+    },
+    {
+      "short": "Sampling",
+      "tag": "TECHNIQUE",
+      "title": "Flip cards: key knobs you control on every call",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "The model assigns probabilities to every possible next token. These settings choose how strictly or creatively it picks."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "flip",
+        "prompt": "Click each card to reveal when to use it.",
+        "cards": [
+          { "id": "f1", "text": "Temperature = 0", "back": "Nearly deterministic (greedy). Use for JSON extraction, SQL generation, classification, and unit tests." },
+          { "id": "f2", "text": "Temperature = 0.7–1.0", "back": "More varied and creative phrasing. Use for brainstorming, marketing copy, or tutoring." },
+          { "id": "f3", "text": "Top-p (Nucleus Sampling)", "back": "Only pick from the smallest set of top words whose probabilities sum to p (e.g., 0.9), cutting weird tail words." },
+          { "id": "f4", "text": "Context Window Limit", "back": "Bigger isn't always better: stuffing 100K tokens increases cost, slows TTFT, and can cause 'lost in the middle' misses." }
+        ]
+      }
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "One-minute interview summary",
+      "show": ["text", "tok", "ctx", "out"],
+      "metrics": { "unit": ["Tokens (BPE)", "good"], "speed": ["TTFT + TPOT", "good"] },
+      "text": [
+        "Keep prompts tight so you pay less and get faster TTFT (Time to First Token). Trim old chat turns or retrieve only relevant chunks rather than dumping everything into the context window."
+      ],
+      "learned": 3,
+      "note": {
+        "type": "tip",
+        "title": "Think of the context window like…",
+        "text": "A <strong>study desk</strong>. A giant desk lets you open 50 textbooks, but finding the right line still takes longer than having just the 2 relevant pages right in front of you."
+      }
+    }
+  ]
+}

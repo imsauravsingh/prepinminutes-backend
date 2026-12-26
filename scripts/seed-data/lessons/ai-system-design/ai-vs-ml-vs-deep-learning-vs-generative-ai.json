@@ -1,0 +1,89 @@
+{
+  "slug": "ai-vs-ml-vs-deep-learning-vs-generative-ai",
+  "title": "AI vs ML vs Deep Learning vs Generative AI",
+  "subtitle": "See how these four buzzwords nest inside each other, and pick the simplest tool that actually solves an interview problem.",
+  "level": "Beginner",
+  "minutes": 8,
+  "noLegend": true,
+  "nodes": [],
+  "links": [],
+  "metricsSpec": [],
+  "learn": [
+    "Distinguish AI (Artificial Intelligence), ML (Machine Learning), DL (Deep Learning), and GenAI (Generative Artificial Intelligence)",
+    "Know when a simple rule or classic ML model beats a costly LLM (Large Language Model)"
+  ],
+  "steps": [
+    {
+      "short": "The 4 Layers",
+      "tag": "PROBLEM",
+      "title": "Four nested circles, not four rival tools",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Interviewers quickly spot candidates who throw an LLM at a problem that a 10-line if-statement or classic classifier handles 100× cheaper."
+      ],
+      "learned": 1,
+      "board": {
+        "mode": "columns",
+        "prompt": "Compare each layer by how it learns and what it's best at.",
+        "columns": [
+          { "id": "ai", "label": "AI & Rules" },
+          { "id": "ml", "label": "ML & Deep Learning" },
+          { "id": "genai", "label": "Generative AI" }
+        ],
+        "cards": [
+          { "id": "a1", "col": "ai", "text": "AI (Artificial Intelligence): Any software mimicking smart behavior—including hand-written rules and chess trees." },
+          { "id": "a2", "col": "ai", "text": "Example: Block logins after 5 wrong passwords. Cost: ~$0, 0.1 ms, 100% predictable." },
+          { "id": "m1", "col": "ml", "text": "ML (Machine Learning): Learns patterns from labeled examples (e.g., spam score, fraud probability, churn)." },
+          { "id": "m2", "col": "ml", "text": "DL (Deep Learning): Neural networks with many layers—great for images, audio, and language understanding." },
+          { "id": "g1", "col": "genai", "text": "GenAI (Generative AI): Creates new content—text, code, images, or voice—from prompts." },
+          { "id": "g2", "col": "genai", "text": "Example: Summarize 50 support tickets or draft an SQL query. Flexible, but slower and per-token priced." }
+        ]
+      }
+    },
+    {
+      "short": "Pick Right",
+      "tag": "TECHNIQUE",
+      "title": "Sort real tasks into the simplest layer",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Always start from the left (simplest, cheapest, most deterministic) and move right only when rules or classic ML fall short."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "sort",
+        "prompt": "Drag each real-world feature to the best-fit approach.",
+        "columns": [
+          { "id": "rules", "label": "Rules / Code" },
+          { "id": "ml", "label": "Classic ML" },
+          { "id": "llm", "label": "GenAI / LLM" }
+        ],
+        "cards": [
+          { "id": "s1", "col": "rules", "text": "Calculate cart tax and shipping fee" },
+          { "id": "s2", "col": "ml", "text": "Predict whether a card payment is fraud (0–1 score)" },
+          { "id": "s3", "col": "llm", "text": "Summarize a 20-page PDF into 5 bullet points" },
+          { "id": "s4", "col": "ml", "text": "Rank top 10 products a user will click next" },
+          { "id": "s5", "col": "llm", "text": "Answer open-ended customer questions with citations" },
+          { "id": "s6", "col": "rules", "text": "Validate email format and password length" }
+        ]
+      }
+    },
+    {
+      "short": "Recap",
+      "tag": "RECAP",
+      "title": "Rule of thumb for interviews",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Pick rules for exact logic, classic ML (Machine Learning) for fast numeric predictions on tabular data, DL (Deep Learning) for vision/audio, and GenAI (Generative Artificial Intelligence) when you need open-ended language reasoning or creation."
+      ],
+      "learned": 2,
+      "note": {
+        "type": "insight",
+        "title": "Strong interview signal",
+        "text": "Saying \"We'll keep refund math in regular code and use the LLM only to explain the policy\" immediately shows practical engineering judgment."
+      }
+    }
+  ]
+}

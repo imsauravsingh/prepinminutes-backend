@@ -1,0 +1,88 @@
+{
+  "slug": "document-ingestion-chunking",
+  "title": "Document Ingestion, Parsing & Chunking",
+  "subtitle": "Learn why splitting PDFs and docs cleanly—with headings, tables, and overlap—is often the #1 lever for accurate RAG answers.",
+  "level": "Beginner",
+  "minutes": 12,
+  "noLegend": true,
+  "nodes": [
+    { "id": "raw", "label": "PDF / Docs", "sub": "Messy Files", "shape": "laptop", "color": "client", "u": 0, "v": 4, "size": 1 },
+    { "id": "parse", "label": "Parser", "sub": "Layout & Tables", "shape": "box", "color": "lb", "icon": "server", "u": 7, "v": 4, "size": 1 },
+    { "id": "chunk", "label": "Chunker", "sub": "Overlap / Sem.", "shape": "queue", "color": "cache", "u": 14, "v": 4, "size": 1 },
+    { "id": "idx", "label": "Vector DB", "sub": "+ Metadata", "shape": "cyl", "color": "db", "icon": "db", "u": 21, "v": 4, "size": 1 }
+  ],
+  "links": [
+    { "a": "raw", "b": "parse" },
+    { "a": "parse", "b": "chunk" },
+    { "a": "chunk", "b": "idx" }
+  ],
+  "metricsSpec": [
+    { "id": "recall", "label": "Retrieval Quality" },
+    { "id": "noise", "label": "Prompt Noise" }
+  ],
+  "learn": [
+    "Explain why garbage parsing/chunking ruins RAG (Retrieval-Augmented Generation) even with the best LLM",
+    "Compare fixed-size, sliding-window overlap, and structure/semantic chunking",
+    "Attach metadata (title, section, updated date, ACL permissions) to every chunk"
+  ],
+  "steps": [
+    {
+      "short": "Why Chunk",
+      "tag": "PROBLEM",
+      "title": "You can't paste a 500-page handbook into every prompt",
+      "show": ["raw", "parse", "chunk", "idx"],
+      "flows": [
+        { "from": "raw", "to": "parse", "kind": "request" },
+        { "from": "parse", "to": "chunk", "kind": "heavy" },
+        { "from": "chunk", "to": "idx", "kind": "lookup" }
+      ],
+      "metrics": { "recall": ["Depends on Cuts", "warn"], "noise": ["Too Big = Noisy", "warn"] },
+      "text": [
+        "Chunks that are too tiny lose the full sentence or answer. Chunks that are too huge waste tokens and bury the exact fact inside unrelated paragraphs.",
+        "Most RAG bugs aren't LLM bugs—they happen because a table was shredded or a cut split the question from its answer."
+      ],
+      "learned": 1
+    },
+    {
+      "short": "Strategies",
+      "tag": "TECHNIQUE",
+      "title": "3 chunking approaches you'll compare in interviews",
+      "show": [],
+      "metrics": {},
+      "text": [
+        "Always start with structure-aware chunking (Markdown headings, paragraphs, intact tables) with a small overlap, and upgrade only if retrieval evals show broken context."
+      ],
+      "learned": 2,
+      "board": {
+        "mode": "columns",
+        "prompt": "Compare how each chunking strategy splits text.",
+        "columns": [
+          { "id": "fixed", "label": "Fixed + Overlap" },
+          { "id": "struct", "label": "Structure / Recursive" },
+          { "id": "ctx", "label": "Semantic / Contextual" }
+        ],
+        "cards": [
+          { "id": "c1", "col": "fixed", "text": "Cut every ~500 tokens with 10–15% overlap so sentences near boundaries stay intact. Fast & simple baseline." },
+          { "id": "c2", "col": "struct", "text": "Split on headings, paragraphs, and keep tables/code blocks whole. Preserves human layout best." },
+          { "id": "c3", "col": "ctx", "text": "Contextual retrieval: Prepend a 1-line summary (\"From 2026 HR Policy → Refund rules\") to each chunk before embedding." }
+        ]
+      }
+    },
+    {
+      "short": "Metadata",
+      "tag": "SOLUTION",
+      "title": "Don't throw away the metadata!",
+      "show": ["chunk", "idx"],
+      "metrics": { "recall": ["High + Filtered", "good"], "noise": ["Clean Context", "good"] },
+      "text": [
+        "Store `{ doc_id, title, page, updated_at, tenant_id, role }` right beside each chunk. That lets you filter by user permissions, show clickable citations, and delete/re-index cleanly when a doc changes."
+      ],
+      "learned": 3,
+      "note": {
+        "type": "tip",
+        "title": "Think of chunking like…",
+        "text": "Making <strong>study flashcards</strong> from a textbook. Cut cleanly by topic, keep tables together, and write the chapter name at the top of every card."
+      }
+    }
+  ]
+}
