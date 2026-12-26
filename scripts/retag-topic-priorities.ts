@@ -32,6 +32,7 @@ import { CLOUD_DEVOPS_TOPICS } from "./seed-data/cloud-devops/topics";
 import { BEHAVIORAL_LEADERSHIP_TOPICS } from "./seed-data/behavioral-leadership/topics";
 import { DATA_ENGINEERING_TOPICS } from "./seed-data/data-engineering/topics";
 import { MOBILE_ENGINEERING_TOPICS } from "./seed-data/mobile-engineering/topics";
+import { CURATED_GAP_CANDIDATES, type ProposedAddition } from "./lib/proposed-gaps";
 
 type Priority = "P0" | "P1" | "P2";
 type Difficulty = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
@@ -232,10 +233,17 @@ interface ProposedTopic extends DbTopic {
  *   4. Distributed Systems & Internals
  *   5. Applied Case Studies / Practice
  */
+const STAGE_OVERRIDES: Record<string, 1 | 2 | 3 | 4 | 5> = {
+  "html-semantic-layout-engines": 1,
+  "data-python-data-engineering-processing": 1,
+  "data-kafka-storage-commit-log": 2,
+};
+
 function classifyStage(t: ProposedTopic, seed?: SeedSignal): 1 | 2 | 3 | 4 | 5 {
   const slug = t.slug.toLowerCase();
   const cat = t.categoryName.toLowerCase();
   const sec = (t.sectionSlug ?? "").toLowerCase();
+  if (STAGE_OVERRIDES[slug]) return STAGE_OVERRIDES[slug];
 
   // Stage 5: Applied case studies & practice designs always come last.
   // Restrict durationMin >= 45 check to system-design so 45-min Backend/Mobile fundamentals stay in S1/S2.
@@ -250,10 +258,14 @@ function classifyStage(t: ProposedTopic, seed?: SeedSignal): 1 | 2 | 3 | 4 | 5 {
   }
 
   // Stage 1: Foundations & mental models always come first.
+  // Keep system-design scaling-basics (horizontal-vs-vertical-scaling -> stateful-vs-stateless -> load-balancers-traffic)
+  // inside Stage 1 Fundamentals per owner decision, and big-o-and-complexity in Stage 1 for DSA.
   if (
     slug === "intro-system-design" ||
+    slug === "big-o-and-complexity" ||
     slug.startsWith("introduction-to-") ||
     /getting-started|networking-basics|performance-basics/.test(t.categorySlug) ||
+    (t.domainSlug === "system-design" && t.categorySlug === "scaling-basics") ||
     /foundation|getting started|basics/.test(cat) && t.newDifficulty === "BEGINNER" &&
       !/scaling|load-balanc|caching|cdn|sql-vs-nosql|indexing|sharding|replication/.test(slug)
   ) {
@@ -335,6 +347,21 @@ function computeDomainSortOrder(
     // Always keep intro-system-design #1 in system-design.
     if (a.slug === "intro-system-design") return -1;
     if (b.slug === "intro-system-design") return 1;
+    // Always keep big-o-and-complexity #1 in dsa.
+    if (a.domainSlug === "dsa" && b.domainSlug === "dsa") {
+      if (a.slug === "big-o-and-complexity") return -1;
+      if (b.slug === "big-o-and-complexity") return 1;
+    }
+    // Preserve exact Fundamentals textbook order in system-design Stage 1
+    // (keeps horizontal-vs-vertical-scaling -> stateful-vs-stateless -> load-balancers-traffic adjacent).
+    if (a.domainSlug === "system-design" && b.domainSlug === "system-design" && a.stage === 1 && b.stage === 1) {
+      return (
+        a.sectionOrder - b.sectionOrder ||
+        a.categoryOrder - b.categoryOrder ||
+        a.sortOrder - b.sortOrder ||
+        a.slug.localeCompare(b.slug)
+      );
+    }
     // Keep design-interview-approach at the start of Stage 5.
     if (a.stage === 5 && b.stage === 5) {
       if (a.slug === "design-interview-approach") return -1;
@@ -344,6 +371,7 @@ function computeDomainSortOrder(
       a.stage - b.stage ||
       DIFF_RANK[a.newDifficulty] - DIFF_RANK[b.newDifficulty] ||
       PRIORITY_RANK[a.newPriority] - PRIORITY_RANK[b.newPriority] ||
+      a.categoryOrder - b.categoryOrder ||
       a.sortOrder - b.sortOrder ||
       a.slug.localeCompare(b.slug)
     );
@@ -476,6 +504,18 @@ async function main() {
       byDomain.set(r.domainSlug, list);
     }
 
+    const [{ rows: totalDomainRows }, { rows: totalTopicRows }] = await Promise.all([
+      pool.query<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM curriculum_domains`),
+      pool.query<{ cnt: number }>(`
+        SELECT COUNT(*)::int AS cnt
+        FROM curriculum_topics t
+        JOIN curriculum_categories c ON c.id = t.category_id
+        WHERE c.slug <> 'hidden-topics'
+      `),
+    ]);
+    const totalDbDomains = totalDomainRows[0].cnt;
+    const totalDbTopics = totalTopicRows[0].cnt;
+
     const allProposed: ProposedTopic[] = [];
     const domainSummaries: Array<{
       slug: string;
@@ -491,6 +531,24 @@ async function main() {
       sequenceFlags: string[];
       sortChangedCount: number;
       sequencePreview: Array<{ order: number; oldOrder: number; stage: number; slug: string; priority: Priority; difficulty: Difficulty; hidden: boolean }>;
+      orderedTopics: Array<{
+        order: number;
+        oldOrder: number;
+        stage: 1 | 2 | 3 | 4 | 5;
+        slug: string;
+        title: string;
+        categorySlug: string;
+        categoryName: string;
+        priority: Priority;
+        oldPriority: Priority;
+        difficulty: Difficulty;
+        oldDifficulty: Difficulty;
+        durationMin: number;
+        trend: Trend | null;
+        frequency: number | null;
+        weight: number | null;
+        hidden: boolean;
+      }>;
       samples: Array<{ slug: string; from: string; to: string; reasons: string[] }>;
     }> = [];
 
@@ -742,6 +800,24 @@ async function main() {
           difficulty: t.newDifficulty,
           hidden: t.hidden,
         })),
+        orderedTopics: ordered.map((t) => ({
+          order: t.newSortOrder,
+          oldOrder: t.sortOrder,
+          stage: t.stage,
+          slug: t.slug,
+          title: t.title,
+          categorySlug: t.categorySlug,
+          categoryName: t.categoryName,
+          priority: t.newPriority,
+          oldPriority: t.priority,
+          difficulty: t.newDifficulty,
+          oldDifficulty: t.difficulty,
+          durationMin: t.durationMin,
+          trend: t.trend,
+          frequency: t.frequency,
+          weight: t.weight,
+          hidden: t.hidden,
+        })),
         samples: changed.slice(0, 12).map((t) => ({
           slug: t.slug,
           from: `${t.priority}/${t.difficulty}`,
@@ -751,12 +827,69 @@ async function main() {
       });
     }
 
+    // Hard completeness assertions (zero sampling / zero silent skips).
+    if (!onlyDomain) {
+      if (domainSummaries.length !== 23 || totalDbDomains !== 23) {
+        throw new Error(
+          `COMPLETENESS ASSERTION FAILED: Expected 23 domains, processed=${domainSummaries.length}, db=${totalDbDomains}`,
+        );
+      }
+      if (allProposed.length !== totalDbTopics) {
+        throw new Error(
+          `COMPLETENESS ASSERTION FAILED: Expected ${totalDbTopics} topics, processed=${allProposed.length}`,
+        );
+      }
+    }
+
+    // Deduplicate proposed new interview topics against real Postgres slugs & normalized titles.
+    const normTitle = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const existingByDomain = new Map<string, { slugs: Set<string>; titles: Set<string> }>();
+    for (const d of domainSummaries) {
+      existingByDomain.set(d.slug, {
+        slugs: new Set(d.orderedTopics.map((t) => t.slug.toLowerCase())),
+        titles: new Set(d.orderedTopics.map((t) => normTitle(t.title))),
+      });
+    }
+    const skippedDuplicates: Array<{ domainSlug: string; proposedSlug: string; reason: string }> = [];
+    const proposedAdditions: ProposedAddition[] = [];
+    const seenProposalKeys = new Set<string>();
+    for (const cand of CURATED_GAP_CANDIDATES) {
+      if (onlyDomain && cand.domainSlug !== onlyDomain) continue;
+      const key = `${cand.domainSlug}:${cand.proposedSlug}`;
+      if (seenProposalKeys.has(key)) continue;
+      seenProposalKeys.add(key);
+      const ex = existingByDomain.get(cand.domainSlug);
+      if (!ex) {
+        skippedDuplicates.push({ domainSlug: cand.domainSlug, proposedSlug: cand.proposedSlug, reason: "unknown domain" });
+        continue;
+      }
+      if (ex.slugs.has(cand.proposedSlug.toLowerCase())) {
+        skippedDuplicates.push({ domainSlug: cand.domainSlug, proposedSlug: cand.proposedSlug, reason: "duplicate slug" });
+        continue;
+      }
+      if (ex.titles.has(normTitle(cand.title))) {
+        skippedDuplicates.push({ domainSlug: cand.domainSlug, proposedSlug: cand.proposedSlug, reason: "duplicate title" });
+        continue;
+      }
+      proposedAdditions.push(cand);
+    }
+
     mkdirSync(join(__dirname, "..", "tmp"), { recursive: true });
     const reportPath = join(__dirname, "..", "tmp", "retag-report.json");
+    const proposedPath = join(__dirname, "..", "tmp", "proposed-new-topics.json");
     const report = {
       generatedAt: new Date().toISOString(),
       targetHost: host,
       mode: apply ? "apply" : "dry-run",
+      assertions: {
+        expectedDomains: onlyDomain ? 1 : 23,
+        processedDomains: domainSummaries.length,
+        totalDbDomains,
+        expectedTopics: onlyDomain ? allProposed.length : totalDbTopics,
+        processedTopics: allProposed.length,
+        totalDbTopics,
+        passed: true,
+      },
       totalDomains: domainSummaries.length,
       totalTopics: allProposed.length,
       prereqRelaxations: prereqFixes,
@@ -764,34 +897,63 @@ async function main() {
       flaggedDomains: domainSummaries.filter((d) => d.flags.length > 0).map((d) => ({ slug: d.slug, flags: d.flags })),
       top6: domainSummaries.filter((d) => TOP_6.includes(d.slug)),
       allDomains: domainSummaries,
+      proposedAdditions,
+      skippedDuplicates,
     };
     writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n", "utf8");
+    writeFileSync(
+      proposedPath,
+      JSON.stringify(
+        {
+          generatedAt: report.generatedAt,
+          note: "Review-only seed snippet. ZERO rows were auto-inserted into Postgres.",
+          count: proposedAdditions.length,
+          skippedDuplicates,
+          proposedAdditions,
+        },
+        null,
+        2,
+      ) + "\n",
+      "utf8",
+    );
 
     console.log(`\nReport written to: ${reportPath}`);
-    console.log(`Total domains: ${domainSummaries.length} · Total topics: ${allProposed.length} · Prereq relaxations: ${prereqFixes} · Prereq warnings: ${prereqWarnings.length}`);
+    console.log(`Proposed additions written to: ${proposedPath} (${proposedAdditions.length} kept, ${skippedDuplicates.length} skipped)`);
+    console.log(
+      `ASSERTIONS PASSED: domains=${domainSummaries.length}/${onlyDomain ? 1 : 23} · topics=${allProposed.length}/${totalDbTopics} · Prereq relaxations=${prereqFixes} · Prereq warnings=${prereqWarnings.length}`,
+    );
     if (prereqWarnings.length) {
       for (const w of prereqWarnings) console.log(`  ~ warn: ${w}`);
     }
-    console.log("\n=== TOP 6 DOMAINS (Before -> After over visible topics) ===");
-    for (const d of domainSummaries.filter((x) => TOP_6.includes(x.slug))) {
+    console.log("\n=== ALL 23 DOMAINS (Before -> After over visible topics) ===");
+    console.log(
+      `  ${"DOMAIN".padEnd(23)} ${"VIS".padStart(4)} | ${"P0".padEnd(14)} | ${"P1".padEnd(14)} | ${"P2".padEnd(14)} | ${"BEG".padEnd(7)} | ${"CHG".padStart(4)} | ${"SORT".padStart(4)} | STATUS`,
+    );
+    console.log("  " + "-".repeat(118));
+    for (const d of domainSummaries) {
+      const p0s = `${d.before.P0}->${d.after.P0} (${d.afterPct.P0}%)`;
+      const p1s = `${d.before.P1}->${d.after.P1} (${d.afterPct.P1}%)`;
+      const p2s = `${d.before.P2}->${d.after.P2} (${d.afterPct.P2}%)`;
+      const begs = `${d.before.BEG}->${d.after.BEG}`;
+      const status =
+        d.flags.length > 0
+          ? `FLAGS: ${d.flags.join(", ")}`
+          : d.sequenceFlags.length > 0
+            ? `OK (seq: ${d.sequenceFlags.length})`
+            : "OK";
       console.log(
-        `  ${d.slug.padEnd(21)} vis=${String(d.visible).padStart(3)} | ` +
-        `P0: ${d.before.P0}->${d.after.P0} (${d.afterPct.P0}%) | ` +
-        `P1: ${d.before.P1}->${d.after.P1} (${d.afterPct.P1}%) | ` +
-        `P2: ${d.before.P2}->${d.after.P2} (${d.afterPct.P2}%) | ` +
-        `BEG: ${d.before.BEG}->${d.after.BEG} | chg=${d.changedCount}` +
-        (d.flags.length ? ` | FLAGS: ${d.flags.join(", ")}` : " | OK"),
+        `  ${d.slug.padEnd(23)} ${String(d.visible).padStart(4)} | ${p0s.padEnd(14)} | ${p1s.padEnd(14)} | ${p2s.padEnd(14)} | ${begs.padEnd(7)} | ${String(d.changedCount).padStart(4)} | ${String(d.sortChangedCount).padStart(4)} | ${status}`,
       );
     }
 
     const flagged = domainSummaries.filter((d) => d.flags.length > 0);
-    console.log(`\n=== GUARDRAIL FLAGS ACROSS ALL 23 DOMAINS: ${flagged.length} ===`);
+    console.log(`\n=== GUARDRAIL FLAGS ACROSS ALL ${domainSummaries.length} DOMAINS: ${flagged.length} ===`);
     for (const d of flagged) {
       console.log(`  ! ${d.slug}: ${d.flags.join(", ")}`);
     }
 
     const seqFlagged = domainSummaries.filter((d) => d.sequenceFlags.length > 0);
-    console.log(`\n=== SEQUENCE FLAGS / WARNINGS ACROSS ALL 23 DOMAINS: ${seqFlagged.length} ===`);
+    console.log(`\n=== SEQUENCE FLAGS / WARNINGS ACROSS ALL ${domainSummaries.length} DOMAINS: ${seqFlagged.length} ===`);
     for (const d of seqFlagged) {
       console.log(`  ~ ${d.slug}: ${d.sequenceFlags.join(" | ")}`);
     }
@@ -802,6 +964,15 @@ async function main() {
       for (const p of sdSummary.sequencePreview) {
         console.log(
           `  #${String(p.order).padStart(2)} (was ${String(p.oldOrder).padStart(2)}) [S${p.stage}] ${p.priority}/${p.difficulty.slice(0, 3)} ${p.slug}${p.hidden ? " [HIDDEN]" : ""}`,
+        );
+      }
+    }
+    const dsaSummary = domainSummaries.find((d) => d.slug === "dsa");
+    if (dsaSummary) {
+      console.log("\n=== DSA SEQUENCE PREVIEW (first 10) ===");
+      for (const p of dsaSummary.sequencePreview.slice(0, 10)) {
+        console.log(
+          `  #${String(p.order).padStart(2)} (was ${String(p.oldOrder).padStart(2)}) [S${p.stage}] ${p.priority}/${p.difficulty.slice(0, 3)} ${p.slug}`,
         );
       }
     }
