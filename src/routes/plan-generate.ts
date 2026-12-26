@@ -4,6 +4,7 @@ import { db, withCandidateContext } from "../server/db/client";
 import { ai } from "../server/ai/gemini";
 import { aiEnabled } from "../server/config/features";
 import { buildDefaultPlan } from "../server/domain/default-plan";
+import { buildDeterministicWeeklyPlan, type SchedulerTopic } from "../server/domain/weekly-scheduler";
 import { checkRateLimit } from "../server/edge/rate-limiter";
 import { resolveCandidateClerkId } from "../server/edge/cors";
 
@@ -44,11 +45,12 @@ function buildRoleAwareDomainWeights(profile: CandidateProfile, combinedText: st
     weights["ai-system-design"] = 0.10;
     weights["behavioral-leadership"] = 0.05;
   } else if (/fullstack|full stack/.test(r)) {
-    weights["system-design"] = 0.25;
-    weights["frontend-engineering"] = 0.20;
+    weights["system-design"] = 0.22;
+    weights["frontend-engineering"] = 0.18;
     weights["backend-engineering"] = 0.15;
-    weights["databases"] = 0.15;
-    weights["dsa"] = isFresher ? 0.20 : 0.10;
+    weights["databases"] = 0.12;
+    weights["dsa"] = isFresher ? 0.18 : 0.10;
+    weights["ai-system-design"] = 0.08;
     weights["low-level-design"] = 0.05;
     weights["behavioral-leadership"] = 0.10;
   } else if (/frontend|front end|\bui\b/.test(r)) {
@@ -76,23 +78,26 @@ function buildRoleAwareDomainWeights(profile: CandidateProfile, combinedText: st
     weights["dsa"] = 0.10;
     weights["behavioral-leadership"] = 0.10;
   } else if (/data engineer|big data|etl/.test(r)) {
-    weights["data-engineering"] = 0.35;
-    weights["databases"] = 0.25;
-    weights["system-design"] = 0.20;
+    weights["data-engineering"] = 0.32;
+    weights["databases"] = 0.22;
+    weights["system-design"] = 0.18;
+    weights["ai-system-design"] = 0.08;
     weights["dsa"] = 0.10;
     weights["behavioral-leadership"] = 0.10;
   } else if (isFresher) {
-    weights["dsa"] = 0.35;
-    weights["system-design"] = 0.25;
-    weights["low-level-design"] = 0.15;
-    weights["databases"] = 0.15;
+    weights["dsa"] = 0.33;
+    weights["system-design"] = 0.23;
+    weights["low-level-design"] = 0.14;
+    weights["databases"] = 0.13;
+    weights["ai-system-design"] = 0.07;
     weights["behavioral-leadership"] = 0.10;
   } else {
-    weights["system-design"] = 0.30;
-    weights["backend-engineering"] = 0.20;
-    weights["databases"] = 0.15;
+    weights["system-design"] = 0.26;
+    weights["backend-engineering"] = 0.18;
+    weights["databases"] = 0.14;
+    weights["ai-system-design"] = 0.08;
     weights["low-level-design"] = 0.10;
-    weights["dsa"] = 0.15;
+    weights["dsa"] = 0.14;
     weights["behavioral-leadership"] = 0.10;
   }
 
@@ -396,16 +401,40 @@ export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response>
       }
     }
 
-    const rawMilestones =
-      Array.isArray(planJson.weeklyMilestones) && planJson.weeklyMilestones.length > 0
-        ? planJson.weeklyMilestones
-        : defaultPlan.weeklyMilestones;
-    const domainWeights = planJson.domainWeights || fallbackWeights;
+    const rawDomainWeights = planJson.domainWeights || fallbackWeights;
+    const domainWeights: Record<string, number> = { ...rawDomainWeights };
 
-    // Fetch live lesson slugs + all valid topic slugs so every day knows Live vs In Progress
-    // and we can compute an accurate 2026 market-trend gap report for Admin review.
+    // Ensure tiered ai-system-design is included for Fullstack/Backend/Data/Fresher SDE even if AI omitted it.
+    const roleLower = (profile.targetRole || "").toLowerCase();
+    const wantsTieredAi =
+      /fullstack|full stack|backend|back end|sde|software engineer|data engineer|big data|etl/.test(roleLower) &&
+      !/frontend|front end|mobile|ios|android|devops|sre|cloud/.test(roleLower);
+    if (wantsTieredAi && !domainWeights["ai-system-design"]) {
+      domainWeights["ai-system-design"] = 0.08;
+    }
+    const dwSum = Object.values(domainWeights).reduce((a, b) => a + Number(b || 0), 0) || 1;
+    for (const k of Object.keys(domainWeights)) {
+      domainWeights[k] = Math.round((Number(domainWeights[k]) / dwSum) * 100) / 100;
+    }
+
+    // Load real Postgres curriculum ordered strictly by section.order -> category.order -> sortOrder ASC,
+    // scoped to the plan's active domainWeights so zero orphan/dropped slugs can ever create blank weeks.
+    const activeDomainSlugs = Object.keys(domainWeights).filter((k) => Number(domainWeights[k]) > 0);
     const [allTopicRows, liveLessonRows] = await Promise.all([
-      db.curriculumTopic.findMany({ select: { slug: true } }),
+      db.curriculumTopic.findMany({
+        select: {
+          slug: true,
+          priority: true,
+          difficulty: true,
+          durationMin: true,
+          sortOrder: true,
+          frequency: true,
+          trend: true,
+          trendExpiresAt: true,
+          domain: { select: { slug: true, name: true } },
+          category: { select: { slug: true, order: true, section: { select: { order: true } } } },
+        },
+      }),
       db.topicLesson.findMany({
         where: { status: "published" },
         select: { topic: { select: { slug: true } } },
@@ -413,7 +442,43 @@ export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response>
     ]);
     const validSlugs = new Set(allTopicRows.map((t) => t.slug));
     const liveSlugs = new Set(liveLessonRows.map((l) => l.topic.slug));
-    const weeklyMilestones = attachDailySchedules(rawMilestones, profile.weeklyGoalHours, liveSlugs);
+    const schedulerTopics: SchedulerTopic[] = allTopicRows
+      .filter((t) => t.category.slug !== "hidden-topics" && activeDomainSlugs.includes(t.domain.slug))
+      .map((t) => ({
+        slug: t.slug,
+        domainSlug: t.domain.slug,
+        domainName: t.domain.name,
+        sectionOrder: t.category.section?.order ?? 99,
+        categoryOrder: t.category.order ?? 99,
+        sortOrder: t.sortOrder ?? 0,
+        priority: t.priority,
+        difficulty: t.difficulty,
+        durationMin: t.durationMin || 15,
+        frequency: t.frequency ?? null,
+        trend: t.trend ?? null,
+        trendExpiresAt: t.trendExpiresAt ?? null,
+      }));
+
+    // Deterministic 6+1 weekly scheduler (replaces free-picked LLM slugs that caused blank Week 2!).
+    const builtMilestones = buildDeterministicWeeklyPlan({
+      domainWeights,
+      topics: schedulerTopics,
+      liveSlugs,
+      timelineWeeks: profile.timelineWeeks,
+      weeklyGoalHours: profile.weeklyGoalHours,
+      experience: profile.experienceLevel || "",
+      targetRole: profile.targetRole || "",
+    });
+    const weeklyMilestones =
+      builtMilestones.length > 0
+        ? builtMilestones
+        : attachDailySchedules(
+            Array.isArray(planJson.weeklyMilestones) && planJson.weeklyMilestones.length > 0
+              ? planJson.weeklyMilestones
+              : defaultPlan.weeklyMilestones,
+            profile.weeklyGoalHours,
+            liveSlugs,
+          );
     const missingTopics = detectMissingMarketTopics(profile.targetRole, profile.jobDescriptionText || "", validSlugs);
 
     const existingActivePlan = await db.preparationPlan.findFirst({
