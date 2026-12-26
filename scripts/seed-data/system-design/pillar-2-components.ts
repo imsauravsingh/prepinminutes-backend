@@ -211,7 +211,6 @@ export const PILLAR_2_TOPICS: TopicSeed[] = [
     description: 'Cache-Aside, Write-Through, Cache Stampede (Thundering Herd), Bloom filters for penetration, and LRU eviction.',
     rubricAtoms: ['cache aside pattern', 'thundering herd mutex', 'bloom filter penetration', 'lru eviction memory'],
     prerequisites: ['database-indexing-optimization'],
-    foundedOn: ['cap-pacelc-theorems'],
     questions: [
       {
         id: 'q_cmp007_01',
@@ -276,7 +275,7 @@ export const PILLAR_2_TOPICS: TopicSeed[] = [
     trend: 'STABLE',
     description: 'Partition commit logs, consumer groups, offset management, message ordering, zero-copy OS sendfile, and backpressure.',
     rubricAtoms: ['partition commit log', 'consumer group rebalancing', 'zero copy sendfile', 'per partition ordering'],
-    prerequisites: ['api-communication-fundamentals'],
+    prerequisites: ['api-communication-fundamentals', 'event-driven-pub-sub'],
     foundedOn: ['horizontal-vs-vertical-scaling'],
     questions: [
       {
@@ -308,7 +307,7 @@ export const PILLAR_2_TOPICS: TopicSeed[] = [
     trend: 'STABLE',
     description: 'Event contracts, choreography vs orchestration, dead letter queues (DLQ), and schema evolution (Avro/Protobuf).',
     rubricAtoms: ['choreography vs orchestration', 'dead letter queues', 'schema registry backward compatibility', 'poison pill events'],
-    prerequisites: ['kafka-event-streaming'],
+    prerequisites: ['sync-vs-async-communication'],
     foundedOn: ['intro-system-design'],
     questions: [
       {

@@ -150,11 +150,13 @@ export interface CurriculumTopicSummary {
   slug: string;
   topicId: string;
   title: string;
-  priority: "P0" | "P1";
+  priority: "P0" | "P1" | "P2";
   difficulty: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
   durationMin: number;
   frequency: number;
-  trend: "SURGING" | "HOT" | "STABLE" | "COOLING";
+  weight?: number | null;
+  trend: TrendDirection;
+  trendExpiresAt?: string | null;
   rubricAtomsCount: number;
   questionsCount: number;
   practiceHref: string;

@@ -351,10 +351,14 @@ model CurriculumTopic {
   topicId      String             @default("") @map("topic_id") // Canonical ID: e.g. "FND001", "MOB15"
   title        String
   description  String
-  durationMin  Int                @default(15) @map("duration_min")
-  difficulty   String // "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT"
-  priority     String             @default("P0")
-  rubricAtoms  String[]           @map("rubric_atoms")
+  durationMin    Int                @default(15) @map("duration_min")
+  difficulty     String // "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT"
+  priority       String             @default("P0")
+  frequency      Float?
+  weight         Float?
+  trend          String? // "SURGING" | "RISING" | "STABLE" | "FALLING"
+  trendExpiresAt DateTime?          @map("trend_expires_at") @db.Timestamptz(6)
+  rubricAtoms    String[]           @map("rubric_atoms")
   practiceHref String             @map("practice_href")
   iconName     String?            @map("icon_name")
   /// Learning order inside its category (menu order).

@@ -329,7 +329,7 @@ export const PILLAR_1_TOPICS: TopicSeed[] = [
     trend: 'STABLE',
     description: 'Network partitions, CP vs AP trade-offs, and PACELC trade-offs under normal conditions (Latency vs Consistency).',
     rubricAtoms: ['inevitable partitions', 'linearizable vs available', 'pacelc normal latency', 'dynamo ap vs spanner cp'],
-    prerequisites: ['acid-transactions-consistency'],
+    prerequisites: ['acid-transactions-consistency', 'distributed-caching-redis'],
     questions: [
       {
         id: 'q_fnd010_01',

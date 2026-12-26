@@ -54,7 +54,7 @@ const RAW_MOBILE_TOPICS: Omit<TopicSeed, 'questions'>[] = [
     trend: 'SURGING',
     description: 'Optimistic UI mutations, write-ahead logging, two-way delta sync, Last-Write-Wins (LWW) vs Conflict-Free Replicated Data Types (CRDTs), and tombstone cleanup.',
     rubricAtoms: ['Optimistic UI Mutations', 'Delta Synchronization', 'Conflict Resolution (CRDTs / LWW)', 'Write-Ahead Queue', 'Tombstone Lifecycle'],
-    prerequisites: ['mobile-architecture-patterns'],
+    prerequisites: ['mobile-architecture-patterns', 'mobile-sqlite-engine-migrations'],
     targetCompanies: ['Apple', 'Google', 'Uber', 'Notion', 'Linear', 'Slack'],
   },
   {
@@ -70,7 +70,7 @@ const RAW_MOBILE_TOPICS: Omit<TopicSeed, 'questions'>[] = [
     trend: 'STABLE',
     description: 'Relational SQLite optimization, indexing for mobile flash storage, Write-Ahead Logging (WAL) mode, zero-downtime database migrations, and encryption at rest (SQLCipher).',
     rubricAtoms: ['SQLite Flash Storage Indexing', 'Schema Migration Strategies', 'Write-Ahead Logging (WAL)', 'SQLCipher Encryption'],
-    prerequisites: ['mobile-offline-first-crdts'],
+    prerequisites: ['mobile-architecture-patterns'],
     targetCompanies: ['Google', 'Meta', 'DoorDash', 'WhatsApp'],
   },
 

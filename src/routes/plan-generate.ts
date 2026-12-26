@@ -7,61 +7,195 @@ import { buildDefaultPlan } from "../server/domain/default-plan";
 import { checkRateLimit } from "../server/edge/rate-limiter";
 import { resolveCandidateClerkId } from "../server/edge/cors";
 
-/** Asks Gemini for a plan that fits the profile. */
-async function generatePlanWithAi(profile: CandidateProfile) {
+/** Reads uploaded resume chunks stored in `document_embeddings` (capped to keep prompts fast & cheap). */
+async function loadResumeContext(candidateId: string, maxChars = 3500): Promise<string> {
+  try {
+    const rows = await db.$queryRaw<{ content: string }[]>`
+      SELECT content
+      FROM document_embeddings
+      WHERE candidate_id = ${candidateId} AND doc_type = 'resume'
+      ORDER BY created_at ASC
+      LIMIT 6;
+    `;
+    const combined = rows.map((r) => r.content.trim()).filter(Boolean).join("\n---\n");
+    return combined.slice(0, maxChars);
+  } catch (err) {
+    console.warn("Could not read resume embeddings for plan generation:", (err as Error).message);
+    return "";
+  }
+}
+
+/** Builds deterministic role/stack-aware fallback weights when AI is off or unavailable. */
+function buildRoleAwareDomainWeights(profile: CandidateProfile, combinedText: string): Record<string, number> {
+  const r = (profile.targetRole || "").toLowerCase();
+  const txt = combinedText.toLowerCase();
+  const isFresher = /fresher|student|0 years/i.test(profile.experienceLevel || "");
+  const weights: Record<string, number> = {};
+
+  if (/engineering manager/.test(r)) {
+    weights["behavioral-leadership"] = 0.45;
+    weights["system-design"] = 0.40;
+    weights["ai-system-design"] = 0.15;
+  } else if (/system architect|solutions architect/.test(r)) {
+    weights["system-design"] = 0.40;
+    weights["cloud-devops"] = 0.20;
+    weights["databases"] = 0.15;
+    weights["low-level-design"] = 0.10;
+    weights["ai-system-design"] = 0.10;
+    weights["behavioral-leadership"] = 0.05;
+  } else if (/fullstack|full stack/.test(r)) {
+    weights["system-design"] = 0.25;
+    weights["frontend-engineering"] = 0.20;
+    weights["backend-engineering"] = 0.15;
+    weights["databases"] = 0.15;
+    weights["dsa"] = isFresher ? 0.20 : 0.10;
+    weights["low-level-design"] = 0.05;
+    weights["behavioral-leadership"] = 0.10;
+  } else if (/frontend|front end|\bui\b/.test(r)) {
+    weights["frontend-engineering"] = 0.35;
+    weights["dsa"] = isFresher ? 0.30 : 0.20;
+    weights["system-design"] = 0.20;
+    weights["low-level-design"] = 0.10;
+    weights["behavioral-leadership"] = 0.10;
+  } else if (/mobile|ios|android/.test(r)) {
+    weights["mobile-engineering"] = 0.35;
+    weights["system-design"] = 0.20;
+    weights["dsa"] = isFresher ? 0.25 : 0.15;
+    weights["low-level-design"] = 0.15;
+    weights["behavioral-leadership"] = 0.10;
+  } else if (/devops|sre|cloud|platform|infrastructure/.test(r)) {
+    weights["cloud-devops"] = 0.45;
+    weights["system-design"] = 0.25;
+    weights["databases"] = 0.15;
+    weights["behavioral-leadership"] = 0.15;
+  } else if (/genai|ai |machine learning|\bml\b/.test(r)) {
+    weights["ai-system-design"] = 0.35;
+    weights["system-design"] = 0.20;
+    weights["backend-engineering"] = 0.15;
+    weights["databases"] = 0.10;
+    weights["dsa"] = 0.10;
+    weights["behavioral-leadership"] = 0.10;
+  } else if (/data engineer|big data|etl/.test(r)) {
+    weights["data-engineering"] = 0.35;
+    weights["databases"] = 0.25;
+    weights["system-design"] = 0.20;
+    weights["dsa"] = 0.10;
+    weights["behavioral-leadership"] = 0.10;
+  } else if (isFresher) {
+    weights["dsa"] = 0.35;
+    weights["system-design"] = 0.25;
+    weights["low-level-design"] = 0.15;
+    weights["databases"] = 0.15;
+    weights["behavioral-leadership"] = 0.10;
+  } else {
+    weights["system-design"] = 0.30;
+    weights["backend-engineering"] = 0.20;
+    weights["databases"] = 0.15;
+    weights["low-level-design"] = 0.10;
+    weights["dsa"] = 0.15;
+    weights["behavioral-leadership"] = 0.10;
+  }
+
+  // Slight JD/resume keyword boost for real signals
+  if (/kubernetes|terraform|aws|gcp|azure|sre/.test(txt)) {
+    weights["cloud-devops"] = (weights["cloud-devops"] ?? 0) + 0.08;
+  }
+  if (/rag|llm|vector|embedding|langchain|agent/.test(txt)) {
+    weights["ai-system-design"] = (weights["ai-system-design"] ?? 0) + 0.08;
+  }
+  if (/kafka|spark|flink|iceberg|airflow|dbt/.test(txt)) {
+    weights["data-engineering"] = (weights["data-engineering"] ?? 0) + 0.08;
+  }
+
+  const sum = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
+  const normalized: Record<string, number> = {};
+  for (const [k, v] of Object.entries(weights)) {
+    normalized[k] = Math.round((v / sum) * 100) / 100;
+  }
+  return normalized;
+}
+
+/** Asks Gemini for a personalized plan using the full curriculum catalog, stack, resume, and JD. */
+async function generatePlanWithAi(profile: CandidateProfile, resumeContext: string) {
   const domains = await db.curriculumDomain.findMany({
+    orderBy: { name: "asc" },
     include: {
       categories: {
-        take: 3,
+        orderBy: { order: "asc" },
         include: {
           topics: {
-            take: 5,
-            select: { id: true, title: true, slug: true, difficulty: true },
+            orderBy: { sortOrder: "asc" },
+            select: { slug: true, title: true, difficulty: true, priority: true, durationMin: true },
           },
         },
       },
     },
   });
 
-  const topicCatalog = domains.map((d) => ({
-    domain: d.name,
-    sampleTopics: d.categories.flatMap((c) => c.topics.map((t) => t.title)),
+  // Compact full catalog: every real domain & every topic slug (no 3x5 truncation!)
+  const fullCatalog = domains.map((d) => ({
+    domainSlug: d.slug,
+    domainName: d.name,
+    topicCount: d.categories.reduce((s, c) => s + c.topics.length, 0),
+    categories: d.categories
+      .filter((c) => c.topics.length > 0 && c.slug !== "hidden-topics")
+      .map((c) => ({
+        name: c.name,
+        topics: c.topics.map((t) => `${t.slug} (${t.priority}/${t.difficulty}/${t.durationMin}m)`),
+      })),
   }));
 
-  const prompt = `
-You are the PrepInMinutes Principal Interview Architect. Generate a realistic, rigorous ${profile.timelineWeeks}-week preparation plan tailored to the candidate profile below.
+  const jdSnippet = (profile.jobDescriptionText || "").trim().slice(0, 3500);
+  const stackList = Array.isArray(profile.languages) ? profile.languages.filter(Boolean) : [];
+  const codingLang = profile.codingLanguage || "Not specified";
+  const validDomainSlugs = domains.map((d) => d.slug);
 
-CANDIDATE TARGET:
+  const prompt = `
+You are the PrepInMinutes Principal Interview Architect. Generate a realistic, personalized ${profile.timelineWeeks}-week preparation plan using ONLY real domain slugs and real topic slugs from the catalog below.
+
+CANDIDATE PROFILE:
 - Target Role: ${profile.targetRole}
 - Experience Level: ${profile.experienceLevel}
-- Target Companies: ${profile.targetCompanies.length > 0 ? profile.targetCompanies.join(", ") : "Top Tech / FAANG"}
-- Timeline: ${profile.timelineWeeks} weeks
-- Weekly Commitment: ${profile.weeklyGoalHours} hours/week
+- Coding Language (for DSA/coding rounds): ${codingLang}
+- Primary Tech Stack: ${stackList.length > 0 ? stackList.join(", ") : "Not specified (use role defaults)"}
+- Target Companies: ${profile.targetCompanies.length > 0 ? profile.targetCompanies.join(", ") : "General top tech"}
+- Timeline: ${profile.timelineWeeks} weeks (${profile.timelineLabel})
+- Weekly Commitment: ${profile.weeklyGoalHours} hours/week (${Math.round(profile.weeklyGoalHours * 60)} minutes/week)
 
-AVAILABLE CURRICULUM TOPICS IN REPOSITORY:
-${JSON.stringify(topicCatalog, null, 2)}
+${jdSnippet ? `JOB DESCRIPTION (prioritize exact matching skills & gaps):\n${jdSnippet}\n` : ""}
+${resumeContext ? `CANDIDATE RESUME EXCERPT (avoid wasting time on basics they already demonstrate; focus on gaps & next-level depth):\n${resumeContext}\n` : ""}
 
-Produce a valid JSON object matching the exact schema:
+VALID DOMAIN SLUGS:
+${JSON.stringify(validDomainSlugs)}
+
+FULL CURRICULUM CATALOG (every topic formatted as "slug (priority/difficulty/minutes)"):
+${JSON.stringify(fullCatalog)}
+
+INSTRUCTIONS:
+1. Return "domainWeights" using ONLY valid domain slugs above, summing to 1.0, matched to the candidate's role, experience, coding language, primary stack, target companies, JD, and resume.
+2. Return EXACTLY ${profile.timelineWeeks} items in "weeklyMilestones" (weekNumber 1..${profile.timelineWeeks}).
+3. For each week, pick REAL topic slugs from the catalog that fit roughly ${Math.round(profile.weeklyGoalHours * 60)} minutes. Keep the final week (if weeks > 1) focused on revision & closing gaps.
+4. Ensure core fundamentals / P0 topics come BEFORE advanced or niche topics.
+5. Never put competing stacks the candidate does NOT use (e.g. skip PHP/Angular if they picked Spring Boot + React).
+
+Return ONLY valid JSON with this exact schema:
 {
   "domainWeights": {
-    "system-design": 0.40,
-    "coding": 0.35,
-    "behavioral": 0.15,
-    "cloud": 0.10
+    "system-design": 0.30,
+    "backend-engineering": 0.20,
+    "databases": 0.15
   },
   "weeklyMilestones": [
     {
       "weekNumber": 1,
-      "title": "Core Foundations & Systems Architecture",
-      "focusDomain": "System Design",
+      "title": "Core Foundations & Data Modeling",
+      "focusDomain": "system-design",
       "targetHours": ${profile.weeklyGoalHours},
-      "goals": ["Master distributed consensus", "Design high-throughput rate limiters"],
-      "recommendedTopics": ["Distributed Caching", "Sliding Window Rate Limiter"]
+      "goals": ["Master core request lifecycle", "Model schemas cleanly"],
+      "recommendedTopics": ["client-server-request-lifecycle", "dns-domain-resolution"]
     }
   ]
 }
-
-Ensure there are exactly ${profile.timelineWeeks} milestones (one per week). Return ONLY valid JSON.
 `;
 
   const response = await ai.models.generateContent({
@@ -72,7 +206,132 @@ Ensure there are exactly ${profile.timelineWeeks} milestones (one per week). Ret
     },
   });
 
-  return JSON.parse(response.text || "{}");
+  const parsed = JSON.parse(response.text || "{}");
+  // Filter hallucinated slugs out cleanly against the real catalog
+  const validSlugs = new Set<string>();
+  for (const d of domains) {
+    for (const c of d.categories) {
+      for (const t of c.topics) validSlugs.add(t.slug);
+    }
+  }
+  const validDomSet = new Set(validDomainSlugs);
+
+  const cleanWeights: Record<string, number> = {};
+  if (parsed?.domainWeights && typeof parsed.domainWeights === "object") {
+    for (const [k, v] of Object.entries(parsed.domainWeights as Record<string, unknown>)) {
+      const num = Number(v);
+      if (validDomSet.has(k) && Number.isFinite(num) && num > 0) cleanWeights[k] = num;
+    }
+  }
+  const wSum = Object.values(cleanWeights).reduce((a, b) => a + b, 0);
+  if (wSum > 0) {
+    for (const k of Object.keys(cleanWeights)) {
+      cleanWeights[k] = Math.round((cleanWeights[k] / wSum) * 100) / 100;
+    }
+  }
+
+  const cleanMilestones = Array.isArray(parsed?.weeklyMilestones)
+    ? parsed.weeklyMilestones.map((m: Record<string, unknown>, idx: number) => ({
+        weekNumber: Number(m.weekNumber) || idx + 1,
+        title: String(m.title || `Week ${idx + 1}`),
+        focusDomain: validDomSet.has(String(m.focusDomain || "")) ? String(m.focusDomain) : "system-design",
+        targetHours: Number(m.targetHours) || profile.weeklyGoalHours,
+        goals: Array.isArray(m.goals) ? m.goals.map(String).slice(0, 5) : [],
+        recommendedTopics: Array.isArray(m.recommendedTopics)
+          ? m.recommendedTopics.map(String).filter((slug) => validSlugs.has(slug))
+          : [],
+      }))
+    : [];
+
+  return {
+    domainWeights: Object.keys(cleanWeights).length > 0 ? cleanWeights : undefined,
+    weeklyMilestones: cleanMilestones.length > 0 ? cleanMilestones : undefined,
+  };
+}
+
+/** Detects 2026 market-trend / JD topics requested by role or JD that are missing or thin in Postgres. */
+function detectMissingMarketTopics(
+  targetRole: string,
+  jdText: string,
+  validSlugs: Set<string>,
+): { topic: string; reason: string; suggestedDomain: string }[] {
+  const combined = `${targetRole} ${jdText}`.toLowerCase();
+  const checks: { topic: string; match: RegExp; existsPattern: RegExp; reason: string; suggestedDomain: string }[] = [
+    {
+      topic: "AI-Assisted Coding & LLM Code Review Rounds",
+      match: /ai|copilot|llm|fullstack|frontend|backend|sde|software/,
+      existsPattern: /ai-assisted-coding|llm-code-review/,
+      reason: "2026 loops (Meta/DoorDash style) test prompt framing, auditing AI-generated bugs & ownership.",
+      suggestedDomain: "backend-engineering",
+    },
+    {
+      topic: "LLM Token FinOps, Model Routing & Semantic Caching",
+      match: /ai|genai|llm|rag|architect|senior|staff/,
+      existsPattern: /token-finops|semantic-cach|model-routing/,
+      reason: "Modern AI system design grades cost-per-request optimization alongside latency & scale.",
+      suggestedDomain: "ai-system-design",
+    },
+    {
+      topic: "Practical Machine Coding / LLD Classics (Splitwise, BookMyShow, Logger)",
+      match: /sde|backend|fullstack|india|machine coding|lld/,
+      existsPattern: /splitwise|bookmyshow|logger-framework/,
+      reason: "Core 90-120 min working-code LLD round at product startups & mid-to-senior loops.",
+      suggestedDomain: "low-level-design",
+    },
+    {
+      topic: "Brownfield / Legacy Codebase Refactoring Labs",
+      match: /backend|frontend|fullstack|sde|senior|staff/,
+      existsPattern: /brownfield|legacy-refactor/,
+      reason: "Reading, debugging & extending unfamiliar codebases is replacing blank-file coding puzzles.",
+      suggestedDomain: "backend-engineering",
+    },
+    {
+      topic: "Prompt Injection Red-Teaming & PII Redaction Guardrails",
+      match: /ai|genai|llm|security|agent/,
+      existsPattern: /prompt-injection|pii-redaction/,
+      reason: "Critical production AI safety check for agentic and enterprise RAG deployments.",
+      suggestedDomain: "ai-system-design",
+    },
+  ];
+  const slugsArr = [...validSlugs];
+  return checks
+    .filter((c) => c.match.test(combined) && !slugsArr.some((s) => c.existsPattern.test(s)))
+    .map(({ topic, reason, suggestedDomain }) => ({ topic, reason, suggestedDomain }));
+}
+
+/** Splits each week's recommended topics cleanly into Day 1..N study entries. */
+function attachDailySchedules(
+  milestones: Array<{
+    weekNumber: number;
+    title: string;
+    focusDomain: string;
+    targetHours: number;
+    goals: string[];
+    recommendedTopics: string[];
+  }>,
+  weeklyGoalHours: number,
+  liveSlugs: Set<string>,
+) {
+  const studyDaysPerWeek = 5;
+  const targetMinutesPerDay = Math.max(15, Math.round((weeklyGoalHours * 60) / studyDaysPerWeek));
+  return milestones.map((m, wi) => {
+    const rec = Array.isArray(m.recommendedTopics) ? m.recommendedTopics : [];
+    const weekStartDay = wi * 7 + 1;
+    const isRevisionOnly = rec.length === 0;
+    const buckets: string[][] = Array.from({ length: studyDaysPerWeek }, () => []);
+    rec.forEach((slug, i) => buckets[i % studyDaysPerWeek].push(slug));
+    const dailySchedule = buckets.map((topicSlugs, di) => ({
+      dayNumber: weekStartDay + di,
+      dayOfWeek: di + 1,
+      label: `Day ${weekStartDay + di}`,
+      targetMinutes: targetMinutesPerDay,
+      focus: isRevisionOnly ? "Revision & recap weak areas" : m.title,
+      topicSlugs,
+      liveTopicSlugs: topicSlugs.filter((s) => liveSlugs.has(s)),
+      inProgressTopicSlugs: topicSlugs.filter((s) => !liveSlugs.has(s)),
+    }));
+    return { ...m, dailySchedule };
+  });
 }
 
 export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response> {
@@ -103,22 +362,59 @@ export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response>
       );
     }
 
-    // Without AI (switched off, or the call failed) the candidate still gets a full plan.
+    const resumeContext = await loadResumeContext(profile.id);
+    const combinedSignalText = [
+      profile.targetRole,
+      profile.codingLanguage || "",
+      ...(Array.isArray(profile.languages) ? profile.languages : []),
+      profile.jobDescriptionText || "",
+      resumeContext,
+    ].join(" ");
+
+    // Deterministic fallback always reflects role, experience, stack, JD & resume signals.
     const defaultPlan = buildDefaultPlan(profile.timelineWeeks, profile.weeklyGoalHours);
-    let planJson: { weeklyMilestones?: any; domainWeights?: any } = defaultPlan;
+    const fallbackWeights = buildRoleAwareDomainWeights(profile, combinedSignalText);
+    let planJson: { weeklyMilestones?: any; domainWeights?: any } = {
+      domainWeights: fallbackWeights,
+      weeklyMilestones: defaultPlan.weeklyMilestones,
+    };
+    let generatedBy: "ai" | "fallback" = "fallback";
+
     if (aiEnabled()) {
       try {
-        const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("AI_TIMEOUT")), 20_000));
-        planJson = (await Promise.race([generatePlanWithAi(profile), timeout])) ?? defaultPlan;
+        const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("AI_TIMEOUT")), 25_000));
+        const aiResult = await Promise.race([generatePlanWithAi(profile, resumeContext), timeout]);
+        if (aiResult && (aiResult.weeklyMilestones?.length || aiResult.domainWeights)) {
+          planJson = {
+            domainWeights: aiResult.domainWeights || fallbackWeights,
+            weeklyMilestones: aiResult.weeklyMilestones?.length ? aiResult.weeklyMilestones : defaultPlan.weeklyMilestones,
+          };
+          generatedBy = "ai";
+        }
       } catch (aiError) {
-        console.warn("AI plan failed, using the default plan:", aiError);
+        console.warn("AI plan failed, using role-aware fallback plan:", aiError);
       }
     }
-    const weeklyMilestones =
+
+    const rawMilestones =
       Array.isArray(planJson.weeklyMilestones) && planJson.weeklyMilestones.length > 0
         ? planJson.weeklyMilestones
         : defaultPlan.weeklyMilestones;
-    const domainWeights = planJson.domainWeights || defaultPlan.domainWeights;
+    const domainWeights = planJson.domainWeights || fallbackWeights;
+
+    // Fetch live lesson slugs + all valid topic slugs so every day knows Live vs In Progress
+    // and we can compute an accurate 2026 market-trend gap report for Admin review.
+    const [allTopicRows, liveLessonRows] = await Promise.all([
+      db.curriculumTopic.findMany({ select: { slug: true } }),
+      db.topicLesson.findMany({
+        where: { status: "published" },
+        select: { topic: { select: { slug: true } } },
+      }),
+    ]);
+    const validSlugs = new Set(allTopicRows.map((t) => t.slug));
+    const liveSlugs = new Set(liveLessonRows.map((l) => l.topic.slug));
+    const weeklyMilestones = attachDailySchedules(rawMilestones, profile.weeklyGoalHours, liveSlugs);
+    const missingTopics = detectMissingMarketTopics(profile.targetRole, profile.jobDescriptionText || "", validSlugs);
 
     const existingActivePlan = await db.preparationPlan.findFirst({
       where: { candidateId: profile.id, isActive: true },
@@ -165,7 +461,19 @@ export async function handlePostPlanGenerate(req: ApiRequest): Promise<Response>
       },
     });
 
-    return ApiResponse.json({ success: true, plan });
+    return ApiResponse.json({
+      success: true,
+      generatedBy,
+      usedSignals: {
+        codingLanguage: Boolean(profile.codingLanguage),
+        stackCount: Array.isArray(profile.languages) ? profile.languages.length : 0,
+        targetCompanies: profile.targetCompanies.length,
+        hasJobDescription: Boolean(profile.jobDescriptionText?.trim()),
+        hasResumeText: Boolean(resumeContext),
+      },
+      missingTopics,
+      plan,
+    });
   } catch (error) {
     console.error("Preparation plan generation failed:", error);
     return ApiResponse.json(

@@ -17,7 +17,7 @@ const rawTopics: Omit<TopicSeed, 'questions'>[] = [
     description:
       'User-space vs kernel-space transitions, system calls, IPC, Linux namespaces (PID, mount, net, IPC, UTS), CFS CPU scheduler, and cgroups v2 resource controllers.',
     rubricAtoms: ['Kernel Syscalls', 'Linux Namespaces', 'cgroups v2 Resource Controllers', 'CFS Bandwidth Throttling', 'Context Switching'],
-    prerequisites: [],
+    prerequisites: ['ops-linux-process-systemd'],
     targetCompanies: ['Google', 'Meta', 'Netflix', 'Amazon', 'Datadog', 'Cloudflare'],
   },
   {
@@ -34,7 +34,7 @@ const rawTopics: Omit<TopicSeed, 'questions'>[] = [
     description:
       'Init systems, systemd service units, signal handling (SIGTERM vs SIGKILL), zombie and orphan processes, memory virtualization (VIRT, RES, SHR, OOM killer), and profiling with strace, perf, and vmstat.',
     rubricAtoms: ['systemd Lifecycle', 'Signal Handling', 'Zombie/Orphan Processes', 'OOM Killer Triggers', 'perf & strace Profiling'],
-    prerequisites: ['ops-linux-kernel-cgroups'],
+    prerequisites: [],
     targetCompanies: ['Google', 'Amazon', 'Stripe', 'Uber', 'Datadog'],
   },
 
@@ -89,7 +89,7 @@ const rawTopics: Omit<TopicSeed, 'questions'>[] = [
     description:
       'OCI image and runtime specifications, containerd architecture, runc execution lifecycle, Linux union mounts (OverlayFS lowerdir/upperdir/merged), and rootless container engines.',
     rubricAtoms: ['OCI Specifications', 'containerd & runc', 'OverlayFS Union Mounts', 'Container State Transitions', 'Rootless Containers'],
-    prerequisites: ['ops-linux-kernel-cgroups'],
+    prerequisites: [],
     targetCompanies: ['Google', 'Amazon', 'Docker', 'Red Hat', 'Uber'],
   },
   {

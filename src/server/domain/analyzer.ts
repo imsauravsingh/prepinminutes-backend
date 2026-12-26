@@ -51,16 +51,17 @@ function resolveCareerLevel(role: string, exp: string): CareerLevel {
   const r = role.toLowerCase();
   const e = exp.toLowerCase();
 
-  if (r.includes("architect") || r.includes("fellow") || e.includes("15+") || e.includes("12+")) {
+  // Shared 6-tier scale: 0 (Fresher), <2 (Entry), 2-5 (Mid), 5-8 (Senior), 8-12 (Staff/Lead), 12+ (Architect).
+  if (r.includes("architect") || r.includes("principal") || r.includes("fellow") || e.includes("12+") || e.includes("15+") || e.includes("20+")) {
     return "ARCHITECT";
   }
-  if (r.includes("staff") || r.includes("principal") || r.includes("lead") || e.includes("8+") || e.includes("10+")) {
+  if (r.includes("staff") || r.includes("lead") || e.includes("8-12") || e.includes("8-10") || e.includes("8+")) {
     return "STAFF";
   }
-  if (r.includes("senior") || r.includes("sde 3") || r.includes("sde iii") || e.includes("4-5") || e.includes("6-8")) {
+  if (r.includes("senior") || r.includes("sde 3") || r.includes("sde iii") || e.includes("5-8") || e.includes("6-8")) {
     return "SENIOR";
   }
-  if (r.includes("junior") || r.includes("entry") || r.includes("intern") || e.includes("0-1") || e.includes("0-2")) {
+  if (r.includes("fresher") || r.includes("student") || r.includes("junior") || r.includes("entry") || r.includes("intern") || e.includes("0 years") || e.includes("0-1") || e.includes("0-2")) {
     return "ENTRY";
   }
   return "MID";

@@ -5,11 +5,9 @@
  *                    saves everything and the candidate gets the default plan.
  * SHOW_ALL_FEATURES  turns on everything, for development (`npm run dev:full`). Never set it in production.
  */
-const isOn = (name: string) => process.env[name] === "true";
+export const allFeaturesShown = () => process.env.SHOW_ALL_FEATURES === "true";
 
-export const allFeaturesShown = () => isOn("SHOW_ALL_FEATURES");
-
-export const aiEnabled = () => allFeaturesShown() || isOn("ENABLE_AI");
+export const aiEnabled = () => allFeaturesShown() || process.env.ENABLE_AI !== "false";
 
 /** Endpoints that are nothing without AI. While it is off they are refused, so no made-up scores are saved. */
 const AI_ONLY_PATHS = [

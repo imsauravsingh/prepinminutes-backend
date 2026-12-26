@@ -268,7 +268,7 @@ export const PILLAR_2_COMPONENTS: TopicSeed[] = [
     trend: 'SURGING',
     description: 'LiteLLM / Portkey architecture, provider fallback chains (OpenAI $\rightarrow$ Anthropic $\rightarrow$ self-hosted vLLM), rate limiting, semantic response caching (GPTCache), prompt deduplication, and cost attribution per tenant.',
     rubricAtoms: ['provider fallback circuit breaker', 'semantic cache similarity threshold', 'tenant token quota attribution', 'streaming sse gateway proxy'],
-    prerequisites: ['genai-llm-foundations'],
+    prerequisites: ['genai-llm-foundations', 'llm-observability-tracing'],
     questions: [
       {
         id: 'q_aic009_01',
@@ -361,7 +361,7 @@ export const PILLAR_2_COMPONENTS: TopicSeed[] = [
     trend: 'RISING',
     description: 'OpenTelemetry GenAI semantic conventions, LangSmith / Arize Phoenix distributed spans, token latency waterfalls (DNS, TLS, TTFT, inter-token time, total completion), and prompt-completion cost attribution.',
     rubricAtoms: ['opentelemetry genai spans', 'token latency waterfall breakdown', 'per-token inter arrival time', 'distributed trace propagation'],
-    prerequisites: ['unified-ai-gateways'],
+    prerequisites: ['genai-llm-foundations'],
     questions: [
       {
         id: 'q_aic012_01',

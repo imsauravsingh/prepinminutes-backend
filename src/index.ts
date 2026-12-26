@@ -25,6 +25,7 @@ import {
 } from "./routes/dashboard-progress";
 import { handleGetCompanyFocus } from "./routes/company-focus";
 import { handlePostPlanGenerate } from "./routes/plan-generate";
+import { handleGetTopicQuickCheck, handlePostTopicQuickCheck } from "./routes/topic-quick-check";
 import { handleGetSubscriptionPlans } from "./routes/subscription-plans";
 import { handlePostPracticeSubmit } from "./routes/practice-submit";
 import { handlePostMockInterviewEnd } from "./routes/mock-interview-end";
@@ -456,6 +457,12 @@ const worker = {
       } else if (pathname.startsWith("/api/curriculum/topic/") && pathname.endsWith("/lesson") && method === "GET") {
         const rawTopic = pathname.replace("/api/curriculum/topic/", "").replace("/lesson", "").replace(/\/$/, "");
         response = await handleGetTopicLesson(req, rawTopic);
+      } else if (pathname.startsWith("/api/curriculum/topic/") && pathname.endsWith("/quick-check") && method === "GET") {
+        const rawTopic = pathname.replace("/api/curriculum/topic/", "").replace("/quick-check", "").replace(/\/$/, "");
+        response = await handleGetTopicQuickCheck(req, rawTopic);
+      } else if (pathname.startsWith("/api/curriculum/topic/") && pathname.endsWith("/quick-check") && method === "POST") {
+        const rawTopic = pathname.replace("/api/curriculum/topic/", "").replace("/quick-check", "").replace(/\/$/, "");
+        response = await handlePostTopicQuickCheck(req, rawTopic);
       } else if (pathname.startsWith("/api/curriculum/topic/") && pathname.endsWith("/questions") && method === "GET") {
         const rawTopic = pathname.replace("/api/curriculum/topic/", "").replace("/questions", "").replace(/\/$/, "");
         const topicSlug = decodeURIComponent(rawTopic);
