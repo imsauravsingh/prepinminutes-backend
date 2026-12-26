@@ -36,7 +36,7 @@ export const SYSTEM_DESIGN_SECTIONS: SectionLayout[] = [
     name: "Fundamentals",
     description: "The basics every design builds on.",
     categories: [
-      { slug: "getting-started", name: "Getting Started", description: "Requirements, estimates and how a request works.", topicIds: ["FND002", "FND022", "FND023"] },
+      { slug: "getting-started", name: "Getting Started", description: "Intro, requirements, estimates and how a request works.", topicIds: ["FND001", "FND002", "FND022", "FND023"] },
       { slug: "networking-basics", name: "Networking & Communication", description: "How requests travel between clients and servers.", topicIds: ["FND024", "FND004", "FND025", "FND026"] },
       { slug: "performance-basics", name: "Performance & Reliability", description: "Measuring speed and staying up.", topicIds: ["FND027", "FND028", "FND029"] },
       { slug: "scaling-basics", name: "Scaling Basics", description: "Growing a system beyond one server.", topicIds: ["FND008", "FND030", "CMP001"] },
@@ -84,8 +84,8 @@ export const SYSTEM_DESIGN_SECTIONS: SectionLayout[] = [
   },
 ];
 
-/** Taken out of the menu by the approved list; kept so progress and questions stay linked. */
-export const SYSTEM_DESIGN_HIDDEN = ["FND001"];
+/** Taken out of the menu; kept empty now that FND001 (Intro to System Design) leads Fundamentals. */
+export const SYSTEM_DESIGN_HIDDEN: string[] = [];
 
 const B = "BEGINNER" as const;
 const I = "INTERMEDIATE" as const;

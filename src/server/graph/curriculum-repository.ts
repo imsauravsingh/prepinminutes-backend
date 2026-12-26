@@ -276,24 +276,26 @@ function sanitizeNeo4jValue(val: any): any {
 }
 
 /**
- * Normalizes trend string to contract union: "SURGING" | "HOT" | "STABLE" | "COOLING"
+ * Normalizes trend string to contract union: "SURGING" | "RISING" | "STABLE" | "FALLING"
  */
-function normalizeTrend(trend?: string): "SURGING" | "HOT" | "STABLE" | "COOLING" {
+function normalizeTrend(trend?: string | null): "SURGING" | "RISING" | "STABLE" | "FALLING" {
   if (!trend) return "STABLE";
   const upper = trend.toUpperCase();
   if (upper === "SURGING") return "SURGING";
-  if (upper === "HOT" || upper === "RISING") return "HOT";
-  if (upper === "COOLING" || upper === "FALLING") return "COOLING";
+  if (upper === "RISING" || upper === "HOT") return "RISING";
+  if (upper === "FALLING" || upper === "COOLING") return "FALLING";
   return "STABLE";
 }
 
 /**
- * Normalizes priority string to contract union: "P0" | "P1"
+ * Normalizes priority string to contract union: "P0" | "P1" | "P2"
  */
-function normalizePriority(priority?: string): "P0" | "P1" {
+function normalizePriority(priority?: string | null): "P0" | "P1" | "P2" {
   if (!priority) return "P0";
   const upper = priority.toUpperCase();
-  return upper === "P1" ? "P1" : "P0";
+  if (upper === "P1") return "P1";
+  if (upper === "P2" || upper === "P3") return "P2";
+  return "P0";
 }
 
 /**
@@ -807,9 +809,10 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
           priority: normalizePriority(t.priority),
           difficulty: normalizeDifficulty(t.difficulty),
           durationMin: t.durationMin || 15,
-          // Not stored in Postgres yet: neutral values (no trend badge) rather than a made-up "HOT".
-          frequency: 0,
-          trend: "STABLE",
+          frequency: t.frequency ?? 0,
+          weight: t.weight ?? null,
+          trend: normalizeTrend(t.trend),
+          trendExpiresAt: t.trendExpiresAt ? t.trendExpiresAt.toISOString() : null,
           rubricAtomsCount: t.rubricAtoms ? t.rubricAtoms.length : 0,
           questionsCount: t._count.questions,
           practiceHref: t.practiceHref || `/practice/session/${domain.slug}?topic=${t.slug}`,
@@ -959,9 +962,9 @@ export class PostgresCurriculumRepository implements ICurriculumRepository {
         priority: normalizePriority(t.priority),
         difficulty: normalizeDifficulty(t.difficulty),
         durationMin: t.durationMin || 15,
-        frequency: 85,
-        weight: 1.0,
-        trend: "HOT" as any,
+        frequency: t.frequency ?? 0,
+        weight: t.weight ?? 0,
+        trend: normalizeTrend(t.trend),
         description: t.description || "",
         rubricAtoms: t.rubricAtoms || [],
         updatedAt: t.createdAt.toISOString(),
